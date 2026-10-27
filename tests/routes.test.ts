@@ -22,3 +22,25 @@ for (const { path, file } of routes) {
     assert.match(html, /<title>Resumaker<\/title>/);
   });
 }
+
+// Matches a robots meta tag by attributes, regardless of their order or how the tag is closed.
+const robotsMeta = (content: string) =>
+  new RegExp(`<meta(?=[^>]*\\bname="robots")(?=[^>]*\\bcontent="${content}")[^>]*>`);
+
+test("/builder is marked noindex, follow", () => {
+  const html = readFileSync(join(outDir, "builder.html"), "utf8");
+  assert.match(
+    html,
+    robotsMeta("noindex, follow"),
+    'out/builder.html has no <meta name="robots" content="noindex, follow">',
+  );
+});
+
+test("/ stays indexable", () => {
+  const html = readFileSync(join(outDir, "index.html"), "utf8");
+  assert.doesNotMatch(
+    html,
+    robotsMeta("noindex[^\"]*"),
+    "out/index.html has a noindex robots meta",
+  );
+});
