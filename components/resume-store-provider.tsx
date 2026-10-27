@@ -30,10 +30,19 @@ export function ResumeStoreProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   useEffect(() => {
-    // Save a pending edit when the tab is closed or reloaded before the autosave delay ends.
+    // Save a pending edit when the tab is hidden, closed or reloaded before the autosave delay ends.
     const flush = () => storage.flush();
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") {
+        storage.flush();
+      }
+    };
     window.addEventListener("pagehide", flush);
-    return () => window.removeEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+    };
   }, [storage]);
 
   return <ResumeStoreContext value={value}>{children}</ResumeStoreContext>;
