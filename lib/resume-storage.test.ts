@@ -131,7 +131,22 @@ test("rehydrating does not write the restored resume back", async () => {
   assert.equal(local.writes, 0);
 });
 
-const validSaved = JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 });
+test("a valid resume saved under version 0 is restored and saved again as version 1", async () => {
+  const local = createFakeStorage();
+  const saved = createEmptyResume();
+  saved.header.fullName = "Ada Lovelace";
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: 0 }));
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+  assert.deepEqual(store.getState().resume, saved);
+
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: saved }, version: 1 });
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+});
+
+const validSaved =JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 });
 
 const badStoredValues: [string, string][] = [
   ["invalid JSON", '{"state": {"resume": '],
