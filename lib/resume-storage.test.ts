@@ -2,6 +2,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
+import { createEmptyResume } from "./resume-schema.ts";
 
 /** Map-backed stand-in for the browser's localStorage. */
 function createFakeStorage(): Storage & { writes: number } {
@@ -89,4 +90,43 @@ test("a store without storage keeps edits in memory without crashing", () => {
   store.getState().updateHeader({ fullName: "Ada Lovelace" });
   mock.timers.tick(500);
   assert.equal(store.getState().resume.header.fullName, "Ada Lovelace");
+});
+
+test("a reload restores the last saved resume", async () => {
+  const local = createFakeStorage();
+  const before = createResumeStore({ storage: createResumeStorage(local) });
+  before.getState().updateHeader({ fullName: "Ada Lovelace" });
+  before.getState().updateSummary({ text: "Mathematician." });
+  mock.timers.tick(500);
+  const saved = before.getState().resume;
+
+  const after = createResumeStore({ storage: createResumeStorage(local) });
+  assert.equal(after.persist.hasHydrated(), false);
+  await after.persist.rehydrate();
+
+  assert.equal(after.persist.hasHydrated(), true);
+  assert.deepEqual(after.getState().resume, saved);
+});
+
+test("rehydrating with nothing saved keeps the empty resume", async () => {
+  const local = createFakeStorage();
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+  await store.persist.rehydrate();
+
+  assert.equal(store.persist.hasHydrated(), true);
+  assert.deepEqual(store.getState().resume, createEmptyResume());
+});
+
+test("rehydrating does not write the restored resume back", async () => {
+  const local = createFakeStorage();
+  local.setItem(
+    RESUME_STORAGE_KEY,
+    JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 }),
+  );
+  local.writes = 0;
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+  mock.timers.tick(500);
+  assert.equal(local.writes, 0);
 });

@@ -28,6 +28,14 @@ export function getLocalStorage(): Storage | undefined {
 }
 
 /**
+ * Turns the raw string saved under the storage key back into the value persist wrote.
+ * The resume inside is not checked here; the store validates it while rehydrating.
+ */
+function parseStoredValue(raw: string): StorageValue<PersistedResume> {
+  return JSON.parse(raw) as StorageValue<PersistedResume>;
+}
+
+/**
  * Persist storage for the resume store. Writes are debounced: after a burst of
  * edits, only the latest value is written, once `delayMs` pass with no new edit.
  * Without a `storage`, nothing is written and the resume lives in memory only.
@@ -57,8 +65,10 @@ export function createResumeStorage(
   }
 
   return {
-    // Reading saved data back is added with rehydration.
-    getItem: () => null,
+    getItem: (name) => {
+      const raw = storage?.getItem(name) ?? null;
+      return raw === null ? null : parseStoredValue(raw);
+    },
     setItem: (name, value) => {
       pending = { name, value };
       cancel();
