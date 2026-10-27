@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { ResumeSchema } from "./resume-schema.ts";
+import { ResumeSchema, createEmptyResume, createId } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
 // The draft data model from the spec, written out by hand only to check the
@@ -299,3 +299,55 @@ for (const [name, sectionOrder] of [
     assert.match(message, /each of summary, education, experience, skills exactly once/);
   });
 }
+
+test("createEmptyResume returns a resume that passes the schema unchanged", () => {
+  const empty = createEmptyResume();
+  assert.deepEqual(ResumeSchema.parse(structuredClone(empty)), empty);
+});
+
+test("createEmptyResume uses the default settings, visible sections and empty content", () => {
+  assert.deepEqual(createEmptyResume(), {
+    schemaVersion: 1,
+    settings: {
+      template: "harvard",
+      accentColor: "#000000",
+      sectionOrder: ["summary", "education", "experience", "skills"],
+    },
+    header: { fullName: "", email: "", phone: "", location: "", links: [] },
+    summary: { visible: true, text: "" },
+    education: { visible: true, items: [] },
+    experience: { visible: true, items: [] },
+    skills: { visible: true, items: [] },
+    references: { visible: true, mode: "full", items: [] },
+  });
+});
+
+test("createEmptyResume returns a fresh object each call", () => {
+  const first = createEmptyResume();
+  const second = createEmptyResume();
+  assert.notEqual(first, second);
+  assert.notEqual(first.settings.sectionOrder, second.settings.sectionOrder);
+  assert.notEqual(first.header.links, second.header.links);
+  assert.notEqual(first.education.items, second.education.items);
+  assert.notEqual(first.experience.items, second.experience.items);
+  assert.notEqual(first.skills.items, second.skills.items);
+  assert.notEqual(first.references.items, second.references.items);
+
+  first.settings.sectionOrder.reverse();
+  first.header.links.push({ id: createId(), url: "https://example.com" });
+  assert.deepEqual(createEmptyResume().settings.sectionOrder, [
+    "summary",
+    "education",
+    "experience",
+    "skills",
+  ]);
+  assert.deepEqual(createEmptyResume().header.links, []);
+});
+
+test("createId returns a non-empty string that differs between calls", () => {
+  const first = createId();
+  const second = createId();
+  assert.equal(typeof first, "string");
+  assert.ok(first.length > 0);
+  assert.notEqual(first, second);
+});
