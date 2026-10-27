@@ -7,7 +7,9 @@ paths:
 
 # State and data rules
 
-Zod is installed; the resume schema lives in `lib/resume-schema.ts`. Zustand is not installed yet. The store rules apply once it is added; do not add it without the ticket that calls for it.
+Zod 4 and Zustand 5 are installed. The resume schema lives in `lib/resume-schema.ts`.
+
+The resume store is `lib/resume-store.ts` (`createResumeStore`, persist `version` 1 with a `migrate` stub; `merge` validates with `ResumeSchema`). Its storage is `lib/resume-storage.ts`: writes are debounced 500 ms to the localStorage key `resume`; a saved value that can't be restored is copied to `resume:recovery` and the store starts from the empty resume; when localStorage is missing, blocked or full, edits stay in memory and `getStatus()` reports `"unavailable"`. Components read the store through `components/resume-store-provider.tsx` (`useResumeStore`, `useResumeStoreHydrated`, `useStorageStatus`).
 
 ## Zustand stores
 
