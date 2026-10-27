@@ -77,3 +77,12 @@ are done in the Netlify UI.
 
 `/builder` is served with `<meta name="robots" content="noindex, follow">`, so search
 engines don't index it but still follow its links.
+
+## Working with Claude
+
+This repo is built with [Claude Code](https://claude.com/claude-code). Project context, stack and commands are in [CLAUDE.md](CLAUDE.md).
+
+- Topic rules live in [.claude/rules/](.claude/rules/). Rules without `paths:` frontmatter load every session; rules with `paths:` load only when matching files are touched.
+- Shared permissions are in [.claude/settings.json](.claude/settings.json).
+- Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored).
+- Run `/memory` in Claude Code to see which instruction files are loaded.
