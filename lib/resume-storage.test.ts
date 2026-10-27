@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
+import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
 import { createEmptyResume } from "./resume-schema.ts";
 
@@ -129,4 +129,94 @@ test("rehydrating does not write the restored resume back", async () => {
   await store.persist.rehydrate();
   mock.timers.tick(500);
   assert.equal(local.writes, 0);
+});
+
+const validSaved = JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 });
+
+const badStoredValues: [string, string][] = [
+  ["invalid JSON", '{"state": {"resume": '],
+  [
+    "a resume with the wrong schemaVersion",
+    JSON.stringify({ state: { resume: { ...createEmptyResume(), schemaVersion: 2 } }, version: 1 }),
+  ],
+  [
+    "a resume missing a field",
+    // JSON.stringify drops the undefined header.
+    JSON.stringify({ state: { resume: { ...createEmptyResume(), header: undefined } }, version: 1 }),
+  ],
+  ["an older version whose state is not a resume", JSON.stringify({ state: { name: "Ada" }, version: 0 })],
+  ["a number instead of an object", "42"],
+  ["JSON null", "null"],
+  ["an empty object", "{}"],
+  ["state that is not an object", JSON.stringify({ state: "resume", version: 1 })],
+];
+
+for (const [label, raw] of badStoredValues) {
+  test(`rehydrating ${label} starts from the empty resume and keeps the raw value`, async () => {
+    const local = createFakeStorage();
+    local.setItem(RESUME_STORAGE_KEY, raw);
+    const store = createResumeStore({ storage: createResumeStorage(local) });
+    let finished = 0;
+    store.persist.onFinishHydration(() => {
+      finished += 1;
+    });
+
+    await store.persist.rehydrate();
+
+    assert.equal(store.persist.hasHydrated(), true);
+    assert.equal(finished, 1);
+    assert.deepEqual(store.getState().resume, createEmptyResume());
+    assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
+  });
+
+  test(`after rehydrating ${label}, the next autosave overwrites it but recovery keeps it`, async () => {
+    const local = createFakeStorage();
+    local.setItem(RESUME_STORAGE_KEY, raw);
+    const store = createResumeStore({ storage: createResumeStorage(local) });
+    await store.persist.rehydrate();
+
+    store.getState().updateHeader({ fullName: "Ada Lovelace" });
+    mock.timers.tick(500);
+
+    assert.deepEqual(storedValue(local), {
+      state: { resume: store.getState().resume },
+      version: 1,
+    });
+    assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
+  });
+}
+
+test("a newer bad value replaces an older one in the recovery key", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_RECOVERY_KEY, "older");
+  local.setItem(RESUME_STORAGE_KEY, "newer");
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+  await store.persist.rehydrate();
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "newer");
+});
+
+test("rehydrating a valid resume leaves the recovery key alone", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, validSaved);
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+  await store.persist.rehydrate();
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+});
+
+test("a failing recovery write does not stop hydration", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const setItem = local.setItem.bind(local);
+  local.setItem = (key, value) => {
+    if (key === RESUME_RECOVERY_KEY) {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    }
+    setItem(key, value);
+  };
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  assert.equal(store.persist.hasHydrated(), true);
+  assert.deepEqual(store.getState().resume, createEmptyResume());
 });

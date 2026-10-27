@@ -1,6 +1,7 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { createEmptyResume, createId } from "./resume-schema.ts";
+import { z } from "zod";
+import { ResumeSchema, createEmptyResume, createId } from "./resume-schema.ts";
 import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
 import { RESUME_STORAGE_KEY, createResumeStorage, getLocalStorage } from "./resume-storage.ts";
 import type { PersistedResume, ResumeStorage } from "./resume-storage.ts";
@@ -46,6 +47,8 @@ const BLANK_ITEMS: { [S in ListSectionKey]: (id: string) => SectionItem<S> } = {
   references: (id) => ({ id, name: "", title: "", company: "", email: "", phone: "" }),
 };
 
+const PersistedResumeSchema = z.object({ resume: ResumeSchema });
+
 function withItems<S extends ListSectionKey>(
   resume: Resume,
   section: S,
@@ -59,6 +62,7 @@ function isIndexOf(items: readonly unknown[], index: number): boolean {
 }
 
 export function createResumeStore(options: ResumeStoreOptions = {}) {
+  const storage = options.storage ?? createResumeStorage(getLocalStorage());
   return createStore<ResumeState>()(
     persist(
       (set) => ({
@@ -139,10 +143,22 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
       {
         name: RESUME_STORAGE_KEY,
         version: RESUME_STORE_VERSION,
-        storage: options.storage ?? createResumeStorage(getLocalStorage()),
+        storage,
         partialize: (state): PersistedResume => ({ resume: state.resume }),
-        // No older versions exist yet.
-        migrate: (persistedState) => persistedState as PersistedResume,
+        // No older versions exist yet. Whatever is returned is validated in `merge`.
+        migrate: (persistedState: unknown): unknown => persistedState,
+        // Runs after `migrate`. Must not throw: a throw would leave the store never hydrated.
+        merge: (persistedState, currentState) => {
+          if (persistedState === undefined) {
+            return currentState;
+          }
+          const parsed = PersistedResumeSchema.safeParse(persistedState);
+          if (!parsed.success) {
+            storage.keepForRecovery();
+            return { ...currentState, resume: createEmptyResume() };
+          }
+          return { ...currentState, resume: parsed.data.resume };
+        },
         // The site is a static export: rehydrate from a client effect, not at creation.
         skipHydration: true,
       },
