@@ -132,3 +132,22 @@ test("parsing a valid resume returns the same data", () => {
   const parsed = ResumeSchema.parse(structuredClone(validResume));
   assert.deepEqual(parsed, validResume);
 });
+
+test("a resume without settings.template defaults to harvard", () => {
+  const input: Record<string, unknown> = { ...validResume.settings };
+  delete input.template;
+  const parsed = ResumeSchema.parse({ ...validResume, settings: input });
+  assert.equal(parsed.settings.template, "harvard");
+});
+
+test("an unknown settings.template fails at that path", () => {
+  const result = ResumeSchema.safeParse({
+    ...validResume,
+    settings: { ...validResume.settings, template: "modern" },
+  });
+  assert.equal(result.success, false);
+  assert.deepEqual(
+    result.error?.issues.map((issue) => issue.path),
+    [["settings", "template"]],
+  );
+});
