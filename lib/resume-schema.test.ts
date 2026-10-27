@@ -184,3 +184,44 @@ for (const accentColor of ["000000", "#FFF", "#12345G", "#1234567", "navy"]) {
     assert.match(issues[0]?.message ?? "", /hex color like #/);
   });
 }
+
+for (const mode of ["full", "onRequest"] as const) {
+  test(`references.mode accepts ${mode}`, () => {
+    const parsed = ResumeSchema.parse({
+      ...validResume,
+      references: { ...validResume.references, mode },
+    });
+    assert.equal(parsed.references.mode, mode);
+  });
+}
+
+test("references.items are kept when mode is onRequest", () => {
+  const references = { ...validResume.references, mode: "onRequest" };
+  const parsed = ResumeSchema.parse({ ...validResume, references });
+  assert.deepEqual(parsed.references.items, validResume.references.items);
+});
+
+for (const mode of ["onrequest", "hidden", ""]) {
+  test(`references.mode rejects ${JSON.stringify(mode)}`, () => {
+    const result = ResumeSchema.safeParse({
+      ...validResume,
+      references: { ...validResume.references, mode },
+    });
+    assert.equal(result.success, false);
+    assert.deepEqual(
+      result.error?.issues.map((issue) => issue.path),
+      [["references", "mode"]],
+    );
+  });
+}
+
+test("a resume without references.mode fails at that path", () => {
+  const references: Record<string, unknown> = { ...validResume.references };
+  delete references.mode;
+  const result = ResumeSchema.safeParse({ ...validResume, references });
+  assert.equal(result.success, false);
+  assert.deepEqual(
+    result.error?.issues.map((issue) => issue.path),
+    [["references", "mode"]],
+  );
+});
