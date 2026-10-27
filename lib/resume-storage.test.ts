@@ -220,3 +220,98 @@ test("a failing recovery write does not stop hydration", async () => {
   assert.equal(store.persist.hasHydrated(), true);
   assert.deepEqual(store.getState().resume, createEmptyResume());
 });
+
+test("without localStorage the status is unavailable and edits live in memory", () => {
+  const storage = createResumeStorage(undefined);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  mock.timers.tick(500);
+
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.equal(store.getState().resume.header.fullName, "Ada Lovelace");
+});
+
+test("with working localStorage the status starts ok", () => {
+  assert.equal(createResumeStorage(createFakeStorage()).getStatus(), "ok");
+});
+
+test("a localStorage whose reads throw hydrates to the empty resume and is unavailable", async () => {
+  const local = createFakeStorage();
+  local.getItem = () => {
+    throw new DOMException("Access denied", "SecurityError");
+  };
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  await store.persist.rehydrate();
+
+  assert.equal(store.persist.hasHydrated(), true);
+  assert.deepEqual(store.getState().resume, createEmptyResume());
+  assert.equal(storage.getStatus(), "unavailable");
+});
+
+function createFullStorage(): Storage & { writes: number; full: boolean } {
+  const local = Object.assign(createFakeStorage(), { full: true });
+  const setItem = local.setItem.bind(local);
+  local.setItem = (key, value) => {
+    if (local.full) {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    }
+    setItem(key, value);
+  };
+  return local;
+}
+
+test("a full localStorage does not throw from the autosave timer and keeps the edit in memory", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  const statuses: string[] = [];
+  storage.subscribe(() => statuses.push(storage.getStatus()));
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.doesNotThrow(() => mock.timers.tick(500));
+
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.deepEqual(statuses, ["unavailable"]);
+  assert.equal(store.getState().resume.header.fullName, "Ada Lovelace");
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
+});
+
+test("a full localStorage does not throw from flush", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.doesNotThrow(() => storage.flush());
+  assert.equal(storage.getStatus(), "unavailable");
+});
+
+test("a later successful write sets the status back to ok", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  const statuses: string[] = [];
+  const unsubscribe = storage.subscribe(() => statuses.push(storage.getStatus()));
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  local.full = false;
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  mock.timers.tick(500);
+
+  assert.equal(storage.getStatus(), "ok");
+  assert.deepEqual(statuses, ["unavailable", "ok"]);
+  assert.deepEqual(storedValue(local), {
+    state: { resume: store.getState().resume },
+    version: 1,
+  });
+
+  unsubscribe();
+  local.full = true;
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.deepEqual(statuses, ["unavailable", "ok"]);
+});

@@ -4,10 +4,13 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { createResumeStorage, getLocalStorage } from "@/lib/resume-storage";
+import type { ResumeStorage, StorageStatus } from "@/lib/resume-storage";
 import { createResumeStore } from "@/lib/resume-store";
 import type { ResumeState, ResumeStore } from "@/lib/resume-store";
 
-const ResumeStoreContext = createContext<ResumeStore | null>(null);
+type ResumeStoreContextValue = { store: ResumeStore; storage: ResumeStorage };
+
+const ResumeStoreContext = createContext<ResumeStoreContextValue | null>(null);
 
 /**
  * Holds the resume store for the builder. The saved resume is read from localStorage
@@ -15,10 +18,12 @@ const ResumeStoreContext = createContext<ResumeStore | null>(null);
  * `useResumeStoreHydrated()` before showing stored data.
  */
 export function ResumeStoreProvider({ children }: { children: ReactNode }) {
-  const [{ store, storage }] = useState(() => {
+  const [value] = useState(() => {
     const storage = createResumeStorage(getLocalStorage());
     return { store: createResumeStore({ storage }), storage };
   });
+
+  const { store, storage } = value;
 
   useEffect(() => {
     void store.persist.rehydrate();
@@ -31,15 +36,19 @@ export function ResumeStoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("pagehide", flush);
   }, [storage]);
 
-  return <ResumeStoreContext value={store}>{children}</ResumeStoreContext>;
+  return <ResumeStoreContext value={value}>{children}</ResumeStoreContext>;
+}
+
+function useResumeStoreContext(): ResumeStoreContextValue {
+  const value = useContext(ResumeStoreContext);
+  if (value === null) {
+    throw new Error("useResumeStore must be used inside <ResumeStoreProvider>.");
+  }
+  return value;
 }
 
 function useResumeStoreApi(): ResumeStore {
-  const store = useContext(ResumeStoreContext);
-  if (store === null) {
-    throw new Error("useResumeStore must be used inside <ResumeStoreProvider>.");
-  }
-  return store;
+  return useResumeStoreContext().store;
 }
 
 /** Reads a slice of the resume store. Pass a narrow selector. */
@@ -57,4 +66,12 @@ export function useResumeStoreHydrated(): boolean {
     store.persist.hasHydrated,
     notHydratedOnServer,
   );
+}
+
+const okOnServer = (): StorageStatus => "ok";
+
+/** "unavailable" while edits can't be saved to localStorage. Always "ok" during prerender. */
+export function useStorageStatus(): StorageStatus {
+  const { storage } = useResumeStoreContext();
+  return useSyncExternalStore(storage.subscribe, storage.getStatus, okOnServer);
 }
