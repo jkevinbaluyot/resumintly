@@ -19,7 +19,7 @@ paths:
 
 ## Imports and exports
 
-- Use named exports everywhere. Default exports only where Next.js or a tool requires them: `page.tsx`, `layout.tsx`, `not-found.tsx`, `error.tsx`, `loading.tsx`, `template.tsx` and config files (`next.config.ts`, `eslint.config.mjs`, etc.).
+- Use named exports everywhere (one component per file: `export function SectionEditor`). Default exports only where Next.js or a tool requires them: Next.js special files (`page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `default`, and metadata files such as `icon`, `opengraph-image`, `sitemap`, `robots`, `manifest`) and config files (`next.config.ts`, `eslint.config.mjs`, etc.). Route handlers (`route.ts`) use named method exports (`export async function GET`), not a default export.
 - Use `import type { ... }` for type-only imports, as in `app/layout.tsx` (`import type { Metadata } from "next"`).
 - Import project files through the `@/` alias (`@/lib/...`, `@/components/...`), not long `../../` chains.
 

@@ -36,4 +36,4 @@ Route-file placement, metadata, fonts, links and images are covered in `nextjs.m
 
 ## Files and exports
 
-- One component per file, named export (`export function SectionEditor`). Only Next.js route files (`page.tsx`, `layout.tsx`, etc.) use `export default`.
+- One component per file. Named vs default exports: see `typescript.md` ("Imports and exports").
