@@ -32,6 +32,7 @@ npm run dev   # http://localhost:3000
 | ------------------- | ---------------------------------------------------- |
 | `npm run dev`       | Start the dev server                                 |
 | `npm run build`     | Build the static export into `out/`                  |
+| `npm start`         | Serve the built `out/` folder locally (build first)  |
 | `npm run lint`      | Run ESLint                                           |
 | `npm run typecheck` | Generate Next.js route types, then run `tsc --noEmit` |
 | `npm test`          | Run the tests in `tests/` with `node --test`          |
@@ -42,9 +43,8 @@ The tests check the build output in `out/`, so build first:
 npm run build && npm test
 ```
 
-To preview the static site locally (optional), serve `out/` with any static file
-server, for example `npx serve out`. `npm start` (`next start`) does not work with a
-static export.
+To preview the static site locally, run `npm run build && npm start`. It serves `out/`
+with `npx serve`, since `next start` does not work with a static export.
 
 ## Project layout
 
