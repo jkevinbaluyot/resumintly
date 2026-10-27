@@ -17,9 +17,10 @@ Planned, not installed yet:
 
 - Zustand (state, persisted to localStorage)
 - Zod (validation at boundaries)
-- A test runner, chosen in the "Deploy a static Next.js shell to Netlify" ticket
 
-`next.config.ts` currently sets `cacheComponents`, `partialPrefetching`, `experimental.agentFeedback` and a Turbopack CSS rule for Tailwind. It does not set `output: 'export'` yet; that arrives with the deploy ticket.
+`next.config.ts` sets `output: 'export'`, `experimental.agentFeedback` and a Turbopack CSS rule for Tailwind. `cacheComponents` and `partialPrefetching` are off: static export refuses them.
+
+Tests use Node's built-in runner (`node:test`), with no extra dependencies. CI (`.github/workflows/ci.yml`) runs lint, type-check, build and tests on every PR; Netlify deploys `out/` using `netlify.toml`.
 
 ## Folder layout
 
@@ -27,19 +28,20 @@ Planned, not installed yet:
 - `public/`: static assets
 - `components/`: shared UI (to be created)
 - `lib/`: non-UI logic, helpers, types, schemas (to be created)
+- `tests/`: `node:test` tests for the config, CI, Netlify setup and build output
 - `.claude/`: shared Claude settings (`settings.json`) and rules (`rules/`)
-- Root config: `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`
+- Root config: `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `netlify.toml`, `.nvmrc` (Node 24)
 
 ## Commands
 
-| Task        | Command            | Runs         |
-| ----------- | ------------------ | ------------ |
-| Dev server  | `npm run dev`      | `next dev`   |
-| Build       | `npm run build`    | `next build` |
-| Serve build | `npm run start`    | `next start` |
-| Lint        | `npm run lint`     | `eslint`     |
-| Type-check  | `npx tsc --noEmit` | (no script)  |
-| Test        | none yet           | no test runner is installed |
+| Task        | Command             | Runs                                  |
+| ----------- | ------------------- | ------------------------------------- |
+| Dev server  | `npm run dev`       | `next dev`                            |
+| Build       | `npm run build`     | `next build` (writes `out/`)          |
+| Serve build | `npm start`         | `npx serve@latest out`                |
+| Lint        | `npm run lint`      | `eslint`                              |
+| Type-check  | `npm run typecheck` | `next typegen && tsc --noEmit`        |
+| Test        | `npm test`          | `node --test "tests/**/*.test.ts"` (build first: tests read `out/`) |
 
 ## Rules
 

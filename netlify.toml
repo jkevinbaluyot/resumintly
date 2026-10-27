@@ -1,0 +1,12 @@
+# Static deploy: `next build` exports the site to out/ (output: 'export').
+# Node version comes from .nvmrc, the same file CI uses, so there is one
+# place to change it.
+[build]
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  # Netlify auto-installs its Next.js runtime (@netlify/plugin-nextjs) for
+  # Next sites, which turns the app into functions. The export is plain
+  # static files, so skip it.
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"

@@ -5,17 +5,17 @@ This repo runs a Next.js version newer than your training data. Before using an 
 ## Static export (`output: 'export'`)
 
 The app is a fully static site: `next build` emits HTML/CSS/JS to `out/`, served by Netlify static hosting. There is no Node.js server at runtime.
-`next.config.ts` does not set `output: 'export'` yet (that lands with the deploy ticket), but all code must already obey these limits.
+`next.config.ts` sets `output: 'export'`, so `next build` fails on anything that needs a server.
 Source: `node_modules/next/dist/docs/01-app/02-guides/static-exports.md` ("Unsupported Features").
-`next.config.ts` sets `cacheComponents: true`. Whether it stays on alongside `output: 'export'` is decided in the deploy ticket; until then follow the Cache Components forms below (`node_modules/next/dist/docs/01-app/02-guides/migrating-to-cache-components.md`).
+`cacheComponents` is off: static export refuses it (`'Invariant: PPR cannot be enabled in export mode'`). Don't use `'use cache'` or turn it back on.
 
 - Never use Server Actions (`'use server'` functions, form `action` pointing at the server). They need a server.
-- Route Handlers: only `GET`. Never read the `Request` in one; it runs once at build time. Put data access in a separate `'use cache'` function that the handler calls. Never export `dynamic` (not allowed with `cacheComponents`).
+- Route Handlers: only `GET`. Never read the `Request` in one; it runs once at build time. Export `const dynamic = 'force-static'` from every Route Handler; static export requires it.
 - Never call `cookies()`, `headers()` or `draftMode()`. There is no request at runtime to read them from.
 - Never use ISR: no `revalidate` exports, no `revalidate` options on `fetch`, no `revalidatePath`/`revalidateTag`.
 - Never add `proxy.ts` (formerly `middleware.ts`; renamed in Next.js 16).
 - Never add `rewrites`, `redirects` or `headers` to `next.config.ts`. They need a server.
-- Dynamic routes (`[slug]`) must export `generateStaticParams()` returning every path to build (at least one; `[]` fails the build). Never export `dynamicParams` (not allowed with `cacheComponents`). Unlisted params have no server to render them; call `notFound()` in the page when a param doesn't resolve to real data.
+- Dynamic routes (`[slug]`) must export `generateStaticParams()` returning every path to build (at least one; `[]` fails the build). Never export `dynamicParams = true`. Unlisted params have no server to render them; call `notFound()` in the page when a param doesn't resolve to real data.
 - Never use intercepting routes (`(.)folder`, `(..)folder`).
 - `next/image`: pass `unoptimized` (or set `images.unoptimized: true` in config) or use a custom loader that builds static URLs. The default loader needs the server's image optimizer.
 

@@ -9,14 +9,14 @@ paths:
 
 # Testing rules
 
-## No runner yet
+## Runner
 
-There is no test runner installed. It will be chosen in the "Deploy a static Next.js shell to Netlify" ticket.
+Tests use Node's built-in runner (`node:test` with `node:assert/strict`), run by `npm test` on Node 24, which loads `.ts` files directly. Don't add Jest, Vitest or another runner without asking.
 
-- Until then, do not install a test runner or add a `test` script without asking.
-- If a change needs a test and no runner exists, say so in your summary instead of skipping it silently.
+- `npm test` runs `tests/**/*.test.ts`. Tests in `tests/` check the build output in `out/`, so run `npm run build && npm test`.
+- When adding the first test next to a source file (see below), widen the `test` glob in `package.json` so it runs.
 
-## Once a runner exists
+## Conventions
 
 - Name test files `*.test.ts` / `*.test.tsx` and put them next to the file they test (`lib/format-date.ts` → `lib/format-date.test.ts`).
 - These must have tests:
