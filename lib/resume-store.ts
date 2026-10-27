@@ -1,6 +1,9 @@
+import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 import { createEmptyResume, createId } from "./resume-schema.ts";
 import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
+import { RESUME_STORAGE_KEY, createResumeStorage, getLocalStorage } from "./resume-storage.ts";
+import type { PersistedResume, ResumeStorage } from "./resume-storage.ts";
 
 /** Resume sections that hold a list of items. */
 export type ListSectionKey = "education" | "experience" | "skills" | "references";
@@ -29,7 +32,12 @@ export type ResumeState = {
 
 export type ResumeStoreOptions = {
   initialResume?: Resume;
+  /** Where the resume is saved. Defaults to localStorage, or memory only when there is none. */
+  storage?: ResumeStorage;
 };
+
+/** Version of the persisted shape. Bump it, and handle the old version in `migrate`, when the shape changes. */
+export const RESUME_STORE_VERSION = 1;
 
 const BLANK_ITEMS: { [S in ListSectionKey]: (id: string) => SectionItem<S> } = {
   education: (id) => ({ id, school: "", location: "", degree: "", dates: "" }),
@@ -51,81 +59,95 @@ function isIndexOf(items: readonly unknown[], index: number): boolean {
 }
 
 export function createResumeStore(options: ResumeStoreOptions = {}) {
-  return createStore<ResumeState>()((set) => ({
-    resume: options.initialResume ?? createEmptyResume(),
+  return createStore<ResumeState>()(
+    persist(
+      (set) => ({
+        resume: options.initialResume ?? createEmptyResume(),
 
-    updateHeader: (patch) =>
-      set((state) => ({
-        resume: { ...state.resume, header: { ...state.resume.header, ...patch } },
-      })),
+        updateHeader: (patch) =>
+          set((state) => ({
+            resume: { ...state.resume, header: { ...state.resume.header, ...patch } },
+          })),
 
-    updateSummary: (patch) =>
-      set((state) => ({
-        resume: { ...state.resume, summary: { ...state.resume.summary, ...patch } },
-      })),
+        updateSummary: (patch) =>
+          set((state) => ({
+            resume: { ...state.resume, summary: { ...state.resume.summary, ...patch } },
+          })),
 
-    updateSettings: (patch) =>
-      set((state) => ({
-        resume: { ...state.resume, settings: { ...state.resume.settings, ...patch } },
-      })),
+        updateSettings: (patch) =>
+          set((state) => ({
+            resume: { ...state.resume, settings: { ...state.resume.settings, ...patch } },
+          })),
 
-    setSectionVisible: (section, visible) =>
-      set((state) => ({
-        resume: { ...state.resume, [section]: { ...state.resume[section], visible } },
-      })),
+        setSectionVisible: (section, visible) =>
+          set((state) => ({
+            resume: { ...state.resume, [section]: { ...state.resume[section], visible } },
+          })),
 
-    setReferencesMode: (mode) =>
-      set((state) => ({
-        resume: { ...state.resume, references: { ...state.resume.references, mode } },
-      })),
+        setReferencesMode: (mode) =>
+          set((state) => ({
+            resume: { ...state.resume, references: { ...state.resume.references, mode } },
+          })),
 
-    addItem: (section) => {
-      const id = createId();
-      set((state) => ({
-        resume: withItems(state.resume, section, [
-          ...state.resume[section].items,
-          BLANK_ITEMS[section](id),
-        ]),
-      }));
-      return id;
-    },
+        addItem: (section) => {
+          const id = createId();
+          set((state) => ({
+            resume: withItems(state.resume, section, [
+              ...state.resume[section].items,
+              BLANK_ITEMS[section](id),
+            ]),
+          }));
+          return id;
+        },
 
-    updateItem: (section, id, patch) =>
-      set((state) => {
-        const items: SectionItem<typeof section>[] = state.resume[section].items;
-        return {
-          resume: withItems(
-            state.resume,
-            section,
-            items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-          ),
-        };
+        updateItem: (section, id, patch) =>
+          set((state) => {
+            const items: SectionItem<typeof section>[] = state.resume[section].items;
+            return {
+              resume: withItems(
+                state.resume,
+                section,
+                items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+              ),
+            };
+          }),
+
+        removeItem: (section, id) =>
+          set((state) => {
+            const items: SectionItem<typeof section>[] = state.resume[section].items;
+            return {
+              resume: withItems(
+                state.resume,
+                section,
+                items.filter((item) => item.id !== id),
+              ),
+            };
+          }),
+
+        moveItem: (section, from, to) =>
+          set((state) => {
+            const items: SectionItem<typeof section>[] = state.resume[section].items;
+            if (from === to || !isIndexOf(items, from) || !isIndexOf(items, to)) {
+              return state;
+            }
+            const next = [...items];
+            const [moved] = next.splice(from, 1);
+            next.splice(to, 0, moved);
+            return { resume: withItems(state.resume, section, next) };
+          }),
       }),
-
-    removeItem: (section, id) =>
-      set((state) => {
-        const items: SectionItem<typeof section>[] = state.resume[section].items;
-        return {
-          resume: withItems(
-            state.resume,
-            section,
-            items.filter((item) => item.id !== id),
-          ),
-        };
-      }),
-
-    moveItem: (section, from, to) =>
-      set((state) => {
-        const items: SectionItem<typeof section>[] = state.resume[section].items;
-        if (from === to || !isIndexOf(items, from) || !isIndexOf(items, to)) {
-          return state;
-        }
-        const next = [...items];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        return { resume: withItems(state.resume, section, next) };
-      }),
-  }));
+      {
+        name: RESUME_STORAGE_KEY,
+        version: RESUME_STORE_VERSION,
+        storage: options.storage ?? createResumeStorage(getLocalStorage()),
+        partialize: (state): PersistedResume => ({ resume: state.resume }),
+        // No older versions exist yet.
+        migrate: (persistedState) => persistedState as PersistedResume,
+        // The site is a static export: rehydrate from a client effect, not at creation.
+        skipHydration: true,
+      },
+    ),
+  );
 }
 
 export type ResumeStore = ReturnType<typeof createResumeStore>;
