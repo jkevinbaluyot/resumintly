@@ -7,7 +7,7 @@ paths:
 
 # State and data rules
 
-Zustand and Zod are not installed yet. These rules apply once they are added; do not add either without the ticket that calls for it.
+Zod is installed; the resume schema lives in `lib/resume-schema.ts`. Zustand is not installed yet. The store rules apply once it is added; do not add it without the ticket that calls for it.
 
 ## Zustand stores
 

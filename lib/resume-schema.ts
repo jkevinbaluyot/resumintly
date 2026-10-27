@@ -1,0 +1,143 @@
+import { z } from "zod";
+
+export const SECTION_KEYS = ["summary", "education", "experience", "skills"] as const;
+export const TEMPLATE_KEYS = ["harvard"] as const;
+export const REFERENCES_MODES = ["full", "onRequest"] as const;
+
+export const SectionKeySchema = z.enum(SECTION_KEYS);
+export const TemplateKeySchema = z.enum(TEMPLATE_KEYS);
+export const ReferencesModeSchema = z.enum(REFERENCES_MODES);
+
+const DEFAULT_ACCENT_COLOR = "#000000";
+
+export const SettingsSchema = z.object({
+  template: TemplateKeySchema.default("harvard"),
+  accentColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, { message: "Accent color must be a hex color like #1A2B3C" })
+    .default(DEFAULT_ACCENT_COLOR),
+  sectionOrder: z.array(SectionKeySchema).refine(
+    (order) =>
+      order.length === SECTION_KEYS.length &&
+      SECTION_KEYS.every((key) => order.includes(key)),
+    { message: `Section order must list each of ${SECTION_KEYS.join(", ")} exactly once` },
+  ),
+});
+
+export const HeaderLinkSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  url: z.string(),
+});
+
+export const HeaderSchema = z.object({
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  location: z.string(),
+  links: z.array(HeaderLinkSchema),
+});
+
+export const SummarySchema = z.object({
+  visible: z.boolean(),
+  text: z.string(),
+});
+
+export const EducationItemSchema = z.object({
+  id: z.string(),
+  school: z.string(),
+  location: z.string(),
+  degree: z.string(),
+  dates: z.string(),
+});
+
+export const EducationSchema = z.object({
+  visible: z.boolean(),
+  items: z.array(EducationItemSchema),
+});
+
+export const ExperienceItemSchema = z.object({
+  id: z.string(),
+  company: z.string(),
+  title: z.string(),
+  location: z.string(),
+  dates: z.string(),
+  bullets: z.array(z.string()),
+});
+
+export const ExperienceSchema = z.object({
+  visible: z.boolean(),
+  items: z.array(ExperienceItemSchema),
+});
+
+export const SkillCategorySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  items: z.array(z.string()),
+});
+
+export const SkillsSchema = z.object({
+  visible: z.boolean(),
+  items: z.array(SkillCategorySchema),
+});
+
+export const ReferenceItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  title: z.string(),
+  company: z.string(),
+  email: z.string(),
+  phone: z.string(),
+});
+
+export const ReferencesSchema = z.object({
+  visible: z.boolean(),
+  mode: ReferencesModeSchema,
+  items: z.array(ReferenceItemSchema),
+});
+
+export const ResumeSchema = z.object({
+  schemaVersion: z.literal(1),
+  settings: SettingsSchema,
+  header: HeaderSchema,
+  summary: SummarySchema,
+  education: EducationSchema,
+  experience: ExperienceSchema,
+  skills: SkillsSchema,
+  references: ReferencesSchema,
+});
+
+export type SectionKey = z.infer<typeof SectionKeySchema>;
+export type TemplateKey = z.infer<typeof TemplateKeySchema>;
+export type ReferencesMode = z.infer<typeof ReferencesModeSchema>;
+export type Settings = z.infer<typeof SettingsSchema>;
+export type HeaderLink = z.infer<typeof HeaderLinkSchema>;
+export type Header = z.infer<typeof HeaderSchema>;
+export type EducationItem = z.infer<typeof EducationItemSchema>;
+export type ExperienceItem = z.infer<typeof ExperienceItemSchema>;
+export type SkillCategory = z.infer<typeof SkillCategorySchema>;
+export type ReferenceItem = z.infer<typeof ReferenceItemSchema>;
+export type Resume = z.infer<typeof ResumeSchema>;
+/** Shape accepted by `ResumeSchema.parse`, before defaults are applied. */
+export type ResumeInput = z.input<typeof ResumeSchema>;
+
+export function createId(): string {
+  return crypto.randomUUID();
+}
+
+export function createEmptyResume(): Resume {
+  return {
+    schemaVersion: 1,
+    settings: {
+      template: "harvard",
+      accentColor: DEFAULT_ACCENT_COLOR,
+      sectionOrder: [...SECTION_KEYS],
+    },
+    header: { fullName: "", email: "", phone: "", location: "", links: [] },
+    summary: { visible: true, text: "" },
+    education: { visible: true, items: [] },
+    experience: { visible: true, items: [] },
+    skills: { visible: true, items: [] },
+    references: { visible: true, mode: "full", items: [] },
+  };
+}
