@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Working with Claude
+
+This repo is built with [Claude Code](https://claude.com/claude-code). Project context, stack and commands are in [CLAUDE.md](CLAUDE.md).
+
+- Topic rules live in [.claude/rules/](.claude/rules/). Rules without `paths:` frontmatter load every session; rules with `paths:` load only when matching files are touched.
+- Shared permissions are in [.claude/settings.json](.claude/settings.json).
+- Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored).
+- Run `/memory` in Claude Code to see which instruction files are loaded.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
