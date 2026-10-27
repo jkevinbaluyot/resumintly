@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { ResumeSchema } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
@@ -225,3 +226,76 @@ test("a resume without references.mode fails at that path", () => {
     [["references", "mode"]],
   );
 });
+
+// Returns a deep copy of `value` with the field at `path` removed.
+function withoutField(value: unknown, path: (string | number)[]): unknown {
+  const copy: unknown = structuredClone(value);
+  let target: unknown = copy;
+  for (const key of path.slice(0, -1)) {
+    assert.ok(typeof target === "object" && target !== null);
+    target = (target as Record<string | number, unknown>)[key];
+  }
+  assert.ok(typeof target === "object" && target !== null);
+  delete (target as Record<string | number, unknown>)[path[path.length - 1] ?? ""];
+  return copy;
+}
+
+function failurePaths(input: unknown): PropertyKey[][] {
+  const result = ResumeSchema.safeParse(input);
+  assert.equal(result.success, false);
+  return result.error?.issues.map((issue) => issue.path) ?? [];
+}
+
+function prettyError(input: unknown): string {
+  const result = ResumeSchema.safeParse(input);
+  assert.equal(result.success, false);
+  return result.error ? z.prettifyError(result.error) : "";
+}
+
+for (const schemaVersion of [2, 0, "1"]) {
+  test(`schemaVersion ${JSON.stringify(schemaVersion)} fails at schemaVersion`, () => {
+    assert.deepEqual(failurePaths({ ...validResume, schemaVersion }), [["schemaVersion"]]);
+  });
+}
+
+test("a resume without schemaVersion fails at schemaVersion", () => {
+  assert.deepEqual(failurePaths(withoutField(validResume, ["schemaVersion"])), [["schemaVersion"]]);
+});
+
+for (const path of [
+  ["header", "fullName"],
+  ["summary", "visible"],
+  ["experience", "items", 0, "bullets"],
+  ["skills", "items", 0, "label"],
+]) {
+  test(`a resume without ${path.join(".")} fails at that path`, () => {
+    assert.deepEqual(failurePaths(withoutField(validResume, path)), [path]);
+  });
+}
+
+test("a missing nested field is reported with a readable dotted path", () => {
+  const input = withoutField(validResume, ["experience", "items", 0, "bullets"]);
+  assert.match(prettyError(input), /at experience\.items\[0\]\.bullets/);
+});
+
+for (const unknownKey of ["references", "header"]) {
+  test(`an unknown section key ${JSON.stringify(unknownKey)} in sectionOrder fails at its index`, () => {
+    const sectionOrder = ["summary", "education", unknownKey, "skills"];
+    const input = { ...validResume, settings: { ...validResume.settings, sectionOrder } };
+    assert.deepEqual(failurePaths(input), [["settings", "sectionOrder", 2]]);
+    assert.match(prettyError(input), /at settings\.sectionOrder\[2\]/);
+  });
+}
+
+for (const [name, sectionOrder] of [
+  ["a duplicate key", ["summary", "summary", "experience", "skills"]],
+  ["a missing key", ["summary", "education", "experience"]],
+] as const) {
+  test(`sectionOrder with ${name} fails at settings.sectionOrder with a readable message`, () => {
+    const input = { ...validResume, settings: { ...validResume.settings, sectionOrder } };
+    assert.deepEqual(failurePaths(input), [["settings", "sectionOrder"]]);
+    const message = prettyError(input);
+    assert.match(message, /at settings\.sectionOrder$/m);
+    assert.match(message, /each of summary, education, experience, skills exactly once/);
+  });
+}
