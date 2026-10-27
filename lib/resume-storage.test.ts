@@ -221,6 +221,41 @@ test("a failing recovery write does not stop hydration", async () => {
   assert.deepEqual(store.getState().resume, createEmptyResume());
 });
 
+test("while the raw value can't be copied to recovery, autosave does not overwrite it", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  let recoveryFails = true;
+  const setItem = local.setItem.bind(local);
+  local.setItem = (key, value) => {
+    if (key === RESUME_RECOVERY_KEY && recoveryFails) {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    }
+    setItem(key, value);
+  };
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), "not json");
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.equal(store.getState().resume.header.fullName, "Ada");
+
+  recoveryFails = false;
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  mock.timers.tick(500);
+
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+  assert.deepEqual(storedValue(local), {
+    state: { resume: store.getState().resume },
+    version: 1,
+  });
+  assert.equal(storage.getStatus(), "ok");
+});
+
 test("without localStorage the status is unavailable and edits live in memory", () => {
   const storage = createResumeStorage(undefined);
   const store = createResumeStore({ storage });

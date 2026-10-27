@@ -79,6 +79,8 @@ export function createResumeStorage(
 ): ResumeStorage {
   let pending: { name: string; value: StorageValue<unknown> } | undefined;
   let lastRead: string | null = null;
+  // A raw value whose copy to the recovery key failed. Until it is copied, the main key is not overwritten.
+  let recoveryPending: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let status: StorageStatus = storage === undefined ? "unavailable" : "ok";
   const listeners = new Set<() => void>();
@@ -118,6 +120,10 @@ export function createResumeStorage(
     if (pending === undefined) {
       return;
     }
+    if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
+      // Keep the edit pending in memory: writing it now would lose the raw value.
+      return;
+    }
     const { name, value } = pending;
     pending = undefined;
     attempt((storage) => {
@@ -126,13 +132,23 @@ export function createResumeStorage(
     });
   }
 
+  /** Copies `raw` to the recovery key. Returns false, and remembers `raw` to retry, when that fails. */
+  function copyToRecovery(raw: string): boolean {
+    const copied = attempt((storage) => {
+      storage.setItem(RESUME_RECOVERY_KEY, raw);
+      return true;
+    });
+    recoveryPending = copied ? undefined : raw;
+    return copied === true;
+  }
+
   function keepForRecovery() {
     if (lastRead === null) {
       return;
     }
-    const raw = lastRead;
     // A failed copy only marks storage unavailable: better than failing to open the builder.
-    attempt((storage) => storage.setItem(RESUME_RECOVERY_KEY, raw));
+    // It is retried before the next write to the main key.
+    copyToRecovery(lastRead);
   }
 
   return {
