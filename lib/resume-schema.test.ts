@@ -151,3 +151,36 @@ test("an unknown settings.template fails at that path", () => {
     [["settings", "template"]],
   );
 });
+
+test("a resume without settings.accentColor defaults to #000000", () => {
+  const input: Record<string, unknown> = { ...validResume.settings };
+  delete input.accentColor;
+  const parsed = ResumeSchema.parse({ ...validResume, settings: input });
+  assert.equal(parsed.settings.accentColor, "#000000");
+});
+
+for (const accentColor of ["#1F3A5F", "#1f3a5f"]) {
+  test(`settings.accentColor accepts ${accentColor}`, () => {
+    const parsed = ResumeSchema.parse({
+      ...validResume,
+      settings: { ...validResume.settings, accentColor },
+    });
+    assert.equal(parsed.settings.accentColor, accentColor);
+  });
+}
+
+for (const accentColor of ["000000", "#FFF", "#12345G", "#1234567", "navy"]) {
+  test(`settings.accentColor rejects ${JSON.stringify(accentColor)} with a readable message`, () => {
+    const result = ResumeSchema.safeParse({
+      ...validResume,
+      settings: { ...validResume.settings, accentColor },
+    });
+    assert.equal(result.success, false);
+    const issues = result.error?.issues ?? [];
+    assert.deepEqual(
+      issues.map((issue) => issue.path),
+      [["settings", "accentColor"]],
+    );
+    assert.match(issues[0]?.message ?? "", /hex color like #/);
+  });
+}
