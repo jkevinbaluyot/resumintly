@@ -27,6 +27,11 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * autosave does not lose it. Call it when that value cannot be restored.
    */
   keepForRecovery: () => void;
+  /**
+   * Whether the last read found a saved value that is not JSON or not shaped like a
+   * persist value. getItem returns null then, as it does when nothing is saved.
+   */
+  lastReadWasUnreadable: () => boolean;
   /** Whether the last access to localStorage worked. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
@@ -79,6 +84,7 @@ export function createResumeStorage(
 ): ResumeStorage {
   let pending: { name: string; value: StorageValue<unknown> } | undefined;
   let lastRead: string | null = null;
+  let lastReadUnreadable = false;
   // A raw value whose copy to the recovery key failed. Until it is copied, the main key is not overwritten.
   let recoveryPending: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -154,11 +160,13 @@ export function createResumeStorage(
   return {
     getItem: (name) => {
       lastRead = attempt((storage) => storage.getItem(name)) ?? null;
+      lastReadUnreadable = false;
       if (lastRead === null) {
         return null;
       }
       const value = parseStoredValue(lastRead);
       if (value === undefined) {
+        lastReadUnreadable = true;
         keepForRecovery();
         return null;
       }
@@ -176,6 +184,7 @@ export function createResumeStorage(
     },
     flush,
     keepForRecovery,
+    lastReadWasUnreadable: () => lastReadUnreadable,
     getStatus: () => status,
     subscribe: (listener) => {
       listeners.add(listener);

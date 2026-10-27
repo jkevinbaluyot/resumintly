@@ -201,6 +201,29 @@ for (const [label, raw] of badStoredValues) {
   });
 }
 
+test("a store started from a given resume resets to the empty resume when the saved value is not JSON", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const initialResume = createEmptyResume();
+  initialResume.header.fullName = "Ada Lovelace";
+  const store = createResumeStore({ initialResume, storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  assert.deepEqual(store.getState().resume, createEmptyResume());
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+});
+
+test("a store started from a given resume keeps it when nothing is saved", async () => {
+  const initialResume = createEmptyResume();
+  initialResume.header.fullName = "Ada Lovelace";
+  const store = createResumeStore({ initialResume, storage: createResumeStorage(createFakeStorage()) });
+
+  await store.persist.rehydrate();
+
+  assert.deepEqual(store.getState().resume, initialResume);
+});
+
 test("a newer bad value replaces an older one in the recovery key", async () => {
   const local = createFakeStorage();
   local.setItem(RESUME_RECOVERY_KEY, "older");

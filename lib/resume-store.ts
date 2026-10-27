@@ -150,7 +150,11 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         // Runs after `migrate`. Must not throw: a throw would leave the store never hydrated.
         merge: (persistedState, currentState) => {
           if (persistedState === undefined) {
-            return currentState;
+            // Nothing saved keeps the current resume; a saved value that can't be read
+            // (already copied to recovery) starts from the empty resume, like a schema failure.
+            return storage.lastReadWasUnreadable()
+              ? { ...currentState, resume: createEmptyResume() }
+              : currentState;
           }
           const parsed = PersistedResumeSchema.safeParse(persistedState);
           if (!parsed.success) {
