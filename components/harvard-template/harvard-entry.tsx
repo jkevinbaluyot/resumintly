@@ -14,7 +14,7 @@ export type HarvardEntryProps = {
  */
 export function HarvardEntry({ heading, location, subheading, dates, children }: HarvardEntryProps) {
   return (
-    <div className="mt-[2.5mm] break-inside-avoid first:mt-0">
+    <div className="mt-[2.5mm] break-inside-avoid [h2+&]:mt-0">
       <div className="flex items-baseline justify-between gap-[4mm]">
         <p className="font-bold">{heading}</p>
         <p className="shrink-0 text-right">{location}</p>
