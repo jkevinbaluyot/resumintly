@@ -76,16 +76,17 @@ export function BuilderHeader({
         <button
           type="button"
           popoverTarget={moreMenuId}
-          className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-surface hover:border-subtle"
+          className="inline-flex size-9 [anchor-name:--more-menu] items-center justify-center rounded-xl border border-border bg-surface hover:border-subtle"
         >
           <Ellipsis aria-hidden="true" className="size-4" />
           <span className="sr-only">More</span>
         </button>
-        {/* Native popover: opens and closes by click or keyboard, Escape and outside clicks close it. */}
+        {/* Native popover: opens and closes by click or keyboard, Escape and outside clicks close it.
+            It hangs under the More button, wherever the header is; without anchor positioning, under the header's corner. */}
         <ul
           id={moreMenuId}
           popover="auto"
-          className="fixed inset-auto top-14 right-8 m-0 w-44 rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
+          className="fixed inset-auto top-12 right-8 m-0 mt-2 w-44 [position-anchor:--more-menu] supports-[anchor-name:--a]:top-[anchor(bottom)] supports-[anchor-name:--a]:right-[anchor(right)] rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
         >
           <li>
             <button

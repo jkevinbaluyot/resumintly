@@ -225,6 +225,15 @@ test("/builder More menu closes when Start blank is picked", () => {
   assert.match(startBlank, /popovertargetaction="hide"/i, "Start blank doesn't hide the menu");
 });
 
+test("/builder More menu is anchored to the More button, not to the viewport", () => {
+  const header = builderHeader();
+  const more = controlWith(header, "[pP]opover[tT]arget=");
+  const anchor = more.match(/\[anchor-name:(--[\w-]+)\]/);
+  assert.ok(anchor, "the More button is not an anchor");
+  const menu = header.match(tagWith("ul", "popover"));
+  assert.ok(menu);
+  assert.ok(menu[0].includes(`[position-anchor:${anchor[1]}]`), "the menu is not positioned from the More button");
+});
 
 test("/builder header controls are named by their labels, Delete as Delete resume", () => {
   const header = builderHeader();
