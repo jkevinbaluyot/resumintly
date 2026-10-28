@@ -318,3 +318,11 @@ test("/ is static HTML with one <h1> and a plain link to /builder", () => {
   assert.match(create, linkTo("/builder"), 'Create new resume is not an <a href="/builder">');
   assert.doesNotMatch(create.match(/^<[^>]*>/)?.[0] ?? "", /\bonclick=|\brole=/i, "Create new resume relies on script");
 });
+
+test("/ Import JSON is a button named by its visible label", () => {
+  const importJson = controlLabelled(homeMain(), "Import JSON");
+  const openingTag = importJson.match(/^<[^>]*>/)?.[0] ?? "";
+  assert.match(openingTag, /^<button\b[^>]*\btype="button"/, "Import JSON is not a <button type=\"button\">");
+  assert.doesNotMatch(openingTag, /aria-label=|aria-labelledby=/, "Import JSON overrides its visible name");
+  assert.doesNotMatch(openingTag, /\bdisabled\b/, "Import JSON is disabled");
+});
