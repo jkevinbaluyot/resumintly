@@ -12,6 +12,15 @@ const withLinks = (links: Resume["header"]["links"]): Resume => ({
   header: { ...harvardResumeFixture.header, links },
 });
 
+// The fixture with some header fields replaced.
+const withHeader = (header: Partial<Resume["header"]>): Resume => ({
+  ...harvardResumeFixture,
+  header: { ...harvardResumeFixture.header, ...header },
+});
+
+// The text of the contact line, the first <p> in the header.
+const contactLine = (container: HTMLElement) => textOf(container.querySelector("header p")!);
+
 // The links in the rendered header, as their text and href.
 const headerLinks = (container: HTMLElement) =>
   [...container.querySelectorAll("header a")].map((link) => ({
@@ -50,5 +59,41 @@ test("links stay on one line, separated by a middle dot", async () => {
   );
   const lines = [...container.querySelectorAll("header p")].map(textOf);
   assert.equal(lines.at(-1), "github.com/x · Site");
+  await unmount();
+});
+
+for (const phone of ["", "   "]) {
+  test(`a phone of ${JSON.stringify(phone)} leaves no extra separator`, async () => {
+    const { container, unmount } = await renderTemplate(
+      withHeader({ email: "ada@example.com", phone, location: "London" }),
+    );
+    const line = contactLine(container);
+    assert.equal(line, "ada@example.com · London");
+    assert.equal(line.split("·").length - 1, 1);
+    await unmount();
+  });
+}
+
+test("a link with a blank url is skipped without a stray separator", async () => {
+  const { container, unmount } = await renderTemplate(
+    withLinks([
+      { id: "l1", url: "https://github.com/x" },
+      { id: "l2", label: "Empty", url: "   " },
+      { id: "l3", label: "Site", url: "example.com" },
+    ]),
+  );
+  assert.deepEqual(headerLinks(container), [
+    { text: "github.com/x", href: "https://github.com/x" },
+    { text: "Site", href: "https://example.com" },
+  ]);
+  const lines = [...container.querySelectorAll("header p")].map(textOf);
+  assert.equal(lines.at(-1), "github.com/x · Site");
+  await unmount();
+});
+
+test("the links line is omitted when every link url is blank", async () => {
+  const { container, unmount } = await renderTemplate(withLinks([{ id: "l1", label: "Empty", url: "" }]));
+  assert.equal(container.querySelectorAll("header p").length, 1);
+  assert.equal(container.querySelectorAll("header a").length, 0);
   await unmount();
 });
