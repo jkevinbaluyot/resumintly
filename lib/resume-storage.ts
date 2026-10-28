@@ -21,6 +21,8 @@ export type PersistedResume = z.infer<typeof PersistedResumeSchema>;
 /**
  * What persist writes and reads back. The state read back is not trusted: it may be
  * from an older version or edited by hand, so the store validates it while rehydrating.
+ * A saved value that is not JSON, not shaped like a persist value or from a newer
+ * version is read back as `UNREADABLE_VALUE`, which fails that validation.
  */
 export type ResumeStorage = PersistStorage<unknown> & {
   /** Writes a pending save right away instead of waiting for the delay. */
@@ -30,12 +32,6 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * autosave does not lose it. Call it when that value cannot be restored.
    */
   keepForRecovery: () => void;
-  /**
-   * Whether the last read found a saved value that is not JSON, not shaped like a
-   * persist value or from a newer version. getItem returns null then, as it does when
-   * nothing is saved.
-   */
-  lastReadWasUnreadable: () => boolean;
   /** Whether the last access to localStorage worked. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
@@ -45,6 +41,9 @@ export type ResumeStorage = PersistStorage<unknown> & {
 export type ResumeStorageOptions = {
   delayMs?: number;
 };
+
+/** Read back in place of a saved value that can't be parsed. Its empty state is not a resume. */
+const UNREADABLE_VALUE: StorageValue<unknown> = { state: {} };
 
 /** Returns the browser's localStorage, or undefined when there is none or it is blocked. */
 export function getLocalStorage(): Storage | undefined {
@@ -92,7 +91,6 @@ export function createResumeStorage(
 ): ResumeStorage {
   let pending: { name: string; value: StorageValue<unknown> } | undefined;
   let lastRead: string | null = null;
-  let lastReadUnreadable = false;
   // A raw value whose copy to the recovery key failed. Until it is copied, the main key is not overwritten.
   let recoveryPending: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -172,17 +170,10 @@ export function createResumeStorage(
       cancel();
       pending = undefined;
       lastRead = attempt((storage) => storage.getItem(name)) ?? null;
-      lastReadUnreadable = false;
       if (lastRead === null) {
         return null;
       }
-      const value = parseStoredValue(lastRead);
-      if (value === undefined) {
-        lastReadUnreadable = true;
-        keepForRecovery();
-        return null;
-      }
-      return value;
+      return parseStoredValue(lastRead) ?? UNREADABLE_VALUE;
     },
     setItem: (name, value) => {
       pending = { name, value };
@@ -196,7 +187,6 @@ export function createResumeStorage(
     },
     flush,
     keepForRecovery,
-    lastReadWasUnreadable: () => lastReadUnreadable,
     getStatus: () => status,
     subscribe: (listener) => {
       listeners.add(listener);
