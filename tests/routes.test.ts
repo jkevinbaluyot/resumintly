@@ -347,40 +347,23 @@ const resumeSheets = () =>
     .split(/(?=<article\b[^>]*\baria-label="Page \d+ of \d+")/)
     .slice(1);
 
-test("/builder preview shows the fixture's name in the accent colour and display font", () => {
+// The resume's content is read from localStorage after load, so the prerendered preview shows
+// the empty resume; the template's content and styles are tested in components/harvard-template/.
+test("/builder preview prerenders the empty resume with its default accent", () => {
   const preview = builderPreview();
-  assert.match(preview, /style="--resume-accent:#1F3A5F"/, "the preview does not set the fixture's accent");
-  const [first] = resumeSheets();
-  assert.ok(first, "the preview has no resume sheet");
-  const name = first.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
-  assert.ok(name, "the first sheet has no <h1>");
-  assert.equal(textOf(name[0]), "Alex Rivera");
-  assert.match(name[0], /^<h1\b[^>]*\bfont-display\b/, "the name is not in Fjalla One");
-  assert.match(name[0], /^<h1\b[^>]*\btext-resume-accent\b/, "the name is not in the accent colour");
-  assert.doesNotMatch(name[0], /\buppercase\b/, "the name should not be uppercase");
-});
-
-test("/builder preview shows the contact line and the underlined, clickable links line", () => {
+  assert.match(preview, /style="--resume-accent:#000000"/, "the preview does not set the empty resume's accent");
+  assert.doesNotMatch(preview, /Alex Rivera/, "the preview still shows the fixture");
   const [first] = resumeSheets();
   assert.ok(first, "the preview has no resume sheet");
   const header = first.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
   assert.ok(header, "the first sheet has no <header>");
+  const name = header[0].match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
+  assert.ok(name, "the header has no <h1>");
+  assert.equal(textOf(name[0]), "");
+  assert.match(name[0], /^<h1\b[^>]*\btext-resume-accent\b/, "the name is not in the accent colour");
   const lines = [...header[0].matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
-  assert.deepEqual(lines.map(textOf), [
-    "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
-    "linkedin.com/in/alexrivera · github.com/arivera",
-  ]);
-  const links = [...lines[1].matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
-  assert.deepEqual(
-    links.map(([, href, text]) => [href, text]),
-    [
-      ["https://linkedin.com/in/alexrivera", "linkedin.com/in/alexrivera"],
-      ["https://github.com/arivera", "github.com/arivera"],
-    ],
-  );
-  for (const [link] of links) {
-    assert.match(link, /\bunderline\b/, `${link} is not underlined`);
-  }
+  assert.deepEqual(lines.map(textOf), [""], "the header should show only an empty contact line");
+  assert.doesNotMatch(header[0], /<a\b/, "the empty header should have no links");
 });
 
 // The <h2> section headings of some markup, in order.
@@ -415,111 +398,11 @@ test("/builder preview sheets are A4 with the page footers 1 / 2 and 2 / 2", () 
   });
 });
 
-test("/builder preview shows the summary as typed and the education entry", () => {
-  const [first] = resumeSheets();
-  assert.ok(first, "the preview has no resume sheet");
-  const text = textOf(first);
-  assert.ok(
-    text.includes(
-      "Frontend engineer with six years of experience building fast, accessible web apps. Focused on design systems, performance and *mentoring* growing teams.",
-    ),
-    "the summary is missing or not shown as typed",
-  );
-  for (const [value, style] of [
-    ["University of the Philippines Diliman", "font-bold"],
-    ["Quezon City, Philippines", "text-right"],
-    ["B.S. Computer Science", "italic"],
-    ["Jun 2014 – Apr 2018", "italic"],
-  ]) {
-    const element = first.match(new RegExp(`<(\\w+)\\b[^>]*>${value}</\\1>`));
-    assert.ok(element, `the education entry has no "${value}"`);
-    assert.match(element[0], new RegExp(`^<\\w+\\b[^>]*\\b${style}\\b`), `"${value}" is not ${style}`);
-  }
-});
-
-// The markup of the first sheet's <section> whose heading is `title`.
-const resumeSection = (sheet: string, title: string) => {
-  const section = [...sheet.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].find(
-    ([html]) => textOf(sectionHeadings(html)[0] ?? "") === title,
-  );
-  assert.ok(section, `the sheet has no ${title} section`);
-  return section[0];
-};
-
-test("/builder preview experience entries show company, location, title, dates and bullets as typed", () => {
-  const [first] = resumeSheets();
-  assert.ok(first, "the preview has no resume sheet");
-  const experience = resumeSection(first, "Experience");
-  const entries = experience.split(/(?=<div\b[^>]*\bbreak-inside-avoid\b)/).slice(1);
-  const expected = [
-    ["Northwind Labs", "Manila, Philippines", "Senior Frontend Engineer", "Mar 2022 – Present", [
-      "Led the migration of a 40-screen design system to React 19 and TypeScript",
-      "Cut dashboard load time by **38%** through code-splitting and image optimisation",
-      "Mentored four engineers and introduced weekly accessibility reviews",
-    ]],
-    ["Brightline Studio", "Remote", "Software Engineer", "Jun 2019 – Feb 2022", [
-      "Built a booking platform serving 120,000 monthly customers",
-      "Designed a component library adopted by three product teams",
-      "Reduced checkout errors by 22% with end-to-end test coverage",
-    ]],
-    ["Kalye Digital", "Quezon City, Philippines", "Junior Web Developer", "Jul 2018 – May 2019", [
-      "Shipped marketing sites for 15 clients using Next.js and a headless CMS",
-      "Automated deploys to Netlify, cutting release time from hours to minutes",
-    ]],
-    ["Freelance", "Manila, Philippines", "Web Developer", "Jan 2017 – Jun 2018", [
-      "Built websites for small businesses and student organisations",
-      "Handled hosting, domains and maintenance for eight long-term clients",
-    ]],
-  ] as const;
-  assert.equal(entries.length, expected.length, "the Experience section should have four entries");
-  entries.forEach((entry, index) => {
-    const [company, location, title, dates, bullets] = expected[index];
-    const cells = [...entry.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
-    assert.deepEqual(cells.slice(0, 4).map(textOf), [company, location, title, dates]);
-    const [companyCell, locationCell, titleCell, datesCell] = cells;
-    assert.match(companyCell, /^<p\b[^>]*\bfont-bold\b/, `${company} is not bold`);
-    assert.match(locationCell, /^<p\b[^>]*\btext-right\b/, `${location} is not right-aligned`);
-    assert.match(titleCell, /^<p\b[^>]*\bitalic\b/, `${title} is not italic`);
-    assert.match(datesCell, /^<p\b[^>]*\bitalic\b/, `${dates} is not italic`);
-    assert.match(datesCell, /^<p\b[^>]*\btext-right\b/, `${dates} is not right-aligned`);
-    const list = entry.match(/<ul\b[^>]*>[\s\S]*?<\/ul>/);
-    assert.ok(list, `${company} has no bullet list`);
-    assert.match(list[0], /^<ul\b[^>]*\blist-disc\b/, `${company} bullets have no disc markers`);
-    assert.deepEqual([...list[0].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([html]) => textOf(html)), bullets);
-  });
-});
-
-test("/builder preview skills show a bold label and comma-separated items", () => {
-  const [first] = resumeSheets();
-  assert.ok(first, "the preview has no resume sheet");
-  const lines = [...resumeSection(first, "Skills").matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
-  assert.deepEqual(lines.map(textOf), [
-    "Languages: TypeScript, JavaScript, Python, SQL",
-    "Frameworks: React, Next.js, Node.js, Tailwind CSS",
-    "Tools: Git, Docker, Figma, Netlify, AWS",
-  ]);
-  for (const line of lines) {
-    const label = line.match(/<strong\b[^>]*>([^<]*)<\/strong>/);
-    assert.ok(label, `${textOf(line)} has no bold label`);
-    assert.match(label[1], /^\w+:$/);
-    assert.doesNotMatch(line, /\*\*/, "skill labels should be bold, not show ** markers");
-  }
-});
-
-test("/builder preview references show name, italic title and company, and email · phone", () => {
+test("/builder preview sections prerender without entries", () => {
   const sheets = resumeSheets();
   assert.equal(sheets.length, 2, "the preview should show two sheets");
-  const references = resumeSection(sheets[1], "References");
-  const entries = references.split(/(?=<div\b[^>]*\bbreak-inside-avoid\b)/).slice(1);
-  const expected = [
-    ["Maria Santos", "Engineering Manager, Northwind Labs", "maria.santos@northwind.io · +63 917 555 0142"],
-    ["David Chen", "CTO, Brightline Studio", "david@brightline.studio · +1 415 555 0199"],
-  ];
-  assert.equal(entries.length, expected.length, "the References section should have two entries");
-  entries.forEach((entry, index) => {
-    const lines = [...entry.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
-    assert.deepEqual(lines.map(textOf), expected[index]);
-    assert.match(lines[0], /^<p\b[^>]*\bfont-bold\b/, `${expected[index][0]} is not bold`);
-    assert.match(lines[1], /^<p\b[^>]*\bitalic\b/, `${expected[index][1]} is not italic`);
-  });
+  for (const section of sheets.flatMap((sheet) => [...sheet.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)])) {
+    const [heading] = sectionHeadings(section[0]);
+    assert.equal(textOf(section[0]), textOf(heading ?? ""), `${textOf(heading ?? "")} should have no entries`);
+  }
 });

@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
-import { closeDom, renderTemplate, templateSources } from "./harvard-test-dom.ts";
+import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
 after(closeDom);
 
@@ -25,4 +25,112 @@ test("the Harvard template is presentational: no store, client code or hooks", (
     assert.doesNotMatch(source, /\buse[A-Z]\w*\(/, `${file} calls a hook`);
     assert.doesNotMatch(source, /\b(window|localStorage|document)\./, `${file} reads browser globals`);
   }
+});
+
+// The rendered <section> whose heading is `title`.
+const sectionOf = (container: HTMLElement, title: string) => {
+  const section = [...container.querySelectorAll("section")].find(
+    (element) => textOf(element.querySelector("h2")) === title,
+  );
+  assert.ok(section, `no ${title} section`);
+  return section;
+};
+
+// The entries of a section: the blocks after its heading.
+const entriesOf = (section: Element) => [...section.children].filter((element) => element.tagName !== "H2");
+
+test("the name shows in the accent colour and display font, as typed", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const name = container.querySelector("header h1");
+  assert.ok(name, "the header has no <h1>");
+  assert.equal(textOf(name), "Alex Rivera");
+  for (const utility of ["font-display", "text-resume-accent"]) {
+    assert.match(name.className, new RegExp(`\\b${utility}\\b`), `the name has no ${utility}`);
+  }
+  assert.doesNotMatch(name.className, /\buppercase\b/, "the name should not be uppercase");
+  await unmount();
+});
+
+test("the header shows the contact line, then the links line", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  assert.deepEqual([...container.querySelectorAll("header p")].map(textOf), [
+    "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
+    "linkedin.com/in/alexrivera · github.com/arivera",
+  ]);
+  for (const link of container.querySelectorAll("header a")) {
+    assert.match(link.className, /\bunderline\b/, `${textOf(link)} is not underlined`);
+  }
+  await unmount();
+});
+
+test("the summary shows as typed", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  assert.deepEqual(entriesOf(sectionOf(container, "Summary")).map(textOf), [harvardResumeFixture.summary.text]);
+  await unmount();
+});
+
+test("education and experience entries show bold heading, right-aligned location and italic subheading and dates", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const expected = {
+    Education: harvardResumeFixture.education.items.map((item) => [item.school, item.location, item.degree, item.dates]),
+    Experience: harvardResumeFixture.experience.items.map((item) => [item.company, item.location, item.title, item.dates]),
+  };
+  for (const [title, rows] of Object.entries(expected)) {
+    const entries = entriesOf(sectionOf(container, title));
+    assert.equal(entries.length, rows.length, `${title} has the wrong number of entries`);
+    entries.forEach((entry, index) => {
+      const [heading, location, subheading, dates] = entry.querySelectorAll("p");
+      assert.deepEqual([heading, location, subheading, dates].map(textOf), rows[index]);
+      assert.match(heading.className, /\bfont-bold\b/, `${textOf(heading)} is not bold`);
+      assert.match(location.className, /\btext-right\b/, `${textOf(location)} is not right-aligned`);
+      assert.match(subheading.className, /\bitalic\b/, `${textOf(subheading)} is not italic`);
+      assert.match(dates.className, /\bitalic\b/, `${textOf(dates)} is not italic`);
+      assert.match(dates.className, /\btext-right\b/, `${textOf(dates)} is not right-aligned`);
+    });
+  }
+  await unmount();
+});
+
+test("experience bullets show as typed in a disc list", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const entries = entriesOf(sectionOf(container, "Experience"));
+  entries.forEach((entry, index) => {
+    const { company, bullets } = harvardResumeFixture.experience.items[index];
+    const list = entry.querySelector("ul");
+    assert.ok(list, `${company} has no bullet list`);
+    assert.match(list.className, /\blist-disc\b/, `${company} bullets have no disc markers`);
+    assert.deepEqual([...list.querySelectorAll("li")].map(textOf), bullets);
+  });
+  await unmount();
+});
+
+test("skills show a bold label and comma-separated items", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const lines = entriesOf(sectionOf(container, "Skills"));
+  assert.deepEqual(lines.map(textOf), [
+    "Languages: TypeScript, JavaScript, Python, SQL",
+    "Frameworks: React, Next.js, Node.js, Tailwind CSS",
+    "Tools: Git, Docker, Figma, Netlify, AWS",
+  ]);
+  for (const line of lines) {
+    assert.match(textOf(line.querySelector("strong")), /^\w+:$/, `${textOf(line)} has no bold label`);
+  }
+  await unmount();
+});
+
+test("references show a bold name, italic title and company, and email · phone", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const entries = entriesOf(sectionOf(container, "References"));
+  const expected = [
+    ["Maria Santos", "Engineering Manager, Northwind Labs", "maria.santos@northwind.io · +63 917 555 0142"],
+    ["David Chen", "CTO, Brightline Studio", "david@brightline.studio · +1 415 555 0199"],
+  ];
+  assert.equal(entries.length, expected.length, "References should have two entries");
+  entries.forEach((entry, index) => {
+    const [name, role] = entry.querySelectorAll("p");
+    assert.deepEqual([...entry.querySelectorAll("p")].map(textOf), expected[index]);
+    assert.match(name.className, /\bfont-bold\b/, `${expected[index][0]} is not bold`);
+    assert.match(role.className, /\bitalic\b/, `${expected[index][1]} is not italic`);
+  });
+  await unmount();
 });
