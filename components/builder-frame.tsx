@@ -1,5 +1,6 @@
 "use client";
 
+import { BuilderHeader } from "@/components/builder-header";
 import { ClearResumeButton } from "@/components/clear-resume-button";
 import { SectionRail } from "@/components/section-rail";
 import { builderFrameFixture } from "@/lib/builder-fixture";
@@ -21,6 +22,7 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <BuilderHeader appName={data.appName} saveStatus={data.saveStatus} />
       <div className="flex min-h-0 flex-1">
         <SectionRail
           activeSection={data.activeSection}

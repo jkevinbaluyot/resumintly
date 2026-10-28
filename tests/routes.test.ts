@@ -134,3 +134,63 @@ test("/builder renders an editor pane and a preview pane that scroll on their ow
   }
   assert.match(editor[0], /\bbg-dot-grid\b/, "the editor pane has no dot grid");
 });
+
+const builderHeader = () => builderElement(/<header\b[^>]*>[\s\S]*?<\/header>/, "<header>");
+
+// The markup of the <button> or <a> whose opening tag has `attribute`, up to its closing tag.
+const controlWith = (markup: string, attribute: string) => {
+  const control = markup.match(
+    new RegExp(`<(button|a)(?=[^>]*\\b${attribute})[^>]*>[\\s\\S]*?</\\1>`),
+  );
+  assert.ok(control, `no <button> or <a> with ${attribute}`);
+  return control[0];
+};
+
+// The markup of the first <button> or <a> whose visible text is exactly `label`.
+const controlLabelled = (markup: string, label: string) => {
+  const control = [...markup.matchAll(/<(button|a)\b[^>]*>[\s\S]*?<\/\1>/g)].find(
+    ([html]) => textOf(html) === label,
+  );
+  assert.ok(control, `no <button> or <a> labelled "${label}"`);
+  return control[0];
+};
+
+test("/builder header shows its items left to right with their icons", () => {
+  const header = builderHeader();
+  const text = textOf(header);
+  const order = [
+    "Resumaker",
+    "by kevzz.dev",
+    "Saved to this browser",
+    "Delete",
+    "Import JSON",
+    "Export JSON",
+    "Export PDF",
+    "More",
+  ];
+  let from = 0;
+  for (const item of order) {
+    const at = text.indexOf(item, from);
+    assert.ok(at >= from, `"${item}" is missing or out of order in the header: ${text}`);
+    from = at + item.length;
+  }
+  assert.doesNotMatch(text, /Resumate\b/);
+
+  const divider = header.search(/<hr\b|role="separator"/);
+  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf("Import JSON"), "no divider between Delete and Import JSON");
+
+  assert.match(header, /lucide-check\b/, "the saved status has no check icon");
+  for (const [label, icon] of [
+    ["Import JSON", "arrow-up-to-line"],
+    ["Export JSON", "download"],
+    ["Export PDF", "file"],
+  ]) {
+    assert.match(controlLabelled(header, label), new RegExp(`lucide-${icon}\\b`), `${label} has no ${icon} icon`);
+  }
+  assert.match(controlWith(header, 'aria-label="Delete resume"'), /lucide-trash-2\b/, "Delete has no trash icon");
+});
+
+test("/builder header and section rail are hidden in print", () => {
+  assert.match(builderHeader(), /^<header\b[^>]*\bprint:hidden\b/);
+  assert.match(sectionRail(), /^<nav\b[^>]*\bprint:hidden\b/);
+});
