@@ -44,6 +44,15 @@ test("the page becoming visible does not flush", () => {
   assert.equal(calls.count, 0);
 });
 
+test("stopping flushes, so leaving the page by client-side navigation saves a pending edit", () => {
+  const targets = createTargets();
+  const { calls, flush } = counter();
+  const stop = flushOnPageLeave(flush, targets);
+
+  stop();
+  assert.equal(calls.count, 1);
+});
+
 test("after stopping, page events no longer flush", () => {
   const targets = createTargets();
   const { calls, flush } = counter();

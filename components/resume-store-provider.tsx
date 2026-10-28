@@ -31,7 +31,8 @@ export function ResumeStoreProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   useEffect(
-    // Save a pending edit when the tab is hidden, closed or reloaded before the autosave delay ends.
+    // Save a pending edit when the tab is hidden, closed or reloaded, or the builder unmounts,
+    // before the autosave delay ends.
     () => flushOnPageLeave(storage.flush, { window, document }),
     [storage],
   );

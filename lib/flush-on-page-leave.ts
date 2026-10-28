@@ -6,7 +6,8 @@ export type PageTargets = {
 
 /**
  * Calls `flush` when the page is hidden, closed or reloaded, so an edit still waiting
- * for the autosave delay is saved. Returns a function that stops listening.
+ * for the autosave delay is saved. Returns a function that stops listening and flushes
+ * once more, for client-side navigation away, which fires none of these events.
  */
 export function flushOnPageLeave(
   flush: () => void,
@@ -22,5 +23,6 @@ export function flushOnPageLeave(
   return () => {
     win.removeEventListener("pagehide", flush);
     doc.removeEventListener("visibilitychange", flushWhenHidden);
+    flush();
   };
 }
