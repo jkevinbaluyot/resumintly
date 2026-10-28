@@ -1,3 +1,5 @@
+import { useId } from "react";
+import Link from "next/link";
 import { ArrowUpToLine, Check, Download, Ellipsis, File, Trash2 } from "lucide-react";
 import type { SaveStatus } from "@/lib/builder-fixture";
 
@@ -8,9 +10,11 @@ export type BuilderHeaderProps = {
 
 const button = "inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium";
 const outlined = `${button} border border-border bg-surface hover:border-subtle`;
+const menuItem = "flex w-full rounded-lg px-3 py-2 text-left hover:bg-background";
 
 /** The builder's app bar: name and credit, save status, and the resume actions. */
 export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
+  const moreMenuId = useId();
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-6 border-b border-border bg-surface px-8 print:hidden">
       <div className="flex items-center gap-3">
@@ -56,10 +60,27 @@ export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
           <File aria-hidden="true" className="size-4" />
           Export PDF
         </button>
-        <button type="button" className={`${outlined} px-2.5`}>
+        <button type="button" popoverTarget={moreMenuId} className={`${outlined} px-2.5`}>
           <Ellipsis aria-hidden="true" className="size-4" />
           <span className="sr-only">More</span>
         </button>
+        {/* Native popover: opens and closes by click or keyboard, Escape and outside clicks close it. */}
+        <ul
+          id={moreMenuId}
+          popover="auto"
+          className="fixed inset-auto top-14 right-8 m-0 w-44 rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
+        >
+          <li>
+            <button type="button" className={menuItem}>
+              Start blank
+            </button>
+          </li>
+          <li>
+            <Link href="/privacy" className={menuItem}>
+              Privacy
+            </Link>
+          </li>
+        </ul>
       </div>
     </header>
   );

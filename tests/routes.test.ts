@@ -194,3 +194,23 @@ test("/builder header and section rail are hidden in print", () => {
   assert.match(builderHeader(), /^<header\b[^>]*\bprint:hidden\b/);
   assert.match(sectionRail(), /^<nav\b[^>]*\bprint:hidden\b/);
 });
+
+test("/builder kevzz.dev credit is a plain followed link", () => {
+  const credit = builderHeader().match(tagWith("a", 'href="https://kevzz.dev"'));
+  assert.ok(credit, 'the header has no <a href="https://kevzz.dev">');
+  assert.doesNotMatch(credit[0], /\brel=|\btarget=/);
+});
+
+test("/builder More menu is a native popover with Start blank and a Privacy link", () => {
+  const header = builderHeader();
+  const more = controlWith(header, "popovertarget=");
+  assert.equal(textOf(more), "More");
+  assert.match(more, /lucide-ellipsis\b/, "More has no ellipsis icon");
+  const target = more.match(/popovertarget="([^"]+)"/);
+  assert.ok(target);
+  const menu = header.match(new RegExp(`<ul(?=[^>]*\\bid="${target[1]}")(?=[^>]*\\bpopover)[^>]*>[\\s\\S]*?</ul>`));
+  assert.ok(menu, `no <ul popover id="${target[1]}"> for the More button`);
+  assert.equal(textOf(controlLabelled(menu[0], "Start blank")), "Start blank");
+  assert.match(controlLabelled(menu[0], "Privacy"), linkTo("/privacy"));
+  assert.doesNotMatch(menu[0], /role="menu/, "the menu is a plain list, not an ARIA menu");
+});
