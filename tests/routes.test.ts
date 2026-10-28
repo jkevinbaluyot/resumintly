@@ -45,3 +45,18 @@ test("/ stays indexable", () => {
     "out/index.html has a noindex robots meta",
   );
 });
+
+test("/privacy says resume data stays in the browser", () => {
+  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
+  assert.ok(
+    html.includes("Your resume data stays in your browser and is never uploaded."),
+    "out/privacy.html is missing the data-stays-in-the-browser sentence",
+  );
+});
+
+test("/privacy covers localStorage, accounts, analytics and cookies", () => {
+  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
+  for (const topic of [/localStorage/, /accounts?/i, /analytics/i, /cookies/i]) {
+    assert.match(html, topic, `out/privacy.html does not mention ${topic.source}`);
+  }
+});
