@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Privacy() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-6 py-12">
@@ -17,6 +19,14 @@ export default function Privacy() {
         <li>No cookies are set.</li>
         <li>Fonts are served from this site, not loaded from a third party.</li>
       </ul>
+      <nav aria-label="Site" className="flex gap-4">
+        <Link href="/" className="underline">
+          Home
+        </Link>
+        <Link href="/builder" className="underline">
+          Open the builder
+        </Link>
+      </nav>
     </main>
   );
 }

@@ -60,3 +60,13 @@ test("/privacy covers localStorage, accounts, analytics and cookies", () => {
     assert.match(html, topic, `out/privacy.html does not mention ${topic.source}`);
   }
 });
+
+// Matches an <a> tag by its href, regardless of attribute order.
+const linkTo = (href: string) => new RegExp(`<a(?=[^>]*\\bhref="${href}")[^>]*>`);
+
+test("/privacy links back to / and /builder", () => {
+  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
+  for (const href of ["/", "/builder"]) {
+    assert.match(html, linkTo(href), `out/privacy.html has no <a href="${href}">`);
+  }
+});
