@@ -307,3 +307,14 @@ test("/ hero is centred", () => {
   assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b[^>]*\bjustify-center\b/, "<main> does not centre the hero");
   assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
 });
+
+test("/ is static HTML with one <h1> and a plain link to /builder", () => {
+  const html = homeHtml();
+  assert.equal(html.match(/<h1\b/g)?.length, 1, "out/index.html should have exactly one <h1>");
+  const main = homeMain();
+  assert.ok(main.includes("<h1"), "the <h1> is not server-rendered inside <main>");
+  const create = controlLabelled(main, "Create new resume");
+  assert.match(create, /^<a\b/, "Create new resume is not a link");
+  assert.match(create, linkTo("/builder"), 'Create new resume is not an <a href="/builder">');
+  assert.doesNotMatch(create.match(/^<[^>]*>/)?.[0] ?? "", /\bonclick=|\brole=/i, "Create new resume relies on script");
+});
