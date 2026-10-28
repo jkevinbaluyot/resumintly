@@ -2,8 +2,10 @@ import type { CSSProperties } from "react";
 import { HarvardEducation } from "@/components/harvard-template/harvard-education";
 import { HarvardExperience } from "@/components/harvard-template/harvard-experience";
 import { HarvardHeader } from "@/components/harvard-template/harvard-header";
+import { HarvardReferences } from "@/components/harvard-template/harvard-references";
 import { HarvardSection } from "@/components/harvard-template/harvard-section";
 import { HarvardSheet } from "@/components/harvard-template/harvard-sheet";
+import { HarvardSkills } from "@/components/harvard-template/harvard-skills";
 import type { Resume } from "@/lib/resume-schema";
 
 export type HarvardTemplateProps = {
@@ -34,10 +36,14 @@ export function HarvardTemplate({ resume }: HarvardTemplateProps) {
         <HarvardSection title="Experience">
           <HarvardExperience items={resume.experience.items} />
         </HarvardSection>
-        <HarvardSection title="Skills">{null}</HarvardSection>
+        <HarvardSection title="Skills">
+          <HarvardSkills items={resume.skills.items} />
+        </HarvardSection>
       </HarvardSheet>
       <HarvardSheet page={2} pageCount={PAGE_COUNT}>
-        <HarvardSection title="References">{null}</HarvardSection>
+        <HarvardSection title="References">
+          <HarvardReferences references={resume.references} />
+        </HarvardSection>
       </HarvardSheet>
     </div>
   );

@@ -482,3 +482,38 @@ test("/builder preview experience entries show company, location, title, dates a
     assert.deepEqual([...list[0].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([html]) => textOf(html)), bullets);
   });
 });
+
+test("/builder preview skills show a bold label and comma-separated items", () => {
+  const [first] = resumeSheets();
+  assert.ok(first, "the preview has no resume sheet");
+  const lines = [...resumeSection(first, "Skills").matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
+  assert.deepEqual(lines.map(textOf), [
+    "Languages: TypeScript, JavaScript, Python, SQL",
+    "Frameworks: React, Next.js, Node.js, Tailwind CSS",
+    "Tools: Git, Docker, Figma, Netlify, AWS",
+  ]);
+  for (const line of lines) {
+    const label = line.match(/<strong\b[^>]*>([^<]*)<\/strong>/);
+    assert.ok(label, `${textOf(line)} has no bold label`);
+    assert.match(label[1], /^\w+:$/);
+    assert.doesNotMatch(line, /\*\*/, "skill labels should be bold, not show ** markers");
+  }
+});
+
+test("/builder preview references show name, italic title and company, and email · phone", () => {
+  const sheets = resumeSheets();
+  assert.equal(sheets.length, 2, "the preview should show two sheets");
+  const references = resumeSection(sheets[1], "References");
+  const entries = references.split(/(?=<div\b[^>]*\bbreak-inside-avoid\b)/).slice(1);
+  const expected = [
+    ["Maria Santos", "Engineering Manager, Northwind Labs", "maria.santos@northwind.io · +63 917 555 0142"],
+    ["David Chen", "CTO, Brightline Studio", "david@brightline.studio · +1 415 555 0199"],
+  ];
+  assert.equal(entries.length, expected.length, "the References section should have two entries");
+  entries.forEach((entry, index) => {
+    const lines = [...entry.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
+    assert.deepEqual(lines.map(textOf), expected[index]);
+    assert.match(lines[0], /^<p\b[^>]*\bfont-bold\b/, `${expected[index][0]} is not bold`);
+    assert.match(lines[1], /^<p\b[^>]*\bitalic\b/, `${expected[index][1]} is not italic`);
+  });
+});
