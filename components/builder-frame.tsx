@@ -4,17 +4,9 @@ import { BuilderHeader } from "@/components/builder-header";
 import { useResumeStore } from "@/components/resume-store-provider";
 import { SectionRail } from "@/components/section-rail";
 import { builderFrameFixture } from "@/lib/builder-fixture";
-import type { BuilderFrameEvents } from "@/lib/builder-fixture";
 
-// No-ops until later tickets wire each action.
+// No-op until later tickets wire each action.
 const noop = () => {};
-const handlers: Omit<BuilderFrameEvents, "onDelete"> = {
-  onImportJson: noop,
-  onExportJson: noop,
-  onExportPdf: noop,
-  onStartBlank: noop,
-  onSelectSection: noop,
-};
 
 /** The builder's frame: section rail, then the editor and preview panes, each scrolling on its own. */
 export function BuilderFrame() {
@@ -34,16 +26,13 @@ export function BuilderFrame() {
         appName={data.appName}
         saveStatus={data.saveStatus}
         onDelete={handleDelete}
-        onImportJson={handlers.onImportJson}
-        onExportJson={handlers.onExportJson}
-        onExportPdf={handlers.onExportPdf}
-        onStartBlank={handlers.onStartBlank}
+        onImportJson={noop}
+        onExportJson={noop}
+        onExportPdf={noop}
+        onStartBlank={noop}
       />
       <div className="flex min-h-0 flex-1">
-        <SectionRail
-          activeSection={data.activeSection}
-          onSelectSection={handlers.onSelectSection}
-        />
+        <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
         <main className="flex min-h-0 min-w-0 flex-1">
           <section
             aria-label="Editor"
