@@ -8,20 +8,20 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { SECTION_IDS } from "@/lib/builder-fixture";
 import type { SectionId } from "@/lib/builder-fixture";
 
-type RailItem = { id: SectionId; label: string; icon: LucideIcon };
+const railItems: Record<SectionId, { label: string; icon: LucideIcon }> = {
+  header: { label: "Header", icon: User },
+  summary: { label: "Summary", icon: AlignLeft },
+  education: { label: "Education", icon: GraduationCap },
+  experience: { label: "Experience", icon: Briefcase },
+  skills: { label: "Skills", icon: Star },
+  references: { label: "References", icon: Users },
+  style: { label: "Style", icon: Palette },
+};
 
-const sections: RailItem[] = [
-  { id: "header", label: "Header", icon: User },
-  { id: "summary", label: "Summary", icon: AlignLeft },
-  { id: "education", label: "Education", icon: GraduationCap },
-  { id: "experience", label: "Experience", icon: Briefcase },
-  { id: "skills", label: "Skills", icon: Star },
-  { id: "references", label: "References", icon: Users },
-];
-
-const style: RailItem = { id: "style", label: "Style", icon: Palette };
+const sections = SECTION_IDS.filter((id) => id !== "style");
 
 export type SectionRailProps = {
   activeSection: SectionId;
@@ -30,7 +30,8 @@ export type SectionRailProps = {
 
 /** Left rail of builder sections, icon above label, with Style pinned to the bottom. */
 export function SectionRail({ activeSection, onSelectSection }: SectionRailProps) {
-  function renderItem({ id, label, icon: Icon }: RailItem) {
+  function renderItem(id: SectionId) {
+    const { label, icon: Icon } = railItems[id];
     const active = id === activeSection;
     return (
       <li key={id}>
@@ -55,7 +56,7 @@ export function SectionRail({ activeSection, onSelectSection }: SectionRailProps
       className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-1.5 py-4 print:hidden"
     >
       <ul className="flex flex-col gap-0.5">{sections.map(renderItem)}</ul>
-      <ul className="mt-4">{renderItem(style)}</ul>
+      <ul className="mt-4">{renderItem("style")}</ul>
     </nav>
   );
 }
