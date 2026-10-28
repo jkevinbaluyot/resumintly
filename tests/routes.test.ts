@@ -49,12 +49,20 @@ for (const { path, file } of routes.filter((route) => route.indexable)) {
 }
 
 // The server-rendered <main> element only, so checks don't pass on the inlined RSC payload.
-const privacyMain = () => {
-  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
-  const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
-  assert.ok(main, "out/privacy.html has no <main> element");
-  return main[0];
+const pageHtml = (file: string) => readFileSync(join(outDir, file), "utf8");
+
+const mainPattern = /<main\b[^>]*>[\s\S]*?<\/main>/;
+const headerPattern = /<header\b[^>]*>[\s\S]*?<\/header>/;
+const footerPattern = /<footer\b[^>]*>[\s\S]*?<\/footer>/;
+
+// The first server-rendered element matching `pattern` in out/<file>, so checks don't pass on the RSC payload.
+const firstElement = (file: string, pattern: RegExp, name: string, html = pageHtml(file)) => {
+  const element = html.match(pattern);
+  assert.ok(element, `out/${file} has no ${name}`);
+  return element[0];
 };
+
+const privacyMain = () => firstElement("privacy.html", mainPattern, "<main>");
 
 test("/privacy says resume data stays in the browser", () => {
   assert.ok(
@@ -80,18 +88,11 @@ test("/privacy links back to / and /builder", () => {
   }
 });
 
-const builderHtml = () => readFileSync(join(outDir, "builder.html"), "utf8");
-
-// The first server-rendered element matching `pattern` in out/builder.html, so checks don't pass on the RSC payload.
-const builderElement = (pattern: RegExp, name: string) => {
-  const element = builderHtml().match(pattern);
-  assert.ok(element, `out/builder.html has no ${name}`);
-  return element[0];
-};
+const builderElement = (pattern: RegExp, name: string) => firstElement("builder.html", pattern, name);
 
 const sectionRail = () =>
   builderElement(/<nav\b(?=[^>]*\baria-label="Sections")[^>]*>[\s\S]*?<\/nav>/, '<nav aria-label="Sections">');
-const builderMain = () => builderElement(/<main\b[^>]*>[\s\S]*?<\/main>/, "<main>");
+const builderMain = () => builderElement(mainPattern, "<main>");
 
 // The visible text of some markup, with tags removed and whitespace collapsed.
 const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -135,7 +136,7 @@ test("/builder renders an editor pane and a preview pane that scroll on their ow
   assert.match(editor[0], /\bbg-dot-grid\b/, "the editor pane has no dot grid");
 });
 
-const builderHeader = () => builderElement(/<header\b[^>]*>[\s\S]*?<\/header>/, "<header>");
+const builderHeader = () => builderElement(headerPattern, "<header>");
 
 // The markup of the <button> or <a> whose opening tag has `attribute`, up to its closing tag.
 const controlWith = (markup: string, attribute: string) => {
@@ -244,4 +245,90 @@ test("/builder header controls are named by their labels, Delete as Delete resum
     assert.match(control, /^<button\b[^>]*\btype="button"/, `${label} is not a button`);
     assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
   }
+});
+
+const homeMain = () => firstElement("index.html", mainPattern, "<main>");
+
+test("/ renders the site header and footer as on /privacy", () => {
+  const html = pageHtml("index.html");
+  const privacyHtml = pageHtml("privacy.html");
+  const header = firstElement("index.html", headerPattern, "<header>", html);
+  const footer = firstElement("index.html", footerPattern, "<footer>", html);
+  const main = firstElement("index.html", mainPattern, "<main>", html);
+  assert.equal(header, firstElement("privacy.html", headerPattern, "<header>", privacyHtml), "the header differs from /privacy");
+  assert.equal(footer, firstElement("privacy.html", footerPattern, "<footer>", privacyHtml), "the footer differs from /privacy");
+  assert.match(textOf(header), /^Resumaker$/);
+  assert.match(textOf(footer), /^© \d{4} Resumaker GitHub Privacy Report an issue$/);
+  assert.ok(html.indexOf(header) < html.indexOf(main), "the header should come before <main>");
+  assert.ok(html.indexOf(main) < html.indexOf(footer), "the footer should come after <main>");
+});
+
+test("/ hero shows the heading, intro, both calls to action and the privacy note in order", () => {
+  const main = homeMain();
+  const h1 = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
+  assert.ok(h1, "<main> in out/index.html has no <h1>");
+  assert.equal(textOf(h1[0]), "Harvard-style resume, ready to print.");
+  assert.match(h1[0], /^<h1\b[^>]*\bfont-display\b/, "the heading is not in the display font (Fjalla One)");
+  const accent = h1[0].match(/<span\b[^>]*\btext-accent\b[^>]*>([\s\S]*?)<\/span>/);
+  assert.ok(accent, "the heading's second line is not in the accent colour");
+  assert.equal(textOf(accent[1]), "ready to print.");
+
+  const text = textOf(main);
+  const order = [
+    "Harvard-style resume, ready to print.",
+    "Fill in a simple form and export a clean A4 PDF. No account needed, and everything stays in your browser.",
+    "Create new resume",
+    "Import JSON",
+    "Your resume is saved in this browser only",
+  ];
+  let from = 0;
+  for (const item of order) {
+    const at = text.indexOf(item, from);
+    assert.ok(at >= from, `"${item}" is missing or out of order in <main>: ${text}`);
+    from = at + item.length;
+  }
+  assert.doesNotMatch(text, /Resumate\b/);
+
+  assert.match(controlLabelled(main, "Create new resume"), /lucide-plus\b/, "Create new resume has no plus icon");
+  assert.match(controlLabelled(main, "Import JSON"), /lucide-arrow-up-to-line\b/, "Import JSON has no upload icon");
+  assert.match(main, /lucide-lock\b/, "the privacy note has no lock icon");
+  for (const icon of main.match(/<svg\b[^>]*>/g) ?? []) {
+    assert.match(icon, /aria-hidden="true"/, `${icon} is not hidden from assistive technology`);
+  }
+});
+
+test("/ hero is centred", () => {
+  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b[^>]*\bjustify-center\b/, "<main> does not centre the hero");
+  assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
+});
+
+test("/ is static HTML with one <h1> and a plain link to /builder", () => {
+  const html = pageHtml("index.html");
+  assert.equal(html.match(/<h1\b/g)?.length, 1, "out/index.html should have exactly one <h1>");
+  const main = homeMain();
+  assert.ok(main.includes("<h1"), "the <h1> is not server-rendered inside <main>");
+  const create = controlLabelled(main, "Create new resume");
+  assert.match(create, /^<a\b/, "Create new resume is not a link");
+  assert.match(create, linkTo("/builder"), 'Create new resume is not an <a href="/builder">');
+  assert.doesNotMatch(create.match(/^<[^>]*>/)?.[0] ?? "", /\bonclick=|\brole=/i, "Create new resume relies on script");
+});
+
+test("/ Import JSON is a button named by its visible label", () => {
+  const importJson = controlLabelled(homeMain(), "Import JSON");
+  const openingTag = importJson.match(/^<[^>]*>/)?.[0] ?? "";
+  assert.match(openingTag, /^<button\b[^>]*\btype="button"/, "Import JSON is not a <button type=\"button\">");
+  assert.doesNotMatch(openingTag, /aria-label=|aria-labelledby=/, "Import JSON overrides its visible name");
+  assert.doesNotMatch(openingTag, /\bdisabled\b/, "Import JSON is disabled");
+});
+
+test("/ stacks the calls to action and shrinks the heading below the sm breakpoint", () => {
+  const main = homeMain();
+  const create = controlLabelled(main, "Create new resume");
+  const actions = main.slice(0, main.indexOf(create)).match(/<div\b[^>]*>(?![\s\S]*<div\b)/);
+  assert.ok(actions, "no wrapper around the calls to action");
+  assert.match(actions[0], /\bflex-col\b/, "the calls to action don't stack on small screens");
+  assert.match(actions[0], /\bsm:flex-row\b/, "the calls to action don't sit side by side from sm up");
+  const h1 = main.match(/<h1\b[^>]*>/)?.[0] ?? "";
+  assert.match(h1, /\btext-4xl\b/, "the heading is too wide for a 390px screen");
+  assert.match(h1, /\bsm:text-6xl\b/, "the heading is not full size from sm up");
 });
