@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { ResumeSchema, createEmptyResume, createId } from "./resume-schema.ts";
+import { ResumeSchema, createEmptyResume, createId, isSafeLinkUrl } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
 // The draft data model from the spec, written out by hand only to check the
@@ -255,6 +255,42 @@ function prettyError(input: unknown): string {
 for (const schemaVersion of [2, 0, "1"]) {
   test(`schemaVersion ${JSON.stringify(schemaVersion)} fails at schemaVersion`, () => {
     assert.deepEqual(failurePaths({ ...validResume, schemaVersion }), [["schemaVersion"]]);
+  });
+}
+
+for (const url of [
+  "https://example.com",
+  "HTTP://example.com",
+  "mailto:ada@example.com",
+  "github.com/ada",
+  "//example.com",
+  "",
+]) {
+  test(`header link url accepts ${JSON.stringify(url)}`, () => {
+    assert.equal(isSafeLinkUrl(url), true);
+    const links = [{ id: "link-1", url }];
+    const input = { ...validResume, header: { ...validResume.header, links } };
+    assert.equal(ResumeSchema.safeParse(input).success, true);
+  });
+}
+
+for (const url of [
+  "javascript:alert(1)",
+  "JavaScript:alert(1)",
+  " javascript:alert(1)",
+  "\u0001javascript:alert(1)",
+  "java\tscript:alert(1)",
+  "java\nscript:alert(1)",
+  "data:text/html,<script>alert(1)</script>",
+  "vbscript:msgbox(1)",
+  "file:///etc/passwd",
+]) {
+  test(`header link url rejects ${JSON.stringify(url)} at that path`, () => {
+    assert.equal(isSafeLinkUrl(url), false);
+    const links = [{ id: "link-1", url }];
+    const input = { ...validResume, header: { ...validResume.header, links } };
+    assert.deepEqual(failurePaths(input), [["header", "links", 0, "url"]]);
+    assert.match(prettyError(input), /web address/);
   });
 }
 
