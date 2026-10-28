@@ -3,7 +3,12 @@ import { createStore } from "zustand/vanilla";
 import { z } from "zod";
 import { ResumeSchema, createEmptyResume, createId } from "./resume-schema.ts";
 import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
-import { RESUME_STORAGE_KEY, createResumeStorage, getLocalStorage } from "./resume-storage.ts";
+import {
+  RESUME_STORAGE_KEY,
+  RESUME_STORE_VERSION,
+  createResumeStorage,
+  getLocalStorage,
+} from "./resume-storage.ts";
 import type { PersistedResume, ResumeStorage } from "./resume-storage.ts";
 
 /** Resume sections that hold a list of items. */
@@ -36,9 +41,6 @@ export type ResumeStoreOptions = {
   /** Where the resume is saved. Defaults to localStorage, or memory only when there is none. */
   storage?: ResumeStorage;
 };
-
-/** Version of the persisted shape. Bump it, and handle the old version in `migrate`, when the shape changes. */
-export const RESUME_STORE_VERSION = 1;
 
 const BLANK_ITEMS: { [S in ListSectionKey]: (id: string) => SectionItem<S> } = {
   education: (id) => ({ id, school: "", location: "", degree: "", dates: "" }),
@@ -145,7 +147,8 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         version: RESUME_STORE_VERSION,
         storage,
         partialize: (state): PersistedResume => ({ resume: state.resume }),
-        // No older versions exist yet. Whatever is returned is validated in `merge`.
+        // No older versions exist yet, and storage rejects newer ones.
+        // Whatever is returned is validated in `merge`.
         migrate: (persistedState: unknown): unknown => persistedState,
         // Runs after `migrate`. Must not throw: a throw would leave the store never hydrated.
         merge: (persistedState, currentState) => {

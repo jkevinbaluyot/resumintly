@@ -163,6 +163,20 @@ test("a valid resume saved under version 0 is restored and saved again as versio
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
 });
 
+test("a value saved by a newer version is kept in the main key until the next edit", async () => {
+  const local = createFakeStorage();
+  const raw = JSON.stringify({ state: { doc: { name: "Ada" } }, version: 2 });
+  local.setItem(RESUME_STORAGE_KEY, raw);
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+  mock.timers.tick(500);
+
+  assert.deepEqual(store.getState().resume, createEmptyResume());
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), raw);
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
+});
+
 const validSaved =JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 });
 
 const badStoredValues: [string, string][] = [
@@ -177,6 +191,10 @@ const badStoredValues: [string, string][] = [
     JSON.stringify({ state: { resume: { ...createEmptyResume(), header: undefined } }, version: 1 }),
   ],
   ["an older version whose state is not a resume", JSON.stringify({ state: { name: "Ada" }, version: 0 })],
+  [
+    "a valid resume saved by a newer version",
+    JSON.stringify({ state: { resume: createEmptyResume() }, version: 2 }),
+  ],
   ["a number instead of an object", "42"],
   ["JSON null", "null"],
   ["an empty object", "{}"],

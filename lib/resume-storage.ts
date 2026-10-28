@@ -6,6 +6,8 @@ import type { Resume } from "./resume-schema.ts";
 export const RESUME_STORAGE_KEY = "resume";
 /** localStorage key holding the last saved value that could not be restored. */
 export const RESUME_RECOVERY_KEY = "resume:recovery";
+/** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. */
+export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
 export const AUTOSAVE_DELAY_MS = 500;
 
@@ -28,8 +30,9 @@ export type ResumeStorage = PersistStorage<unknown> & {
    */
   keepForRecovery: () => void;
   /**
-   * Whether the last read found a saved value that is not JSON or not shaped like a
-   * persist value. getItem returns null then, as it does when nothing is saved.
+   * Whether the last read found a saved value that is not JSON, not shaped like a
+   * persist value or from a newer version. getItem returns null then, as it does when
+   * nothing is saved.
    */
   lastReadWasUnreadable: () => boolean;
   /** Whether the last access to localStorage worked. */
@@ -51,15 +54,19 @@ export function getLocalStorage(): Storage | undefined {
   }
 }
 
-/** The envelope persist writes around the state. The state itself is checked by the store. */
+/**
+ * The envelope persist writes around the state. The state itself is checked by the store.
+ * A newer version can't be migrated back, so it is not readable.
+ */
 const StoredValueSchema = z.object({
   state: z.record(z.string(), z.unknown()),
-  version: z.number().optional(),
+  version: z.number().max(RESUME_STORE_VERSION).optional(),
 });
 
 /**
  * Turns the raw string saved under the storage key back into the value persist wrote.
- * Returns undefined when it is not JSON or not shaped like a persist value.
+ * Returns undefined when it is not JSON, not shaped like a persist value or from a
+ * newer version.
  */
 function parseStoredValue(raw: string): StorageValue<unknown> | undefined {
   let json: unknown;
