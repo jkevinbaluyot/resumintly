@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { joinPresent, linkHref, linkText } from "./header-links.ts";
+import { joinPresent, linkHref, linkText, renderableLinks } from "./header-links.ts";
 
 for (const [url, href] of [
   ["github.com/x", "https://github.com/x"],
@@ -53,6 +53,23 @@ for (const [values, joined] of [
     assert.equal(joinPresent(values), joined);
   });
 }
+
+test("renderableLinks keeps links with an href and text, in order", () => {
+  assert.deepEqual(
+    renderableLinks([
+      { id: "1", url: "github.com/x" },
+      { id: "2", url: "   " },
+      { id: "3", url: "https://" },
+      { id: "4", url: "mailto:" },
+      { id: "5", url: "javascript:alert(1)" },
+      { id: "6", url: "https://example.com", label: "Site" },
+    ]),
+    [
+      { id: "1", href: "https://github.com/x", text: "github.com/x" },
+      { id: "6", href: "https://example.com", text: "Site" },
+    ],
+  );
+});
 
 test("joinPresent takes a custom separator", () => {
   assert.equal(joinPresent(["a", " ", "b"], " | "), "a | b");

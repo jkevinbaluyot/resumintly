@@ -23,6 +23,18 @@ export function linkText(link: Pick<HeaderLink, "label" | "url">): string {
     .replace(/\/$/, "");
 }
 
+// The header links that can be shown: those with an href and some text, so a
+// blank, scheme-only (`https://`) or unsafe url is left out.
+export function renderableLinks(
+  links: readonly HeaderLink[],
+): { id: string; href: string; text: string }[] {
+  return links.flatMap((link) => {
+    const href = linkHref(link.url);
+    const text = linkText(link);
+    return href && text ? [{ id: link.id, href, text }] : [];
+  });
+}
+
 // The values that are not blank, trimmed and joined by the separator, so an
 // empty or whitespace-only value leaves no stray separator.
 export function joinPresent(values: readonly string[], separator = " · "): string {

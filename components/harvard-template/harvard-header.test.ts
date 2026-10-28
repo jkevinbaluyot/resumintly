@@ -103,3 +103,22 @@ test("an email address typed as a link links to mailto:", async () => {
   assert.deepEqual(headerLinks(container), [{ text: "ada@example.com", href: "mailto:ada@example.com" }]);
   await unmount();
 });
+
+for (const url of ["https://", "mailto:", "javascript:alert(1)"]) {
+  test(`a link with the url ${JSON.stringify(url)} is skipped without a stray separator`, async () => {
+    const { container, unmount } = await renderTemplate(
+      withLinks([
+        { id: "l1", url: "https://github.com/x" },
+        { id: "l2", url },
+        { id: "l3", label: "Site", url: "example.com" },
+      ]),
+    );
+    assert.deepEqual(headerLinks(container), [
+      { text: "github.com/x", href: "https://github.com/x" },
+      { text: "Site", href: "https://example.com" },
+    ]);
+    const lines = [...container.querySelectorAll("header p")].map(textOf);
+    assert.equal(lines.at(-1), "github.com/x · Site");
+    await unmount();
+  });
+}
