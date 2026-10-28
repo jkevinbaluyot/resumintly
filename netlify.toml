@@ -10,3 +10,15 @@
   # Next sites, which turns the app into functions. The export is plain
   # static files, so skip it.
   NETLIFY_NEXT_PLUGIN_SKIP = "true"
+
+# The resume sits in localStorage as plain text, so any script running on
+# this origin can read it. The CSP limits which scripts can run and where they
+# can send data. 'unsafe-inline' is needed for scripts because Next.js inlines
+# them in the exported HTML and a static export can't use nonces.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
