@@ -1,3 +1,12 @@
+import { SiteFooter } from "@/components/site/site-footer";
+import { SiteHeader } from "@/components/site/site-header";
+
 export default function Home() {
-  return <main className="flex flex-1" />;
+  return (
+    <div className="flex flex-1 flex-col bg-dot-grid">
+      <SiteHeader />
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-16 sm:px-6 sm:py-24" />
+      <SiteFooter />
+    </div>
+  );
 }

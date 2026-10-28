@@ -245,3 +245,26 @@ test("/builder header controls are named by their labels, Delete as Delete resum
     assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
   }
 });
+
+const homeHtml = () => readFileSync(join(outDir, "index.html"), "utf8");
+
+// The first server-rendered element matching `pattern` in out/index.html, so checks don't pass on the RSC payload.
+const homeElement = (pattern: RegExp, name: string) => {
+  const element = homeHtml().match(pattern);
+  assert.ok(element, `out/index.html has no ${name}`);
+  return element[0];
+};
+
+const homeMain = () => homeElement(/<main\b[^>]*>[\s\S]*?<\/main>/, "<main>");
+
+test("/ renders the site header and footer as on /privacy", () => {
+  const privacyHtml = readFileSync(join(outDir, "privacy.html"), "utf8");
+  const header = homeElement(/<header\b[^>]*>[\s\S]*?<\/header>/, "<header>");
+  const footer = homeElement(/<footer\b[^>]*>[\s\S]*?<\/footer>/, "<footer>");
+  assert.equal(header, privacyHtml.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0], "the header differs from /privacy");
+  assert.equal(footer, privacyHtml.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0], "the footer differs from /privacy");
+  assert.match(textOf(header), /^Resumaker$/);
+  assert.match(textOf(footer), /^© \d{4} Resumaker GitHub Privacy Report an issue$/);
+  assert.ok(homeHtml().indexOf(header) < homeHtml().indexOf(homeMain()), "the header should come before <main>");
+  assert.ok(homeHtml().indexOf(homeMain()) < homeHtml().indexOf(footer), "the footer should come after <main>");
+});
