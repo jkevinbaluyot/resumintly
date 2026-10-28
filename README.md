@@ -48,7 +48,7 @@ with `npx serve`, since `next start` does not work with a static export.
 
 ## Project layout
 
-- `app/` – pages (`/` and `/builder`) and the root layout
+- `app/` – pages (`/`, `/builder` and `/privacy`) and the root layout
 - `tests/` – `node:test` tests for the config, CI, Netlify setup and build output
 - `netlify.toml` – Netlify build settings
 - `.github/workflows/ci.yml` – CI workflow
