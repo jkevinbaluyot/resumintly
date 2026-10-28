@@ -136,3 +136,38 @@ test("references show a bold name, italic title and company, and email · phone"
   });
   await unmount();
 });
+
+test("Summary to Skills show on sheet 1 and References on sheet 2", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const sheets = [...container.querySelectorAll("article")];
+  assert.deepEqual(
+    sheets.map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+    [["Summary", "Education", "Experience", "Skills"], ["References"]],
+  );
+  await unmount();
+});
+
+test("section headings are uppercase Fjalla One in the accent with an accent rule", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const headings = [...container.querySelectorAll("h2")];
+  assert.equal(headings.length, 5, "the template should show five section headings");
+  for (const heading of headings) {
+    for (const utility of ["uppercase", "font-display", "text-resume-accent", "border-b", "border-resume-accent", "break-after-avoid"]) {
+      assert.ok(heading.classList.contains(utility), `${textOf(heading)} heading has no ${utility}`);
+    }
+  }
+  await unmount();
+});
+
+test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
+  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const sheets = [...container.querySelectorAll("article")];
+  assert.equal(sheets.length, 2, "the template should show two sheets");
+  sheets.forEach((sheet, index) => {
+    for (const utility of ["w-[210mm]", "h-[297mm]"]) {
+      assert.ok(sheet.classList.contains(utility), `sheet ${index + 1} has no ${utility}`);
+    }
+    assert.equal(textOf(sheet.querySelector("footer")), `${index + 1} / 2`);
+  });
+  await unmount();
+});

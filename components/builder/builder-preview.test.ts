@@ -75,3 +75,21 @@ test("the preview shows the empty resume when nothing is saved", async () => {
   assert.equal((container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"), "#000000");
   await unmount();
 });
+
+test("before the saved resume is read back, the preview prerenders a blank A4 placeholder", async () => {
+  saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
+  const { renderToString } = await import("react-dom/server");
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(
+    createElement(ResumeStoreProvider, null, createElement(BuilderPreview)),
+  );
+  const placeholder = container.firstElementChild;
+  assert.ok(placeholder instanceof window.HTMLElement, "the preview prerendered nothing");
+  assert.equal(placeholder.getAttribute("aria-busy"), "true");
+  assert.equal(placeholder.getAttribute("aria-label"), "Loading resume preview");
+  for (const utility of ["w-[210mm]", "h-[297mm]", "bg-paper"]) {
+    assert.ok(placeholder.classList.contains(utility), `the placeholder has no ${utility}`);
+  }
+  assert.equal(textOf(placeholder), "", "the placeholder shows text");
+  assert.equal(container.querySelector("article, h1, h2"), null, "the placeholder shows resume markup");
+});

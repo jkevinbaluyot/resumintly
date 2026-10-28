@@ -341,68 +341,15 @@ const builderPreview = () => {
   return main.slice(start);
 };
 
-// The resume sheets in the Preview pane, in order, each up to the next sheet.
-const resumeSheets = () =>
-  builderPreview()
-    .split(/(?=<article\b[^>]*\baria-label="Page \d+ of \d+")/)
-    .slice(1);
-
-// The resume's content is read from localStorage after load, so the prerendered preview shows
-// the empty resume; the template's content and styles are tested in components/harvard-template/.
-test("/builder preview prerenders the empty resume with its default accent", () => {
+// The saved resume is read from localStorage after load, so the prerendered preview is a
+// blank placeholder; the template's content and styles are tested in components/harvard-template/.
+test("/builder preview prerenders a blank A4 placeholder, not the resume", () => {
   const preview = builderPreview();
-  assert.match(preview, /style="--resume-accent:#000000"/, "the preview does not set the empty resume's accent");
-  assert.doesNotMatch(preview, /Alex Rivera/, "the preview still shows the fixture");
-  const [first] = resumeSheets();
-  assert.ok(first, "the preview has no resume sheet");
-  const header = first.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
-  assert.ok(header, "the first sheet has no <header>");
-  const name = header[0].match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
-  assert.ok(name, "the header has no <h1>");
-  assert.equal(textOf(name[0]), "");
-  assert.match(name[0], /^<h1\b[^>]*\btext-resume-accent\b/, "the name is not in the accent colour");
-  const lines = [...header[0].matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
-  assert.deepEqual(lines.map(textOf), [""], "the header should show only an empty contact line");
-  assert.doesNotMatch(header[0], /<a\b/, "the empty header should have no links");
-});
-
-// The <h2> section headings of some markup, in order.
-const sectionHeadings = (markup: string) => [...markup.matchAll(/<h2\b[^>]*>[\s\S]*?<\/h2>/g)].map(([html]) => html);
-
-test("/builder preview shows Summary to Skills on sheet 1 and References on sheet 2", () => {
-  const sheets = resumeSheets();
-  assert.equal(sheets.length, 2, "the preview should show two sheets");
-  assert.deepEqual(sectionHeadings(sheets[0]).map(textOf), ["Summary", "Education", "Experience", "Skills"]);
-  assert.deepEqual(sectionHeadings(sheets[1]).map(textOf), ["References"]);
-});
-
-test("/builder preview section headings are uppercase Fjalla One in the accent with an accent rule", () => {
-  const headings = resumeSheets().flatMap(sectionHeadings);
-  assert.equal(headings.length, 5, "the preview should show five section headings");
-  for (const heading of headings) {
-    const tag = heading.match(/^<h2\b[^>]*>/)?.[0] ?? "";
-    for (const utility of ["uppercase", "font-display", "text-resume-accent", "border-b", "border-resume-accent", "break-after-avoid"]) {
-      assert.match(tag, new RegExp(`\\b${utility}\\b`), `${textOf(heading)} heading has no ${utility}`);
-    }
+  const placeholder = preview.match(tagWith("div", 'aria-label="Loading resume preview"'));
+  assert.ok(placeholder, "the preview has no loading placeholder");
+  assert.match(placeholder[0], /\baria-busy="true"/, "the placeholder is not marked busy");
+  for (const utility of ["w-\\[210mm\\]", "h-\\[297mm\\]", "bg-paper"]) {
+    assert.match(placeholder[0], new RegExp(`class="[^"]*${utility}`), `the placeholder has no ${utility}`);
   }
-});
-
-test("/builder preview sheets are A4 with the page footers 1 / 2 and 2 / 2", () => {
-  const sheets = resumeSheets();
-  assert.equal(sheets.length, 2, "the preview should show two sheets");
-  sheets.forEach((sheet, index) => {
-    assert.match(sheet, /^<article\b[^>]*\bw-\[210mm\][^>]*\bh-\[297mm\]|^<article\b[^>]*\bh-\[297mm\][^>]*\bw-\[210mm\]/, `sheet ${index + 1} is not A4`);
-    const footer = sheet.match(footerPattern);
-    assert.ok(footer, `sheet ${index + 1} has no <footer>`);
-    assert.equal(textOf(footer[0]), `${index + 1} / 2`);
-  });
-});
-
-test("/builder preview sections prerender without entries", () => {
-  const sheets = resumeSheets();
-  assert.equal(sheets.length, 2, "the preview should show two sheets");
-  for (const section of sheets.flatMap((sheet) => [...sheet.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)])) {
-    const [heading] = sectionHeadings(section[0]);
-    assert.equal(textOf(section[0]), textOf(heading ?? ""), `${textOf(heading ?? "")} should have no entries`);
-  }
+  assert.doesNotMatch(preview, /<article\b|<h1\b|<h2\b|--resume-accent/, "the preview prerenders resume markup");
 });
