@@ -9,6 +9,8 @@ for (const [url, href] of [
   ["https://github.com/x", "https://github.com/x"],
   ["HTTP://example.com", "HTTP://example.com"],
   ["mailto:ada@example.com", "mailto:ada@example.com"],
+  ["ada@example.com", "mailto:ada@example.com"],
+  [" ada.l+cv@example.co.uk ", "mailto:ada.l+cv@example.co.uk"],
 ] as const) {
   test(`linkHref(${JSON.stringify(url)}) is ${JSON.stringify(href)}`, () => {
     assert.equal(linkHref(url), href);

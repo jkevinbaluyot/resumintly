@@ -97,3 +97,9 @@ test("the links line is omitted when every link url is blank", async () => {
   assert.equal(container.querySelectorAll("header a").length, 0);
   await unmount();
 });
+
+test("an email address typed as a link links to mailto:", async () => {
+  const { container, unmount } = await renderTemplate(withLinks([{ id: "l1", url: "ada@example.com" }]));
+  assert.deepEqual(headerLinks(container), [{ text: "ada@example.com", href: "mailto:ada@example.com" }]);
+  await unmount();
+});
