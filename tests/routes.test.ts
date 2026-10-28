@@ -215,3 +215,14 @@ test("/builder More menu is a native popover with Start blank and a Privacy link
   assert.match(controlLabelled(menu[0], "Privacy"), linkTo("/privacy"));
   assert.doesNotMatch(menu[0], /role="menu/, "the menu is a plain list, not an ARIA menu");
 });
+
+test("/builder header controls are named by their labels, Delete as Delete resume", () => {
+  const header = builderHeader();
+  const del = controlWith(header, 'aria-label="Delete resume"');
+  assert.equal(textOf(del), "Delete");
+  for (const label of ["Import JSON", "Export JSON", "Export PDF", "Start blank"]) {
+    const control = controlLabelled(header, label);
+    assert.match(control, /^<button\b[^>]*\btype="button"/, `${label} is not a button`);
+    assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
+  }
+});

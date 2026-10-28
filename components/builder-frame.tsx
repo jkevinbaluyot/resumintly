@@ -22,7 +22,15 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <BuilderHeader appName={data.appName} saveStatus={data.saveStatus} />
+      <BuilderHeader
+        appName={data.appName}
+        saveStatus={data.saveStatus}
+        onDelete={handlers.onDelete}
+        onImportJson={handlers.onImportJson}
+        onExportJson={handlers.onExportJson}
+        onExportPdf={handlers.onExportPdf}
+        onStartBlank={handlers.onStartBlank}
+      />
       <div className="flex min-h-0 flex-1">
         <SectionRail
           activeSection={data.activeSection}

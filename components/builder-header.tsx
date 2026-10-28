@@ -1,9 +1,12 @@
 import { useId } from "react";
 import Link from "next/link";
 import { ArrowUpToLine, Check, Download, Ellipsis, File, Trash2 } from "lucide-react";
-import type { SaveStatus } from "@/lib/builder-fixture";
+import type { BuilderFrameEvents, SaveStatus } from "@/lib/builder-fixture";
 
-export type BuilderHeaderProps = {
+export type BuilderHeaderProps = Pick<
+  BuilderFrameEvents,
+  "onDelete" | "onImportJson" | "onExportJson" | "onExportPdf" | "onStartBlank"
+> & {
   appName: string;
   saveStatus: SaveStatus;
 };
@@ -13,7 +16,15 @@ const outlined = `${button} border border-border bg-surface hover:border-subtle`
 const menuItem = "flex w-full rounded-lg px-3 py-2 text-left hover:bg-background";
 
 /** The builder's app bar: name and credit, save status, and the resume actions. */
-export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
+export function BuilderHeader({
+  appName,
+  saveStatus,
+  onDelete,
+  onImportJson,
+  onExportJson,
+  onExportPdf,
+  onStartBlank,
+}: BuilderHeaderProps) {
   const moreMenuId = useId();
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-6 border-b border-border bg-surface px-8 print:hidden">
@@ -39,22 +50,24 @@ export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
         <button
           type="button"
           aria-label="Delete resume"
+          onClick={onDelete}
           className={`${button} border border-danger/40 text-danger hover:bg-danger/10`}
         >
           <Trash2 aria-hidden="true" className="size-4" />
           Delete
         </button>
         <div role="separator" aria-orientation="vertical" className="mx-1 h-7 w-px bg-border" />
-        <button type="button" className={outlined}>
+        <button type="button" onClick={onImportJson} className={outlined}>
           <ArrowUpToLine aria-hidden="true" className="size-4" />
           Import JSON
         </button>
-        <button type="button" className={outlined}>
+        <button type="button" onClick={onExportJson} className={outlined}>
           <Download aria-hidden="true" className="size-4" />
           Export JSON
         </button>
         <button
           type="button"
+          onClick={onExportPdf}
           className={`${button} bg-accent text-accent-foreground hover:bg-accent-strong`}
         >
           <File aria-hidden="true" className="size-4" />
@@ -75,7 +88,7 @@ export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
           className="fixed inset-auto top-14 right-8 m-0 w-44 rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
         >
           <li>
-            <button type="button" className={menuItem}>
+            <button type="button" onClick={onStartBlank} className={menuItem}>
               Start blank
             </button>
           </li>
