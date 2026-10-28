@@ -9,6 +9,7 @@ const outDir = join(import.meta.dirname, "..", "out");
 const routes = [
   { path: "/", file: "index.html" },
   { path: "/builder", file: "builder.html" },
+  { path: "/privacy", file: "privacy.html" },
 ];
 
 for (const { path, file } of routes) {
