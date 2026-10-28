@@ -268,3 +268,42 @@ test("/ renders the site header and footer as on /privacy", () => {
   assert.ok(homeHtml().indexOf(header) < homeHtml().indexOf(homeMain()), "the header should come before <main>");
   assert.ok(homeHtml().indexOf(homeMain()) < homeHtml().indexOf(footer), "the footer should come after <main>");
 });
+
+test("/ hero shows the heading, intro, both calls to action and the privacy note in order", () => {
+  const main = homeMain();
+  const h1 = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
+  assert.ok(h1, "<main> in out/index.html has no <h1>");
+  assert.equal(textOf(h1[0]), "Harvard-style resume, ready to print.");
+  assert.match(h1[0], /^<h1\b[^>]*\bfont-display\b/, "the heading is not in the display font (Fjalla One)");
+  const accent = h1[0].match(/<span\b[^>]*\btext-accent\b[^>]*>([\s\S]*?)<\/span>/);
+  assert.ok(accent, "the heading's second line is not in the accent colour");
+  assert.equal(textOf(accent[1]), "ready to print.");
+
+  const text = textOf(main);
+  const order = [
+    "Harvard-style resume, ready to print.",
+    "Fill in a simple form and export a clean A4 PDF. No account needed, and everything stays in your browser.",
+    "Create new resume",
+    "Import JSON",
+    "Your resume is saved in this browser only",
+  ];
+  let from = 0;
+  for (const item of order) {
+    const at = text.indexOf(item, from);
+    assert.ok(at >= from, `"${item}" is missing or out of order in <main>: ${text}`);
+    from = at + item.length;
+  }
+  assert.doesNotMatch(text, /Resumate\b/);
+
+  assert.match(controlLabelled(main, "Create new resume"), /lucide-plus\b/, "Create new resume has no plus icon");
+  assert.match(controlLabelled(main, "Import JSON"), /lucide-arrow-up-to-line\b/, "Import JSON has no upload icon");
+  assert.match(main, /lucide-lock\b/, "the privacy note has no lock icon");
+  for (const icon of main.match(/<svg\b[^>]*>/g) ?? []) {
+    assert.match(icon, /aria-hidden="true"/, `${icon} is not hidden from assistive technology`);
+  }
+});
+
+test("/ hero is centred", () => {
+  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b[^>]*\bjustify-center\b/, "<main> does not centre the hero");
+  assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
+});
