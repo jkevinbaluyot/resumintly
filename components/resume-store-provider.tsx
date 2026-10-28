@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
+import { flushOnPageLeave } from "@/lib/flush-on-page-leave";
 import { createResumeStorage, getLocalStorage } from "@/lib/resume-storage";
 import type { ResumeStorage, StorageStatus } from "@/lib/resume-storage";
 import { createResumeStore } from "@/lib/resume-store";
@@ -29,21 +30,11 @@ export function ResumeStoreProvider({ children }: { children: ReactNode }) {
     void store.persist.rehydrate();
   }, [store]);
 
-  useEffect(() => {
+  useEffect(
     // Save a pending edit when the tab is hidden, closed or reloaded before the autosave delay ends.
-    const flush = () => storage.flush();
-    const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") {
-        storage.flush();
-      }
-    };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", flushWhenHidden);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", flushWhenHidden);
-    };
-  }, [storage]);
+    () => flushOnPageLeave(storage.flush, { window, document }),
+    [storage],
+  );
 
   return <ResumeStoreContext value={value}>{children}</ResumeStoreContext>;
 }
