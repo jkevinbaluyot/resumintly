@@ -376,3 +376,57 @@ test("/builder preview shows the contact line and the underlined links line", ()
     assert.match(link, /\bunderline\b/, `${link} is not underlined`);
   }
 });
+
+// The <h2> section headings of some markup, in order.
+const sectionHeadings = (markup: string) => [...markup.matchAll(/<h2\b[^>]*>[\s\S]*?<\/h2>/g)].map(([html]) => html);
+
+test("/builder preview shows Summary to Skills on sheet 1 and References on sheet 2", () => {
+  const sheets = resumeSheets();
+  assert.equal(sheets.length, 2, "the preview should show two sheets");
+  assert.deepEqual(sectionHeadings(sheets[0]).map(textOf), ["Summary", "Education", "Experience", "Skills"]);
+  assert.deepEqual(sectionHeadings(sheets[1]).map(textOf), ["References"]);
+});
+
+test("/builder preview section headings are uppercase Fjalla One in the accent with an accent rule", () => {
+  const headings = resumeSheets().flatMap(sectionHeadings);
+  assert.equal(headings.length, 5, "the preview should show five section headings");
+  for (const heading of headings) {
+    const tag = heading.match(/^<h2\b[^>]*>/)?.[0] ?? "";
+    for (const utility of ["uppercase", "font-display", "text-resume-accent", "border-b", "border-resume-accent", "break-after-avoid"]) {
+      assert.match(tag, new RegExp(`\\b${utility}\\b`), `${textOf(heading)} heading has no ${utility}`);
+    }
+  }
+});
+
+test("/builder preview sheets are A4 with the page footers 1 / 2 and 2 / 2", () => {
+  const sheets = resumeSheets();
+  assert.equal(sheets.length, 2, "the preview should show two sheets");
+  sheets.forEach((sheet, index) => {
+    assert.match(sheet, /^<article\b[^>]*\bw-\[210mm\][^>]*\bh-\[297mm\]|^<article\b[^>]*\bh-\[297mm\][^>]*\bw-\[210mm\]/, `sheet ${index + 1} is not A4`);
+    const footer = sheet.match(footerPattern);
+    assert.ok(footer, `sheet ${index + 1} has no <footer>`);
+    assert.equal(textOf(footer[0]), `${index + 1} / 2`);
+  });
+});
+
+test("/builder preview shows the summary as typed and the education entry", () => {
+  const [first] = resumeSheets();
+  assert.ok(first, "the preview has no resume sheet");
+  const text = textOf(first);
+  assert.ok(
+    text.includes(
+      "Frontend engineer with six years of experience building fast, accessible web apps. Focused on design systems, performance and *mentoring* growing teams.",
+    ),
+    "the summary is missing or not shown as typed",
+  );
+  for (const [value, style] of [
+    ["University of the Philippines Diliman", "font-bold"],
+    ["Quezon City, Philippines", "text-right"],
+    ["B.S. Computer Science", "italic"],
+    ["Jun 2014 – Apr 2018", "italic"],
+  ]) {
+    const element = first.match(new RegExp(`<(\\w+)\\b[^>]*>${value}</\\1>`));
+    assert.ok(element, `the education entry has no "${value}"`);
+    assert.match(element[0], new RegExp(`^<\\w+\\b[^>]*\\b${style}\\b`), `"${value}" is not ${style}`);
+  }
+});
