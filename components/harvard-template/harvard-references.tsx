@@ -4,8 +4,15 @@ export type HarvardReferencesProps = {
   references: Resume["references"];
 };
 
-/** The references: name in bold, "title, company" in italic, then "email · phone". */
+/**
+ * The references: name in bold, "title, company" in italic, then "email · phone". In
+ * "onRequest" mode only the "References available upon request." line shows.
+ */
 export function HarvardReferences({ references }: HarvardReferencesProps) {
+  if (references.mode === "onRequest") {
+    return <p>References available upon request.</p>;
+  }
+
   return references.items.map((reference) => (
     <div key={reference.id} className="mt-[2.5mm] break-inside-avoid first:mt-0">
       <p className="font-bold">{reference.name}</p>
