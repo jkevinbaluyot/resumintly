@@ -88,7 +88,13 @@ export function BuilderHeader({
           className="fixed inset-auto top-14 right-8 m-0 w-44 rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
         >
           <li>
-            <button type="button" onClick={onStartBlank} className={menuItem}>
+            <button
+              type="button"
+              popoverTarget={moreMenuId}
+              popoverTargetAction="hide"
+              onClick={onStartBlank}
+              className={menuItem}
+            >
               Start blank
             </button>
           </li>
