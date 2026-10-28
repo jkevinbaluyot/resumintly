@@ -6,7 +6,7 @@ export type HarvardHeaderProps = {
   header: Header;
 };
 
-/** The resume header: name, contact line and links line, centred. Blank fields and links are left out. Links show their label or url without scheme and link to the full url. */
+/** The resume header: name, contact line and links line, centred. Blank fields and links are left out. Links show their label or url without scheme, link to the full url and open in a new tab. */
 export function HarvardHeader({ header }: HarvardHeaderProps) {
   const contact = joinPresent([header.email, header.phone, header.location]);
   const links = renderableLinks(header.links);
@@ -22,7 +22,7 @@ export function HarvardHeader({ header }: HarvardHeaderProps) {
           {links.map((link, index) => (
             <Fragment key={link.id}>
               {index > 0 && " · "}
-              <a className="underline" href={link.href}>
+              <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">
                 {link.text}
               </a>
             </Fragment>

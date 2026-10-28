@@ -104,6 +104,17 @@ test("an email address typed as a link links to mailto:", async () => {
   await unmount();
 });
 
+test("links open in a new tab, so the builder stays open", async () => {
+  const { container, unmount } = await renderTemplate(withLinks([{ id: "l1", url: "https://github.com/x" }]));
+  const links = [...container.querySelectorAll("header a")];
+  assert.equal(links.length, 1);
+  for (const link of links) {
+    assert.equal(link.getAttribute("target"), "_blank");
+    assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+  }
+  await unmount();
+});
+
 for (const url of ["https://", "mailto:", "javascript:alert(1)"]) {
   test(`a link with the url ${JSON.stringify(url)} is skipped without a stray separator`, async () => {
     const { container, unmount } = await renderTemplate(
