@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
-import type { Resume } from "./resume-schema.ts";
+import { ResumeSchema } from "./resume-schema.ts";
 
 /** localStorage key holding the saved resume. */
 export const RESUME_STORAGE_KEY = "resume";
@@ -15,7 +15,8 @@ export const AUTOSAVE_DELAY_MS = 500;
 export type StorageStatus = "ok" | "unavailable";
 
 /** The slice of store state that is persisted. */
-export type PersistedResume = { resume: Resume };
+export const PersistedResumeSchema = z.object({ resume: ResumeSchema });
+export type PersistedResume = z.infer<typeof PersistedResumeSchema>;
 
 /**
  * What persist writes and reads back. The state read back is not trusted: it may be

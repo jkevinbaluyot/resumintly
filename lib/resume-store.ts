@@ -1,9 +1,9 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { z } from "zod";
-import { ResumeSchema, createEmptyResume, createId } from "./resume-schema.ts";
+import { createEmptyResume, createId } from "./resume-schema.ts";
 import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
 import {
+  PersistedResumeSchema,
   RESUME_STORAGE_KEY,
   RESUME_STORE_VERSION,
   createResumeStorage,
@@ -48,8 +48,6 @@ const BLANK_ITEMS: { [S in ListSectionKey]: (id: string) => SectionItem<S> } = {
   skills: (id) => ({ id, label: "", items: [] }),
   references: (id) => ({ id, name: "", title: "", company: "", email: "", phone: "" }),
 };
-
-const PersistedResumeSchema = z.object({ resume: ResumeSchema });
 
 function withItems<S extends ListSectionKey>(
   resume: Resume,
