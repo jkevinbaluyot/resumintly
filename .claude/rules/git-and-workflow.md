@@ -2,7 +2,7 @@
 
 ## Branches and commits
 
-- Branch names: `ticket/<id>-<slug>` for tracked tickets, otherwise `feat/<slug>` or `fix/<slug>`. Never commit straight to `main`.
+- Branch names: `<id>-<slug>` for tracked tickets (no `ticket/` prefix), otherwise `feat/<slug>` or `fix/<slug>`. Never commit straight to `main`.
 - Use Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, with an optional scope (`docs(claude): ...`).
 - Write the subject in the imperative ("add", not "added"), 72 characters or fewer.
 - One logical change per commit. Don't mix refactors or formatting with a feature or fix.
