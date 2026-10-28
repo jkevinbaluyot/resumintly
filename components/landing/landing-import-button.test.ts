@@ -20,8 +20,8 @@ const loadImportButton = async (): Promise<ImportButton> => {
   const file = join(dir, `landing-import-button-${process.pid}.mjs`);
   writeFileSync(file, outputText);
   try {
-    const module = await import(file);
-    return module.LandingImportButton;
+    const compiled = await import(file);
+    return compiled.LandingImportButton;
   } finally {
     rmSync(file);
   }
