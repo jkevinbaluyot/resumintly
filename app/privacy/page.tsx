@@ -6,8 +6,8 @@ export default function Privacy() {
       <h1 className="text-2xl font-semibold">Privacy</h1>
       <p>Your resume data stays in your browser and is never uploaded.</p>
       <p>
-        Resumaker saves your resume in this browser&rsquo;s localStorage, on your device. It is
-        not sent to a server, and this site has no server that could receive it.
+        Resumaker saves your resume in this browser&rsquo;s localStorage, on your device. Nothing
+        in the app sends it anywhere.
       </p>
       <p>
         To delete it, use &ldquo;Delete saved resume&rdquo; in the builder, or clear this
