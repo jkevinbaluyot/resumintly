@@ -46,18 +46,34 @@ test("/ stays indexable", () => {
   );
 });
 
-test("/privacy says resume data stays in the browser", () => {
+test("/privacy stays indexable", () => {
   const html = readFileSync(join(outDir, "privacy.html"), "utf8");
-  assert.ok(
-    html.includes("Your resume data stays in your browser and is never uploaded."),
-    "out/privacy.html is missing the data-stays-in-the-browser sentence",
+  assert.doesNotMatch(
+    html,
+    robotsMeta("noindex[^\"]*"),
+    "out/privacy.html has a noindex robots meta",
   );
 });
 
-test("/privacy covers localStorage, accounts, analytics and cookies", () => {
+// The server-rendered <main> element only, so checks don't pass on the inlined RSC payload.
+const privacyMain = () => {
   const html = readFileSync(join(outDir, "privacy.html"), "utf8");
-  for (const topic of [/localStorage/, /accounts?/i, /analytics/i, /cookies/i]) {
-    assert.match(html, topic, `out/privacy.html does not mention ${topic.source}`);
+  const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+  assert.ok(main, "out/privacy.html has no <main> element");
+  return main[0];
+};
+
+test("/privacy says resume data stays in the browser", () => {
+  assert.ok(
+    privacyMain().includes("Your resume data stays in your browser and is never uploaded."),
+    "<main> in out/privacy.html is missing the data-stays-in-the-browser sentence",
+  );
+});
+
+test("/privacy states localStorage, no accounts, no analytics and no cookies", () => {
+  const main = privacyMain();
+  for (const claim of [/localStorage/, /no accounts/i, /no analytics/i, /no cookies/i]) {
+    assert.match(main, claim, `<main> in out/privacy.html does not state ${claim.source}`);
   }
 });
 
@@ -65,8 +81,8 @@ test("/privacy covers localStorage, accounts, analytics and cookies", () => {
 const linkTo = (href: string) => new RegExp(`<a(?=[^>]*\\bhref="${href}")[^>]*>`);
 
 test("/privacy links back to / and /builder", () => {
-  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
+  const main = privacyMain();
   for (const href of ["/", "/builder"]) {
-    assert.match(html, linkTo(href), `out/privacy.html has no <a href="${href}">`);
+    assert.match(main, linkTo(href), `<main> in out/privacy.html has no <a href="${href}">`);
   }
 });
