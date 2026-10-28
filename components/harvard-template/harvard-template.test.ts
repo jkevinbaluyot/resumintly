@@ -57,7 +57,9 @@ test("the header shows the contact line, then the links line", async () => {
     "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
     "linkedin.com/in/alexrivera · github.com/arivera",
   ]);
-  for (const link of container.querySelectorAll("header a")) {
+  const links = container.querySelectorAll("header a");
+  assert.equal(links.length, harvardResumeFixture.header.links.length, "the links are not anchors");
+  for (const link of links) {
     assert.match(link.className, /\bunderline\b/, `${textOf(link)} is not underlined`);
   }
   await unmount();
