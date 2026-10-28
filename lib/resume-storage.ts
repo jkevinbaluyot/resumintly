@@ -180,10 +180,17 @@ export function createResumeStorage(
       cancel();
       timer = setTimeout(flush, delayMs);
     },
+    // Deleting the resume also deletes its recovery copy, so nothing of it is left behind.
     removeItem: (name) => {
       cancel();
       pending = undefined;
-      attempt((storage) => storage.removeItem(name));
+      lastRead = null;
+      recoveryPending = undefined;
+      attempt((storage) => {
+        storage.removeItem(name);
+        storage.removeItem(RESUME_RECOVERY_KEY);
+        setStatus("ok");
+      });
     },
     flush,
     keepForRecovery,
