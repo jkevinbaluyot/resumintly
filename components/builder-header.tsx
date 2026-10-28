@@ -60,7 +60,11 @@ export function BuilderHeader({ appName, saveStatus }: BuilderHeaderProps) {
           <File aria-hidden="true" className="size-4" />
           Export PDF
         </button>
-        <button type="button" popoverTarget={moreMenuId} className={`${outlined} px-2.5`}>
+        <button
+          type="button"
+          popoverTarget={moreMenuId}
+          className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-surface hover:border-subtle"
+        >
           <Ellipsis aria-hidden="true" className="size-4" />
           <span className="sr-only">More</span>
         </button>

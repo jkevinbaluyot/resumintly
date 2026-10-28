@@ -203,10 +203,11 @@ test("/builder kevzz.dev credit is a plain followed link", () => {
 
 test("/builder More menu is a native popover with Start blank and a Privacy link", () => {
   const header = builderHeader();
-  const more = controlWith(header, "popovertarget=");
+  // React writes the attribute as popoverTarget; HTML attribute names are case-insensitive.
+  const more = controlWith(header, "[pP]opover[tT]arget=");
   assert.equal(textOf(more), "More");
   assert.match(more, /lucide-ellipsis\b/, "More has no ellipsis icon");
-  const target = more.match(/popovertarget="([^"]+)"/);
+  const target = more.match(/popovertarget="([^"]+)"/i);
   assert.ok(target);
   const menu = header.match(new RegExp(`<ul(?=[^>]*\\bid="${target[1]}")(?=[^>]*\\bpopover)[^>]*>[\\s\\S]*?</ul>`));
   assert.ok(menu, `no <ul popover id="${target[1]}"> for the More button`);
