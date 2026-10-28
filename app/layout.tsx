@@ -4,6 +4,7 @@ import "./globals.css";
 
 const roboto = Roboto({
   variable: "--font-roboto",
+  style: ["normal", "italic"],
   subsets: ["latin"],
 });
 

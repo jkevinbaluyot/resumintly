@@ -332,3 +332,47 @@ test("/ stacks the calls to action and shrinks the heading below the sm breakpoi
   assert.match(h1, /\btext-4xl\b/, "the heading is too wide for a 390px screen");
   assert.match(h1, /\bsm:text-6xl\b/, "the heading is not full size from sm up");
 });
+
+// The Preview pane's markup, from its opening tag to the end of <main>.
+const builderPreview = () => {
+  const main = builderMain();
+  const start = main.search(tagWith("section", 'aria-label="Preview"'));
+  assert.ok(start >= 0, "<main> has no Preview pane");
+  return main.slice(start);
+};
+
+// The resume sheets in the Preview pane, in order, each up to the next sheet.
+const resumeSheets = () =>
+  builderPreview()
+    .split(/(?=<article\b[^>]*\baria-label="Page \d+ of \d+")/)
+    .slice(1);
+
+test("/builder preview shows the fixture's name in the accent colour and display font", () => {
+  const preview = builderPreview();
+  assert.match(preview, /style="--resume-accent:#1F3A5F"/, "the preview does not set the fixture's accent");
+  const [first] = resumeSheets();
+  assert.ok(first, "the preview has no resume sheet");
+  const name = first.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
+  assert.ok(name, "the first sheet has no <h1>");
+  assert.equal(textOf(name[0]), "Alex Rivera");
+  assert.match(name[0], /^<h1\b[^>]*\bfont-display\b/, "the name is not in Fjalla One");
+  assert.match(name[0], /^<h1\b[^>]*\btext-resume-accent\b/, "the name is not in the accent colour");
+  assert.doesNotMatch(name[0], /\buppercase\b/, "the name should not be uppercase");
+});
+
+test("/builder preview shows the contact line and the underlined links line", () => {
+  const [first] = resumeSheets();
+  assert.ok(first, "the preview has no resume sheet");
+  const header = first.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
+  assert.ok(header, "the first sheet has no <header>");
+  const lines = [...header[0].matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
+  assert.deepEqual(lines.map(textOf), [
+    "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
+    "linkedin.com/in/alexrivera · github.com/arivera",
+  ]);
+  const links = [...lines[1].matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)];
+  assert.deepEqual(links.map(([, text]) => text), ["linkedin.com/in/alexrivera", "github.com/arivera"]);
+  for (const [link] of links) {
+    assert.match(link, /\bunderline\b/, `${link} is not underlined`);
+  }
+});

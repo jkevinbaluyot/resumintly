@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { HarvardHeader } from "@/components/harvard-template/harvard-header";
+import { HarvardSheet } from "@/components/harvard-template/harvard-sheet";
 import type { Resume } from "@/lib/resume-schema";
 
 export type HarvardTemplateProps = {
@@ -13,5 +15,11 @@ export type HarvardTemplateProps = {
 export function HarvardTemplate({ resume }: HarvardTemplateProps) {
   const style = { "--resume-accent": resume.settings.accentColor } as CSSProperties;
 
-  return <div style={style} className="flex flex-col font-sans [print-color-adjust:exact]" />;
+  return (
+    <div style={style} className="flex flex-col gap-[6mm] font-sans [print-color-adjust:exact] print:gap-0">
+      <HarvardSheet page={1} pageCount={2}>
+        <HarvardHeader header={resume.header} />
+      </HarvardSheet>
+    </div>
+  );
 }
