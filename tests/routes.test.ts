@@ -79,3 +79,58 @@ test("/privacy links back to / and /builder", () => {
     assert.match(main, linkTo(href), `<main> in out/privacy.html has no <a href="${href}">`);
   }
 });
+
+const builderHtml = () => readFileSync(join(outDir, "builder.html"), "utf8");
+
+// The first server-rendered element matching `pattern` in out/builder.html, so checks don't pass on the RSC payload.
+const builderElement = (pattern: RegExp, name: string) => {
+  const element = builderHtml().match(pattern);
+  assert.ok(element, `out/builder.html has no ${name}`);
+  return element[0];
+};
+
+const sectionRail = () =>
+  builderElement(/<nav\b(?=[^>]*\baria-label="Sections")[^>]*>[\s\S]*?<\/nav>/, '<nav aria-label="Sections">');
+const builderMain = () => builderElement(/<main\b[^>]*>[\s\S]*?<\/main>/, "<main>");
+
+// The visible text of some markup, with tags removed and whitespace collapsed.
+const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+// Matches an opening tag that has `attribute` (a regex source), regardless of attribute order.
+const tagWith = (tag: string, attribute: string) => new RegExp(`<${tag}(?=[^>]*\\b${attribute})[^>]*>`);
+
+test("/builder rail lists the sections in order with Style last", () => {
+  const rail = sectionRail();
+  const labels = [...rail.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => textOf(html));
+  assert.deepEqual(labels, [
+    "Header",
+    "Summary",
+    "Education",
+    "Experience",
+    "Skills",
+    "References",
+    "Style",
+  ]);
+  for (const icon of ["user", "text-align-start", "graduation-cap", "briefcase", "star", "users", "palette"]) {
+    assert.match(rail, new RegExp(`lucide-${icon}\\b`), `rail has no ${icon} icon`);
+  }
+});
+
+test("/builder rail marks the fixture's active section (Experience) as current", () => {
+  const current = [...sectionRail().matchAll(/<button\b[^>]*aria-current="true"[^>]*>[\s\S]*?<\/button>/g)];
+  assert.equal(current.length, 1, "exactly one rail item should be aria-current");
+  assert.equal(textOf(current[0][0]), "Experience");
+});
+
+test("/builder renders an editor pane and a preview pane that scroll on their own", () => {
+  const main = builderMain();
+  const editor = main.match(tagWith("section", 'aria-label="Editor"'));
+  const preview = main.match(tagWith("section", 'aria-label="Preview"'));
+  assert.ok(editor, "<main> has no Editor pane");
+  assert.ok(preview, "<main> has no Preview pane");
+  assert.ok(main.indexOf(editor[0]) < main.indexOf(preview[0]), "the editor pane should come before the preview");
+  for (const pane of [editor[0], preview[0]]) {
+    assert.match(pane, /\boverflow-y-auto\b/, `${pane} does not scroll on its own`);
+  }
+  assert.match(editor[0], /\bbg-dot-grid\b/, "the editor pane has no dot grid");
+});

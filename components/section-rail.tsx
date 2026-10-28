@@ -1,0 +1,61 @@
+import {
+  AlignLeft,
+  Briefcase,
+  GraduationCap,
+  Palette,
+  Star,
+  User,
+  Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { SectionId } from "@/lib/builder-fixture";
+
+type RailItem = { id: SectionId; label: string; icon: LucideIcon };
+
+const sections: RailItem[] = [
+  { id: "header", label: "Header", icon: User },
+  { id: "summary", label: "Summary", icon: AlignLeft },
+  { id: "education", label: "Education", icon: GraduationCap },
+  { id: "experience", label: "Experience", icon: Briefcase },
+  { id: "skills", label: "Skills", icon: Star },
+  { id: "references", label: "References", icon: Users },
+];
+
+const style: RailItem = { id: "style", label: "Style", icon: Palette };
+
+export type SectionRailProps = {
+  activeSection: SectionId;
+  onSelectSection: (section: SectionId) => void;
+};
+
+/** Left rail of builder sections, icon above label, with Style pinned to the bottom. */
+export function SectionRail({ activeSection, onSelectSection }: SectionRailProps) {
+  function renderItem({ id, label, icon: Icon }: RailItem) {
+    const active = id === activeSection;
+    return (
+      <li key={id}>
+        <button
+          type="button"
+          aria-current={active ? "true" : undefined}
+          onClick={() => onSelectSection(id)}
+          className={`flex w-full flex-col items-center gap-1.5 rounded-xl py-2.5 text-xs ${
+            active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
+          }`}
+        >
+          <Icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
+          {label}
+        </button>
+      </li>
+    );
+  }
+
+  return (
+    <nav
+      aria-label="Sections"
+      className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-2 py-4 print:hidden"
+    >
+      <ul className="flex flex-col gap-2">{sections.map(renderItem)}</ul>
+      <ul className="mt-4">{renderItem(style)}</ul>
+    </nav>
+  );
+}
