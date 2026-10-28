@@ -32,6 +32,44 @@ test("netlify.toml configures no functions, edge functions or plugins", () => {
   assert.doesNotMatch(toml, /^\s*(?:functions|edge_functions)\s*=/m);
 });
 
+test("netlify.toml sends a CSP that keeps data on this origin", () => {
+  const toml = readNetlifyToml();
+  assert.match(toml, /^\[\[headers\]\]$/m);
+  assert.match(toml, /^\s*for\s*=\s*"\/\*"\s*$/m);
+  const csp = toml.match(/^\s*Content-Security-Policy\s*=\s*"([^"]*)"\s*$/m)?.[1];
+  assert.ok(csp, "Content-Security-Policy header is missing");
+  const directives = new Map(
+    csp.split(";").map((directive) => {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      return [name, sources] as const;
+    }),
+  );
+  assert.deepEqual(directives.get("default-src"), ["'self'"]);
+  assert.deepEqual(directives.get("connect-src"), ["'self'"]);
+  assert.deepEqual(directives.get("object-src"), ["'none'"]);
+  assert.deepEqual(directives.get("frame-ancestors"), ["'none'"]);
+  for (const [name, sources] of directives) {
+    for (const source of sources) {
+      assert.match(
+        source,
+        /^(?:'self'|'none'|'unsafe-inline'|data:|blob:)$/,
+        `${name} allows ${source}: only same-origin sources are allowed`,
+      );
+    }
+  }
+  assert.match(toml, /^\s*X-Content-Type-Options\s*=\s*"nosniff"\s*$/m);
+  assert.match(toml, /^\s*Referrer-Policy\s*=\s*"no-referrer"\s*$/m);
+});
+
+test("built pages load nothing from other origins", () => {
+  assert.ok(
+    existsSync(outDir),
+    "out/ is missing: run `npm run build` before `npm test`",
+  );
+  const html = readFileSync(join(outDir, "builder.html"), "utf8");
+  assert.doesNotMatch(html, /<(?:script|link|img)\b[^>]*\b(?:src|href)="(?:https?:)?\/\//);
+});
+
 test("Netlify reads the Node version from .nvmrc", () => {
   assert.equal(readFileSync(join(rootDir, ".nvmrc"), "utf8").trim(), "24");
 });

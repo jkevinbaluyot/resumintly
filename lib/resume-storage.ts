@@ -1,0 +1,205 @@
+import { z } from "zod";
+import type { PersistStorage, StorageValue } from "zustand/middleware";
+import { ResumeSchema } from "./resume-schema.ts";
+
+/** localStorage key holding the saved resume. */
+export const RESUME_STORAGE_KEY = "resume";
+/** localStorage key holding the last saved value that could not be restored. */
+export const RESUME_RECOVERY_KEY = "resume:recovery";
+/** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. */
+export const RESUME_STORE_VERSION = 1;
+/** Milliseconds without edits before the resume is written. */
+export const AUTOSAVE_DELAY_MS = 500;
+
+/** Whether the resume is being saved: "unavailable" when localStorage is missing, blocked or full. */
+export type StorageStatus = "ok" | "unavailable";
+
+/** The slice of store state that is persisted. */
+export const PersistedResumeSchema = z.object({ resume: ResumeSchema });
+export type PersistedResume = z.infer<typeof PersistedResumeSchema>;
+
+/**
+ * What persist writes and reads back. The state read back is not trusted: it may be
+ * from an older version or edited by hand, so the store validates it while rehydrating.
+ * A saved value that is not JSON, not shaped like a persist value or from a newer
+ * version is read back as `UNREADABLE_VALUE`, which fails that validation.
+ */
+export type ResumeStorage = PersistStorage<unknown> & {
+  /** Writes a pending save right away instead of waiting for the delay. */
+  flush: () => void;
+  /**
+   * Copies the raw value last read from storage to the recovery key, so the next
+   * autosave does not lose it. Call it when that value cannot be restored.
+   */
+  keepForRecovery: () => void;
+  /** Whether the last access to localStorage worked. */
+  getStatus: () => StorageStatus;
+  /** Calls `listener` when the status changes. Returns a function that stops it. */
+  subscribe: (listener: () => void) => () => void;
+};
+
+export type ResumeStorageOptions = {
+  delayMs?: number;
+};
+
+/** Read back in place of a saved value that can't be parsed. Its empty state is not a resume. */
+const UNREADABLE_VALUE: StorageValue<unknown> = { state: {} };
+
+/** Returns the browser's localStorage, or undefined when there is none or it is blocked. */
+export function getLocalStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The envelope persist writes around the state. The state itself is checked by the store.
+ * A newer version can't be migrated back, so it is not readable.
+ */
+const StoredValueSchema = z.object({
+  state: z.record(z.string(), z.unknown()),
+  version: z.number().max(RESUME_STORE_VERSION).optional(),
+});
+
+/**
+ * Turns the raw string saved under the storage key back into the value persist wrote.
+ * Returns undefined when it is not JSON, not shaped like a persist value or from a
+ * newer version.
+ */
+function parseStoredValue(raw: string): StorageValue<unknown> | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  const parsed = StoredValueSchema.safeParse(json);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * Persist storage for the resume store. Writes are debounced: after a burst of
+ * edits, only the latest value is written, once `delayMs` pass with no new edit.
+ * Without a `storage`, or when it throws (blocked or full), nothing is written, the
+ * resume lives in memory only and the status is "unavailable" until a write works again.
+ */
+export function createResumeStorage(
+  storage: Storage | undefined,
+  { delayMs = AUTOSAVE_DELAY_MS }: ResumeStorageOptions = {},
+): ResumeStorage {
+  let pending: { name: string; value: StorageValue<unknown> } | undefined;
+  let lastRead: string | null = null;
+  // A raw value whose copy to the recovery key failed. Until it is copied, the main key is not overwritten.
+  let recoveryPending: string | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let status: StorageStatus = storage === undefined ? "unavailable" : "ok";
+  const listeners = new Set<() => void>();
+
+  function setStatus(next: StorageStatus) {
+    if (next === status) {
+      return;
+    }
+    status = next;
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  /** Runs a localStorage call. A throw (blocked, full) marks storage unavailable instead. */
+  function attempt<T>(access: (storage: Storage) => T): T | undefined {
+    if (storage === undefined) {
+      return undefined;
+    }
+    try {
+      return access(storage);
+    } catch {
+      setStatus("unavailable");
+      return undefined;
+    }
+  }
+
+  function cancel() {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+  }
+
+  function flush() {
+    cancel();
+    if (pending === undefined) {
+      return;
+    }
+    if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
+      // Keep the edit pending in memory: writing it now would lose the raw value.
+      return;
+    }
+    const { name, value } = pending;
+    pending = undefined;
+    attempt((storage) => {
+      storage.setItem(name, JSON.stringify(value));
+      setStatus("ok");
+    });
+  }
+
+  /** Copies `raw` to the recovery key. Returns false, and remembers `raw` to retry, when that fails. */
+  function copyToRecovery(raw: string): boolean {
+    const copied = attempt((storage) => {
+      storage.setItem(RESUME_RECOVERY_KEY, raw);
+      return true;
+    });
+    recoveryPending = copied ? undefined : raw;
+    return copied === true;
+  }
+
+  function keepForRecovery() {
+    if (lastRead === null) {
+      return;
+    }
+    // A failed copy only marks storage unavailable: better than failing to open the builder.
+    // It is retried before the next write to the main key.
+    copyToRecovery(lastRead);
+  }
+
+  return {
+    getItem: (name) => {
+      // Rehydrating replaces the state in memory, so an edit still waiting to be written
+      // is stale; writing it later would overwrite the value read here.
+      cancel();
+      pending = undefined;
+      lastRead = attempt((storage) => storage.getItem(name)) ?? null;
+      if (lastRead === null) {
+        return null;
+      }
+      return parseStoredValue(lastRead) ?? UNREADABLE_VALUE;
+    },
+    setItem: (name, value) => {
+      pending = { name, value };
+      cancel();
+      timer = setTimeout(flush, delayMs);
+    },
+    // Deleting the resume also deletes its recovery copy, so nothing of it is left behind.
+    removeItem: (name) => {
+      cancel();
+      pending = undefined;
+      lastRead = null;
+      recoveryPending = undefined;
+      attempt((storage) => {
+        storage.removeItem(name);
+        storage.removeItem(RESUME_RECOVERY_KEY);
+        setStatus("ok");
+      });
+    },
+    flush,
+    keepForRecovery,
+    getStatus: () => status,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}

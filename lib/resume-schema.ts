@@ -24,10 +24,26 @@ export const SettingsSchema = z.object({
   ),
 });
 
+const SAFE_LINK_SCHEMES = ["http", "https", "mailto"];
+
+/**
+ * Whether `url` is safe to use as a link: it has no scheme (e.g. `github.com/ada`) or
+ * an http, https or mailto one. Blocks `javascript:`, `data:` and the like. Browsers
+ * ignore leading spaces and control characters and any tab or newline in a URL, so
+ * those are dropped before reading the scheme.
+ */
+export function isSafeLinkUrl(url: string): boolean {
+  const normalized = url.replace(/^[\u0000- ]+/, "").replace(/[\t\n\r]/g, "");
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1];
+  return scheme === undefined || SAFE_LINK_SCHEMES.includes(scheme.toLowerCase());
+}
+
 export const HeaderLinkSchema = z.object({
   id: z.string(),
   label: z.string().optional(),
-  url: z.string(),
+  url: z.string().refine(isSafeLinkUrl, {
+    message: "Link must be a web address (https://…) or a mailto: link",
+  }),
 });
 
 export const HeaderSchema = z.object({

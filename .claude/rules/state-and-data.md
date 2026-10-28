@@ -7,7 +7,9 @@ paths:
 
 # State and data rules
 
-Zod is installed; the resume schema lives in `lib/resume-schema.ts`. Zustand is not installed yet. The store rules apply once it is added; do not add it without the ticket that calls for it.
+Zod 4 and Zustand 5 are installed. The resume schema lives in `lib/resume-schema.ts`.
+
+The resume store is `lib/resume-store.ts` (`createResumeStore`, persist `version` 1 with a `migrate` stub; `merge` validates with `ResumeSchema`). Its storage is `lib/resume-storage.ts`: writes are debounced 500 ms to the localStorage key `resume`; a saved value that can't be restored (bad JSON, bad shape, a newer version, or a schema failure) is copied to `resume:recovery` and the store starts from the empty resume; when localStorage is missing, blocked or full, edits stay in memory and `getStatus()` reports `"unavailable"`. The `clearResume` action resets to the empty resume and deletes both `resume` and `resume:recovery`. Header link URLs must pass `isSafeLinkUrl` (no scheme, or http/https/mailto); check typed links with it before storing them, or the saved resume fails validation on the next load. Components read the store through `components/resume-store-provider.tsx` (`useResumeStore`, `useResumeStoreHydrated`, `useStorageStatus`).
 
 ## Zustand stores
 
@@ -22,7 +24,7 @@ Zod is installed; the resume schema lives in `lib/resume-schema.ts`. Zustand is 
 
 Anything that did not come from our own code in this session is untrusted.
 
-- Validate with a Zod schema at every boundary: localStorage rehydrate (in `migrate` or a custom `storage`), imported JSON resume files, and URL params.
+- Validate with a Zod schema at every boundary: localStorage rehydrate (in persist's `merge`, which runs after `migrate` on every load; `migrate` only runs for older versions, and validating in `storage` would reject old data before it is migrated), imported JSON resume files, and URL params.
 - Always use `safeParse` on untrusted data and handle the failure (keep defaults, show an error). Never `JSON.parse(...) as Resume`.
 - Exported JSON must round-trip: what we export must pass our own import schema.
 - Keep schemas in `lib/` and derive types from them (see `typescript.md`).
