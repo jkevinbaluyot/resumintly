@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BuilderFrame } from "@/components/builder-frame";
+import { BuilderFrame } from "@/components/builder/builder-frame";
 import { ResumeStoreProvider } from "@/components/resume-store-provider";
 import { StorageNotice } from "@/components/storage-notice";
 

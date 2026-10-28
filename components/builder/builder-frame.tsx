@@ -1,8 +1,8 @@
 "use client";
 
-import { BuilderHeader } from "@/components/builder-header";
+import { BuilderHeader } from "@/components/builder/builder-header";
+import { SectionRail } from "@/components/builder/section-rail";
 import { useResumeStore } from "@/components/resume-store-provider";
-import { SectionRail } from "@/components/section-rail";
 import { builderFrameFixture } from "@/lib/builder-fixture";
 
 // No-op until later tickets wire each action.
