@@ -38,7 +38,7 @@ Tests use Node's built-in runner (`node:test`); component tests render into `jsd
 | Serve build | `npm start`         | `npx serve@latest out`                |
 | Lint        | `npm run lint`      | `eslint`                              |
 | Type-check  | `npm run typecheck` | `next typegen && tsc --noEmit`        |
-| Test        | `npm test`          | `node --test "tests/**/*.test.ts" "lib/**/*.test.ts"` (build first: `tests/` read `out/`) |
+| Test        | `npm test`          | `node --test "tests/**/*.test.ts" "lib/**/*.test.ts" "components/**/*.test.ts"` (build first: `tests/` read `out/`) |
 
 ## Rules
 
