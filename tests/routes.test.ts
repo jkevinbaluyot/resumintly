@@ -360,7 +360,7 @@ test("/builder preview shows the fixture's name in the accent colour and display
   assert.doesNotMatch(name[0], /\buppercase\b/, "the name should not be uppercase");
 });
 
-test("/builder preview shows the contact line and the underlined links line", () => {
+test("/builder preview shows the contact line and the underlined, clickable links line", () => {
   const [first] = resumeSheets();
   assert.ok(first, "the preview has no resume sheet");
   const header = first.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
@@ -370,8 +370,14 @@ test("/builder preview shows the contact line and the underlined links line", ()
     "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
     "linkedin.com/in/alexrivera · github.com/arivera",
   ]);
-  const links = [...lines[1].matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)];
-  assert.deepEqual(links.map(([, text]) => text), ["linkedin.com/in/alexrivera", "github.com/arivera"]);
+  const links = [...lines[1].matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
+  assert.deepEqual(
+    links.map(([, href, text]) => [href, text]),
+    [
+      ["https://linkedin.com/in/alexrivera", "linkedin.com/in/alexrivera"],
+      ["https://github.com/arivera", "github.com/arivera"],
+    ],
+  );
   for (const [link] of links) {
     assert.match(link, /\bunderline\b/, `${link} is not underlined`);
   }

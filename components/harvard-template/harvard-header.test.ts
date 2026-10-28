@@ -1,0 +1,54 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import type { Resume } from "../../lib/resume-schema.ts";
+import { closeDom, renderTemplate, textOf } from "./harvard-test-dom.ts";
+
+after(closeDom);
+
+// The fixture with its header links replaced.
+const withLinks = (links: Resume["header"]["links"]): Resume => ({
+  ...harvardResumeFixture,
+  header: { ...harvardResumeFixture.header, links },
+});
+
+// The links in the rendered header, as their text and href.
+const headerLinks = (container: HTMLElement) =>
+  [...container.querySelectorAll("header a")].map((link) => ({
+    text: textOf(link),
+    href: link.getAttribute("href"),
+  }));
+
+test("a link shows without https:// and links to the full url", async () => {
+  const { container, unmount } = await renderTemplate(withLinks([{ id: "l1", url: "https://github.com/x" }]));
+  assert.deepEqual(headerLinks(container), [{ text: "github.com/x", href: "https://github.com/x" }]);
+  await unmount();
+});
+
+test("a link with a label shows the label", async () => {
+  const { container, unmount } = await renderTemplate(
+    withLinks([{ id: "l1", label: "My GitHub", url: "https://github.com/x" }]),
+  );
+  assert.deepEqual(headerLinks(container), [{ text: "My GitHub", href: "https://github.com/x" }]);
+  await unmount();
+});
+
+test("a link stored without a scheme links to https:// and stays as typed", async () => {
+  const resume = withLinks([{ id: "l1", url: "github.com/x" }]);
+  const { container, unmount } = await renderTemplate(resume);
+  assert.deepEqual(headerLinks(container), [{ text: "github.com/x", href: "https://github.com/x" }]);
+  assert.deepEqual(resume.header.links, [{ id: "l1", url: "github.com/x" }]);
+  await unmount();
+});
+
+test("links stay on one line, separated by a middle dot", async () => {
+  const { container, unmount } = await renderTemplate(
+    withLinks([
+      { id: "l1", url: "https://github.com/x" },
+      { id: "l2", label: "Site", url: "example.com" },
+    ]),
+  );
+  const lines = [...container.querySelectorAll("header p")].map(textOf);
+  assert.equal(lines.at(-1), "github.com/x · Site");
+  await unmount();
+});

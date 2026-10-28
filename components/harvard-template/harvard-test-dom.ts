@@ -13,6 +13,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 const sourceDir = import.meta.dirname;
+const libDir = join(sourceDir, "..", "..", "lib");
 const componentFiles = readdirSync(sourceDir).filter((file) => file.endsWith(".tsx"));
 
 /** The source of every template component, by file name. */
@@ -22,8 +23,9 @@ export const templateSources = Object.fromEntries(
 
 // Node can't load .tsx, so compile every template component to a module under
 // node_modules/.cache, where its React imports resolve. Imports of sibling template
-// files are pointed at their compiled copies; any other project import is left as is
-// and fails to load, which keeps the template free of store and app imports.
+// files are pointed at their compiled copies and `@/lib/*` imports at the lib sources;
+// any other project import is left as is and fails to load, which keeps the template
+// free of app imports (harvard-template.test.ts rejects store imports).
 const loadTemplate = async () => {
   const dir = join(sourceDir, "..", "..", "node_modules", ".cache", `harvard-template-tests-${process.pid}`);
   mkdirSync(dir, { recursive: true });
@@ -31,7 +33,9 @@ const loadTemplate = async () => {
     const { outputText } = ts.transpileModule(templateSources[file], {
       compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     });
-    const rewritten = outputText.replace(/from "@\/components\/harvard-template\/([\w-]+)"/g, 'from "./$1.mjs"');
+    const rewritten = outputText
+      .replace(/from "@\/components\/harvard-template\/([\w-]+)"/g, 'from "./$1.mjs"')
+      .replace(/from "@\/lib\/([\w-]+)"/g, (_, name) => `from ${JSON.stringify(join(libDir, `${name}.ts`))}`);
     writeFileSync(join(dir, file.replace(/\.tsx$/, ".mjs")), rewritten);
   }
   try {

@@ -1,11 +1,12 @@
 import { Fragment } from "react";
+import { linkHref, linkText } from "@/lib/header-links";
 import type { Header } from "@/lib/resume-schema";
 
 export type HarvardHeaderProps = {
   header: Header;
 };
 
-/** The resume header: name, contact line and links line, centred. Links show as stored. */
+/** The resume header: name, contact line and links line, centred. Links show their label or url without scheme and link to the full url. */
 export function HarvardHeader({ header }: HarvardHeaderProps) {
   const contact = [header.email, header.phone, header.location].filter(Boolean).join(" · ");
 
@@ -20,7 +21,9 @@ export function HarvardHeader({ header }: HarvardHeaderProps) {
           {header.links.map((link, index) => (
             <Fragment key={link.id}>
               {index > 0 && " · "}
-              <span className="underline">{link.url}</span>
+              <a className="underline" href={linkHref(link.url)}>
+                {linkText(link)}
+              </a>
             </Fragment>
           ))}
         </p>
