@@ -1,15 +1,21 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ReactElement } from "react";
+import { JSDOM } from "jsdom";
+import { createElement, type FunctionComponent } from "react";
 import ts from "typescript";
 
-type ButtonElement = ReactElement<{ type?: string; onClick?: () => void }>;
-type ImportButton = (props: { onImport?: () => void }) => ButtonElement;
+type ImportButton = FunctionComponent<{ onImport?: () => void }>;
+
+// React DOM needs a document before it loads, and act() needs to know it runs in a test.
+const dom = new JSDOM("<!doctype html><html><body></body></html>");
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+const { act } = await import("react");
+const { createRoot } = await import("react-dom/client");
 
 // Node can't load .tsx, so compile the component to a module under node_modules/.cache,
-// where its React and lucide-react imports resolve, and call it like React would.
+// where its React and lucide-react imports resolve.
 const loadImportButton = async (): Promise<ImportButton> => {
   const source = readFileSync(join(import.meta.dirname, "landing-import-button.tsx"), "utf8");
   const { outputText } = ts.transpileModule(source, {
@@ -27,19 +33,33 @@ const loadImportButton = async (): Promise<ImportButton> => {
   }
 };
 
+const LandingImportButton = await loadImportButton();
+
+after(() => dom.window.close());
+
+// Render the button into a fresh container and return the button the user sees, named by its text.
+const renderButton = async (props: { onImport?: () => void }) => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(LandingImportButton, props)));
+  const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Import JSON");
+  assert.ok(button, "no button named Import JSON");
+  return { button, unmount: () => act(async () => root.unmount()) };
+};
+
 test("LandingImportButton calls onImport when clicked", async () => {
-  const LandingImportButton = await loadImportButton();
   let calls = 0;
-  const button = LandingImportButton({ onImport: () => calls++ });
+  const { button, unmount } = await renderButton({ onImport: () => calls++ });
   assert.equal(button.type, "button");
-  assert.equal(button.props.type, "button");
-  button.props.onClick?.();
+  await act(async () => button.click());
   assert.equal(calls, 1);
+  await unmount();
 });
 
 test("LandingImportButton is a safe no-op without onImport", async () => {
-  const LandingImportButton = await loadImportButton();
-  const button = LandingImportButton({});
-  assert.equal(typeof button.props.onClick, "function");
-  assert.doesNotThrow(() => button.props.onClick?.());
+  const { button, unmount } = await renderButton({});
+  assert.equal(button.disabled, false);
+  await act(async () => button.click());
+  await unmount();
 });

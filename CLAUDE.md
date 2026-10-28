@@ -17,7 +17,7 @@ Installed (`package.json`):
 
 `next.config.ts` sets `output: 'export'`, `experimental.agentFeedback` and a Turbopack CSS rule for Tailwind. `cacheComponents` and `partialPrefetching` are off: static export refuses them.
 
-Tests use Node's built-in runner (`node:test`), with no extra dependencies. CI (`.github/workflows/ci.yml`) runs lint, type-check, build and tests on every PR; Netlify deploys `out/` using `netlify.toml`.
+Tests use Node's built-in runner (`node:test`); component tests render into `jsdom` (dev dependency). CI (`.github/workflows/ci.yml`) runs lint, type-check, build and tests on every PR; Netlify deploys `out/` using `netlify.toml`.
 
 ## Folder layout
 
