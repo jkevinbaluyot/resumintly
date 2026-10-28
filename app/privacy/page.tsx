@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site/site-footer";
+import { SiteHeader } from "@/components/site/site-header";
 
 export default function Privacy() {
   return (
@@ -21,7 +21,7 @@ export default function Privacy() {
             Nothing in the app sends it anywhere.
           </p>
           <p>
-            To delete it, use &ldquo;Delete saved resume&rdquo; in the builder, or clear this
+            To delete it, use &ldquo;Delete&rdquo; at the top of the builder, or clear this
             site&rsquo;s data in your browser settings.
           </p>
           <ul className="flex list-disc flex-col gap-1 pl-6 marker:text-accent">

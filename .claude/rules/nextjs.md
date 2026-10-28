@@ -35,7 +35,7 @@ Do not build it, and do not reach for a Netlify Function, an analytics service o
 ## App Router conventions
 
 - Put route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `not-found.tsx`) in `app/`. Keep only route-specific code there.
-- Put shared UI in `components/` and non-UI logic (helpers, types, schemas) in `lib/`.
+- Put shared UI in `components/` (grouped by area; see "Files and exports" in `react-components.md`) and non-UI logic (helpers, types, schemas) in `lib/`.
 - Set titles and meta tags with the Metadata API (`export const metadata` or `generateMetadata`), never a manual `<head>`. It only works in Server Components, so export it from a page or layout without `'use client'`.
 - Load fonts with `next/font` (`next/font/google` or `next/font/local`). Fonts are self-hosted at build time, so the browser makes no requests to Google.
 - Use `next/link` for internal navigation, never a bare `<a href="/...">`. Use `<a>` only for external URLs, `mailto:` and downloads.

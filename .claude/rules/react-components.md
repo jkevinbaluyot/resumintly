@@ -37,3 +37,6 @@ Route-file placement, metadata, fonts, links and images are covered in `nextjs.m
 ## Files and exports
 
 - One component per file. Named vs default exports: see `typescript.md` ("Imports and exports").
+- Group components that belong to one screen or area in a folder under `components/`: `components/builder/` for the builder screen, `components/site/` for the site header and footer. Keep the area prefix in the file name (`builder/builder-header.tsx`) so names stay unique and greppable.
+- Components used across areas (`resume-store-provider.tsx`, `storage-notice.tsx`) stay at the top of `components/`.
+- A new component used only by one area's components goes in that area's folder.

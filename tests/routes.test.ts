@@ -79,3 +79,169 @@ test("/privacy links back to / and /builder", () => {
     assert.match(main, linkTo(href), `<main> in out/privacy.html has no <a href="${href}">`);
   }
 });
+
+const builderHtml = () => readFileSync(join(outDir, "builder.html"), "utf8");
+
+// The first server-rendered element matching `pattern` in out/builder.html, so checks don't pass on the RSC payload.
+const builderElement = (pattern: RegExp, name: string) => {
+  const element = builderHtml().match(pattern);
+  assert.ok(element, `out/builder.html has no ${name}`);
+  return element[0];
+};
+
+const sectionRail = () =>
+  builderElement(/<nav\b(?=[^>]*\baria-label="Sections")[^>]*>[\s\S]*?<\/nav>/, '<nav aria-label="Sections">');
+const builderMain = () => builderElement(/<main\b[^>]*>[\s\S]*?<\/main>/, "<main>");
+
+// The visible text of some markup, with tags removed and whitespace collapsed.
+const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+// Matches an opening tag that has `attribute` (a regex source), regardless of attribute order.
+const tagWith = (tag: string, attribute: string) => new RegExp(`<${tag}(?=[^>]*\\b${attribute})[^>]*>`);
+
+test("/builder rail lists the sections in order with Style last", () => {
+  const rail = sectionRail();
+  const labels = [...rail.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => textOf(html));
+  assert.deepEqual(labels, [
+    "Header",
+    "Summary",
+    "Education",
+    "Experience",
+    "Skills",
+    "References",
+    "Style",
+  ]);
+  for (const icon of ["user", "text-align-start", "graduation-cap", "briefcase", "star", "users", "palette"]) {
+    assert.match(rail, new RegExp(`lucide-${icon}\\b`), `rail has no ${icon} icon`);
+  }
+});
+
+test("/builder rail marks the fixture's active section (Experience) as current", () => {
+  const current = [...sectionRail().matchAll(/<button\b[^>]*aria-current="true"[^>]*>[\s\S]*?<\/button>/g)];
+  assert.equal(current.length, 1, "exactly one rail item should be aria-current");
+  assert.equal(textOf(current[0][0]), "Experience");
+});
+
+test("/builder renders an editor pane and a preview pane that scroll on their own", () => {
+  const main = builderMain();
+  const editor = main.match(tagWith("section", 'aria-label="Editor"'));
+  const preview = main.match(tagWith("section", 'aria-label="Preview"'));
+  assert.ok(editor, "<main> has no Editor pane");
+  assert.ok(preview, "<main> has no Preview pane");
+  assert.ok(main.indexOf(editor[0]) < main.indexOf(preview[0]), "the editor pane should come before the preview");
+  for (const pane of [editor[0], preview[0]]) {
+    assert.match(pane, /\boverflow-y-auto\b/, `${pane} does not scroll on its own`);
+  }
+  assert.match(editor[0], /\bbg-dot-grid\b/, "the editor pane has no dot grid");
+});
+
+const builderHeader = () => builderElement(/<header\b[^>]*>[\s\S]*?<\/header>/, "<header>");
+
+// The markup of the <button> or <a> whose opening tag has `attribute`, up to its closing tag.
+const controlWith = (markup: string, attribute: string) => {
+  const control = markup.match(
+    new RegExp(`<(button|a)(?=[^>]*\\b${attribute})[^>]*>[\\s\\S]*?</\\1>`),
+  );
+  assert.ok(control, `no <button> or <a> with ${attribute}`);
+  return control[0];
+};
+
+// The markup of the first <button> or <a> whose visible text is exactly `label`.
+const controlLabelled = (markup: string, label: string) => {
+  const control = [...markup.matchAll(/<(button|a)\b[^>]*>[\s\S]*?<\/\1>/g)].find(
+    ([html]) => textOf(html) === label,
+  );
+  assert.ok(control, `no <button> or <a> labelled "${label}"`);
+  return control[0];
+};
+
+test("/builder header shows its items left to right with their icons", () => {
+  const header = builderHeader();
+  const text = textOf(header);
+  const order = [
+    "Resumaker",
+    "by kevzz.dev",
+    "Saved to this browser",
+    "Delete",
+    "Import JSON",
+    "Export JSON",
+    "Export PDF",
+    "More",
+  ];
+  let from = 0;
+  for (const item of order) {
+    const at = text.indexOf(item, from);
+    assert.ok(at >= from, `"${item}" is missing or out of order in the header: ${text}`);
+    from = at + item.length;
+  }
+  assert.doesNotMatch(text, /Resumate\b/);
+
+  const divider = header.search(/<hr\b|role="separator"/);
+  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf("Import JSON"), "no divider between Delete and Import JSON");
+
+  assert.match(header, /lucide-check\b/, "the saved status has no check icon");
+  for (const [label, icon] of [
+    ["Import JSON", "arrow-up-to-line"],
+    ["Export JSON", "download"],
+    ["Export PDF", "file"],
+  ]) {
+    assert.match(controlLabelled(header, label), new RegExp(`lucide-${icon}\\b`), `${label} has no ${icon} icon`);
+  }
+  assert.match(controlWith(header, 'aria-label="Delete resume"'), /lucide-trash-2\b/, "Delete has no trash icon");
+});
+
+test("/builder header and section rail are hidden in print", () => {
+  assert.match(builderHeader(), /^<header\b[^>]*\bprint:hidden\b/);
+  assert.match(sectionRail(), /^<nav\b[^>]*\bprint:hidden\b/);
+});
+
+test("/builder kevzz.dev credit is a plain followed link", () => {
+  const credit = builderHeader().match(tagWith("a", 'href="https://kevzz.dev"'));
+  assert.ok(credit, 'the header has no <a href="https://kevzz.dev">');
+  assert.doesNotMatch(credit[0], /\brel=|\btarget=/);
+});
+
+test("/builder More menu is a native popover with Start blank and a Privacy link", () => {
+  const header = builderHeader();
+  // React writes the attribute as popoverTarget; HTML attribute names are case-insensitive.
+  const more = controlWith(header, "[pP]opover[tT]arget=");
+  assert.equal(textOf(more), "More");
+  assert.match(more, /lucide-ellipsis\b/, "More has no ellipsis icon");
+  const target = more.match(/popovertarget="([^"]+)"/i);
+  assert.ok(target);
+  const menu = header.match(new RegExp(`<ul(?=[^>]*\\bid="${target[1]}")(?=[^>]*\\bpopover)[^>]*>[\\s\\S]*?</ul>`));
+  assert.ok(menu, `no <ul popover id="${target[1]}"> for the More button`);
+  assert.equal(textOf(controlLabelled(menu[0], "Start blank")), "Start blank");
+  assert.match(controlLabelled(menu[0], "Privacy"), linkTo("/privacy"));
+  assert.doesNotMatch(menu[0], /role="menu/, "the menu is a plain list, not an ARIA menu");
+});
+
+test("/builder More menu closes when Start blank is picked", () => {
+  const header = builderHeader();
+  const target = controlWith(header, "[pP]opover[tT]arget=").match(/popovertarget="([^"]+)"/i);
+  assert.ok(target);
+  const startBlank = controlLabelled(header, "Start blank");
+  assert.match(startBlank, new RegExp(`popovertarget="${target[1]}"`, "i"), "Start blank doesn't target the menu");
+  assert.match(startBlank, /popovertargetaction="hide"/i, "Start blank doesn't hide the menu");
+});
+
+test("/builder More menu is anchored to the More button, not to the viewport", () => {
+  const header = builderHeader();
+  const more = controlWith(header, "[pP]opover[tT]arget=");
+  const anchor = more.match(/\[anchor-name:(--[\w-]+)\]/);
+  assert.ok(anchor, "the More button is not an anchor");
+  const menu = header.match(tagWith("ul", "popover"));
+  assert.ok(menu);
+  assert.ok(menu[0].includes(`[position-anchor:${anchor[1]}]`), "the menu is not positioned from the More button");
+});
+
+test("/builder header controls are named by their labels, Delete as Delete resume", () => {
+  const header = builderHeader();
+  const del = controlWith(header, 'aria-label="Delete resume"');
+  assert.equal(textOf(del), "Delete");
+  for (const label of ["Import JSON", "Export JSON", "Export PDF", "Start blank"]) {
+    const control = controlLabelled(header, label);
+    assert.match(control, /^<button\b[^>]*\btype="button"/, `${label} is not a button`);
+    assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
+  }
+});

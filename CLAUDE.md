@@ -23,7 +23,7 @@ Tests use Node's built-in runner (`node:test`), with no extra dependencies. CI (
 
 - `app/`: routes and root layout (`layout.tsx`, `page.tsx`, `globals.css`, `favicon.ico`)
 - `public/`: static assets
-- `components/`: shared UI (the resume store provider and hooks live in `resume-store-provider.tsx`)
+- `components/`: shared UI (the resume store provider and hooks live in `resume-store-provider.tsx`), grouped by area: `builder/` for the builder screen, `site/` for the site header and footer
 - `lib/`: non-UI logic, helpers, types, schemas, with co-located `*.test.ts` tests
 - `tests/`: `node:test` tests for the config, CI, Netlify setup and build output
 - `.claude/`: shared Claude settings (`settings.json`) and rules (`rules/`)
