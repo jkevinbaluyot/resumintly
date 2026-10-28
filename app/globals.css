@@ -39,8 +39,9 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Print each resume sheet edge to edge on A4; the sheets carry their own margins. */
-@page {
+/* Print each resume sheet edge to edge on A4; the sheets carry their own margins. Named, so
+   other routes keep the browser's default page. */
+@page resume {
   size: A4;
   margin: 0;
 }
