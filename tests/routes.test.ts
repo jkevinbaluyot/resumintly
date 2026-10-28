@@ -7,9 +7,9 @@ const outDir = join(import.meta.dirname, "..", "out");
 
 // Netlify serves /foo from foo.html (pretty URLs), so each route needs its own HTML file.
 const routes = [
-  { path: "/", file: "index.html" },
-  { path: "/builder", file: "builder.html" },
-  { path: "/privacy", file: "privacy.html" },
+  { path: "/", file: "index.html", indexable: true },
+  { path: "/builder", file: "builder.html", indexable: false },
+  { path: "/privacy", file: "privacy.html", indexable: true },
 ];
 
 for (const { path, file } of routes) {
@@ -37,23 +37,16 @@ test("/builder is marked noindex, follow", () => {
   );
 });
 
-test("/ stays indexable", () => {
-  const html = readFileSync(join(outDir, "index.html"), "utf8");
-  assert.doesNotMatch(
-    html,
-    robotsMeta("noindex[^\"]*"),
-    "out/index.html has a noindex robots meta",
-  );
-});
-
-test("/privacy stays indexable", () => {
-  const html = readFileSync(join(outDir, "privacy.html"), "utf8");
-  assert.doesNotMatch(
-    html,
-    robotsMeta("noindex[^\"]*"),
-    "out/privacy.html has a noindex robots meta",
-  );
-});
+for (const { path, file } of routes.filter((route) => route.indexable)) {
+  test(`${path} stays indexable`, () => {
+    const html = readFileSync(join(outDir, file), "utf8");
+    assert.doesNotMatch(
+      html,
+      robotsMeta("noindex[^\"]*"),
+      `out/${file} has a noindex robots meta`,
+    );
+  });
+}
 
 // The server-rendered <main> element only, so checks don't pass on the inlined RSC payload.
 const privacyMain = () => {
