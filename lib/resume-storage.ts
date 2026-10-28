@@ -159,6 +159,10 @@ export function createResumeStorage(
 
   return {
     getItem: (name) => {
+      // Rehydrating replaces the state in memory, so an edit still waiting to be written
+      // is stale; writing it later would overwrite the value read here.
+      cancel();
+      pending = undefined;
       lastRead = attempt((storage) => storage.getItem(name)) ?? null;
       lastReadUnreadable = false;
       if (lastRead === null) {

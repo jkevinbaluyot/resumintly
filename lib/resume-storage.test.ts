@@ -131,6 +131,23 @@ test("rehydrating does not write the restored resume back", async () => {
   assert.equal(local.writes, 0);
 });
 
+test("an edit made before rehydrating does not overwrite the saved resume", async () => {
+  const local = createFakeStorage();
+  const saved = createEmptyResume();
+  saved.header.fullName = "Ada Lovelace";
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: 1 }));
+  local.writes = 0;
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  store.getState().addItem("skills");
+  await store.persist.rehydrate();
+  mock.timers.tick(500);
+
+  assert.deepEqual(store.getState().resume, saved);
+  assert.equal(local.writes, 0);
+  assert.deepEqual(storedValue(local), { state: { resume: saved }, version: 1 });
+});
+
 test("a valid resume saved under version 0 is restored and saved again as version 1", async () => {
   const local = createFakeStorage();
   const saved = createEmptyResume();
