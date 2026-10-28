@@ -38,7 +38,7 @@ export function SectionRail({ activeSection, onSelectSection }: SectionRailProps
           type="button"
           aria-current={active ? "true" : undefined}
           onClick={() => onSelectSection(id)}
-          className={`flex w-full flex-col items-center gap-1.5 rounded-xl py-2.5 text-xs ${
+          className={`flex w-full flex-col items-center gap-1.5 rounded-xl py-2 text-xs ${
             active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
           }`}
         >
@@ -52,9 +52,9 @@ export function SectionRail({ activeSection, onSelectSection }: SectionRailProps
   return (
     <nav
       aria-label="Sections"
-      className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-2 py-4 print:hidden"
+      className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-1.5 py-4 print:hidden"
     >
-      <ul className="flex flex-col gap-2">{sections.map(renderItem)}</ul>
+      <ul className="flex flex-col gap-0.5">{sections.map(renderItem)}</ul>
       <ul className="mt-4">{renderItem(style)}</ul>
     </nav>
   );
