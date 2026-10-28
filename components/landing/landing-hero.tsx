@@ -7,7 +7,7 @@ export function LandingHero() {
   return (
     <div className="flex w-full max-w-3xl flex-col items-center gap-10 text-center">
       <div className="flex flex-col items-center gap-6">
-        <h1 className="font-display text-6xl leading-tight">
+        <h1 className="font-display text-4xl leading-tight sm:text-6xl">
           Harvard-style resume,
           <br />
           <span className="text-accent">ready to print.</span>
@@ -18,7 +18,7 @@ export function LandingHero() {
         </p>
       </div>
       <div className="flex flex-col items-center gap-5">
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <Link
             href="/builder"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-7 py-3 font-semibold text-accent-foreground hover:bg-accent-strong"

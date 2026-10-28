@@ -326,3 +326,15 @@ test("/ Import JSON is a button named by its visible label", () => {
   assert.doesNotMatch(openingTag, /aria-label=|aria-labelledby=/, "Import JSON overrides its visible name");
   assert.doesNotMatch(openingTag, /\bdisabled\b/, "Import JSON is disabled");
 });
+
+test("/ stacks the calls to action and shrinks the heading below the sm breakpoint", () => {
+  const main = homeMain();
+  const create = controlLabelled(main, "Create new resume");
+  const actions = main.slice(0, main.indexOf(create)).match(/<div\b[^>]*>(?![\s\S]*<div\b)/);
+  assert.ok(actions, "no wrapper around the calls to action");
+  assert.match(actions[0], /\bflex-col\b/, "the calls to action don't stack on small screens");
+  assert.match(actions[0], /\bsm:flex-row\b/, "the calls to action don't sit side by side from sm up");
+  const h1 = main.match(/<h1\b[^>]*>/)?.[0] ?? "";
+  assert.match(h1, /\btext-4xl\b/, "the heading is too wide for a 390px screen");
+  assert.match(h1, /\bsm:text-6xl\b/, "the heading is not full size from sm up");
+});
