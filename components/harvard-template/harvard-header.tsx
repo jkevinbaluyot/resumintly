@@ -10,8 +10,8 @@ export function HarvardHeader({ header }: HarvardHeaderProps) {
   const contact = [header.email, header.phone, header.location].filter(Boolean).join(" · ");
 
   return (
-    <header className="mb-[5mm] text-center">
-      <h1 className="mb-[2.5mm] font-display text-[27pt] leading-none text-resume-accent">
+    <header className="mb-[5mm] text-center text-[9.5pt]">
+      <h1 className="mb-[3mm] font-display text-[25pt] leading-none text-resume-accent">
         {header.fullName}
       </h1>
       <p>{contact}</p>

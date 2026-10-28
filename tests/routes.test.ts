@@ -430,3 +430,55 @@ test("/builder preview shows the summary as typed and the education entry", () =
     assert.match(element[0], new RegExp(`^<\\w+\\b[^>]*\\b${style}\\b`), `"${value}" is not ${style}`);
   }
 });
+
+// The markup of the first sheet's <section> whose heading is `title`.
+const resumeSection = (sheet: string, title: string) => {
+  const section = [...sheet.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].find(
+    ([html]) => textOf(sectionHeadings(html)[0] ?? "") === title,
+  );
+  assert.ok(section, `the sheet has no ${title} section`);
+  return section[0];
+};
+
+test("/builder preview experience entries show company, location, title, dates and bullets as typed", () => {
+  const [first] = resumeSheets();
+  assert.ok(first, "the preview has no resume sheet");
+  const experience = resumeSection(first, "Experience");
+  const entries = experience.split(/(?=<div\b[^>]*\bbreak-inside-avoid\b)/).slice(1);
+  const expected = [
+    ["Northwind Labs", "Manila, Philippines", "Senior Frontend Engineer", "Mar 2022 – Present", [
+      "Led the migration of a 40-screen design system to React 19 and TypeScript",
+      "Cut dashboard load time by **38%** through code-splitting and image optimisation",
+      "Mentored four engineers and introduced weekly accessibility reviews",
+    ]],
+    ["Brightline Studio", "Remote", "Software Engineer", "Jun 2019 – Feb 2022", [
+      "Built a booking platform serving 120,000 monthly customers",
+      "Designed a component library adopted by three product teams",
+      "Reduced checkout errors by 22% with end-to-end test coverage",
+    ]],
+    ["Kalye Digital", "Quezon City, Philippines", "Junior Web Developer", "Jul 2018 – May 2019", [
+      "Shipped marketing sites for 15 clients using Next.js and a headless CMS",
+      "Automated deploys to Netlify, cutting release time from hours to minutes",
+    ]],
+    ["Freelance", "Manila, Philippines", "Web Developer", "Jan 2017 – Jun 2018", [
+      "Built websites for small businesses and student organisations",
+      "Handled hosting, domains and maintenance for eight long-term clients",
+    ]],
+  ] as const;
+  assert.equal(entries.length, expected.length, "the Experience section should have four entries");
+  entries.forEach((entry, index) => {
+    const [company, location, title, dates, bullets] = expected[index];
+    const cells = [...entry.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map(([html]) => html);
+    assert.deepEqual(cells.slice(0, 4).map(textOf), [company, location, title, dates]);
+    const [companyCell, locationCell, titleCell, datesCell] = cells;
+    assert.match(companyCell, /^<p\b[^>]*\bfont-bold\b/, `${company} is not bold`);
+    assert.match(locationCell, /^<p\b[^>]*\btext-right\b/, `${location} is not right-aligned`);
+    assert.match(titleCell, /^<p\b[^>]*\bitalic\b/, `${title} is not italic`);
+    assert.match(datesCell, /^<p\b[^>]*\bitalic\b/, `${dates} is not italic`);
+    assert.match(datesCell, /^<p\b[^>]*\btext-right\b/, `${dates} is not right-aligned`);
+    const list = entry.match(/<ul\b[^>]*>[\s\S]*?<\/ul>/);
+    assert.ok(list, `${company} has no bullet list`);
+    assert.match(list[0], /^<ul\b[^>]*\blist-disc\b/, `${company} bullets have no disc markers`);
+    assert.deepEqual([...list[0].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([html]) => textOf(html)), bullets);
+  });
+});
