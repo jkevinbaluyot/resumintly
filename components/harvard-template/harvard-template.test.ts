@@ -1,6 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import type { SectionKey } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
 after(closeDom);
@@ -28,7 +29,7 @@ test("the Harvard template is presentational: no store, client code or hooks", (
 });
 
 // The test loader resolves every @/lib import, so only these pure helpers may be imported.
-const allowedLibImports = ["@/lib/header-links", "@/lib/join-present", "@/lib/resume-schema"];
+const allowedLibImports = ["@/lib/header-links", "@/lib/join-present", "@/lib/resume-schema", "@/lib/resume-sections"];
 
 test("the Harvard template imports only pure lib helpers", () => {
   for (const [file, source] of Object.entries(templateSources)) {
@@ -174,6 +175,17 @@ test("Summary to Skills show on sheet 1 and References on sheet 2", async () => 
   await unmount();
 });
 
+test("the body sections follow settings.sectionOrder, with References last", async () => {
+  const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
+  const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, sectionOrder } };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.deepEqual(
+    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+    [["Skills", "Experience", "Education", "Summary"], ["References"]],
+  );
+  await unmount();
+});
+
 test("section headings are uppercase Fjalla One in the accent with an accent rule", async () => {
   const { container, unmount } = await renderTemplate(harvardResumeFixture);
   const headings = [...container.querySelectorAll("h2")];
@@ -196,5 +208,75 @@ test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
     }
     assert.equal(textOf(sheet.querySelector("footer")), `${index + 1} / 2`);
   });
+  await unmount();
+});
+
+test("a hidden or empty body section does not show", async () => {
+  const resume = {
+    ...harvardResumeFixture,
+    summary: { ...harvardResumeFixture.summary, text: "   " },
+    experience: { ...harvardResumeFixture.experience, visible: false },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.deepEqual(
+    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+    [["Education", "Skills"], ["References"]],
+  );
+  await unmount();
+});
+
+test("hidden or empty References drop their sheet, leaving the footer 1 / 1", async () => {
+  for (const references of [
+    { ...harvardResumeFixture.references, visible: false },
+    { ...harvardResumeFixture.references, items: [] },
+  ]) {
+    const { container, unmount } = await renderTemplate({ ...harvardResumeFixture, references });
+    assert.deepEqual(
+      [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+      [["Summary", "Education", "Experience", "Skills"]],
+    );
+    assert.deepEqual([...container.querySelectorAll("article footer")].map(textOf), ["1 / 1"]);
+    await unmount();
+  }
+});
+
+test("blank entries, bullets and skills inside a shown section do not show", async () => {
+  const [school] = harvardResumeFixture.education.items;
+  const [job] = harvardResumeFixture.experience.items;
+  const [group] = harvardResumeFixture.skills.items;
+  const [reference] = harvardResumeFixture.references.items;
+  const resume = {
+    ...harvardResumeFixture,
+    education: {
+      visible: true,
+      items: [school, { ...school, id: "blank", school: "", location: " ", degree: "", dates: "" }],
+    },
+    experience: {
+      visible: true,
+      items: [
+        { ...job, bullets: ["", "Shipped", "  "] },
+        { ...job, id: "blank", company: "", title: "", location: "", dates: " ", bullets: [" "] },
+      ],
+    },
+    skills: {
+      visible: true,
+      items: [
+        { ...group, items: ["Git", " "] },
+        { ...group, id: "label", label: "Frameworks", items: [] },
+        { ...group, id: "blank", label: " ", items: [""] },
+      ],
+    },
+    references: {
+      ...harvardResumeFixture.references,
+      items: [reference, { ...reference, id: "blank", name: "", title: " ", company: "", email: "", phone: "" }],
+    },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.equal(entriesOf(sectionOf(container, "Education")).length, 1, "the blank education entry shows");
+  const jobs = entriesOf(sectionOf(container, "Experience"));
+  assert.equal(jobs.length, 1, "the blank experience entry shows");
+  assert.deepEqual([...jobs[0].querySelectorAll("li")].map(textOf), ["Shipped"]);
+  assert.deepEqual(entriesOf(sectionOf(container, "Skills")).map(textOf), [`${group.label}: Git`]);
+  assert.equal(entriesOf(sectionOf(container, "References")).length, 1, "the blank reference shows");
   await unmount();
 });

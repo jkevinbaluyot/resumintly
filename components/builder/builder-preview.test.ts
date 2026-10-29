@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type FunctionComponent, type ReactNode } from "react";
-import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { harvardOnRequestFixture, harvardResumeFixture } from "../../lib/harvard-fixture.ts";
 import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { Resume } from "../../lib/resume-schema.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
@@ -23,6 +23,9 @@ const BuilderPreview = modules["builder-preview"].BuilderPreview as FunctionComp
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
   children: ReactNode;
 }>;
+const useResumeStore = modules["resume-store-provider"].useResumeStore as <T>(
+  selector: (state: { resume: Resume }) => T,
+) => T;
 
 afterEach(() => localStorage.clear());
 after(closeDom);
@@ -65,6 +68,49 @@ test("the preview shows the store's name in its accent colour and the contact li
   assert.ok(coloured, "the contact line has no colour");
   assert.match(coloured.className, /\btext-ink\b/, "the contact line is not black");
   assert.equal(coloured.tagName, "ARTICLE", "the contact line should inherit the sheet's colour");
+  await unmount();
+});
+
+test("the preview shows the store's body sections in its section order, with References last", async () => {
+  saveResume({
+    ...harvardResumeFixture,
+    settings: { ...harvardResumeFixture.settings, sectionOrder: ["skills", "experience", "education", "summary"] },
+  });
+  const { container, unmount } = await renderPreview();
+  assert.deepEqual(
+    [...container.querySelectorAll("h2")].map(textOf),
+    ["Skills", "Experience", "Education", "Summary", "References"],
+  );
+  await unmount();
+});
+
+test("with references on request, the preview shows only the line and the store keeps the entries", async () => {
+  saveResume(harvardOnRequestFixture);
+  // Reads the store's references next to the preview, after the saved resume is read back.
+  let storedReferences: Resume["references"] | undefined;
+  const ReferencesProbe = () => {
+    storedReferences = useResumeStore((state) => state.resume.references);
+    return null;
+  };
+  const { container, unmount } = await render(
+    createElement(ResumeStoreProvider, null, createElement(BuilderPreview), createElement(ReferencesProbe)),
+  );
+
+  const section = [...container.querySelectorAll("section")].find(
+    (element) => textOf(element.querySelector("h2")) === "References",
+  );
+  assert.ok(section, "no References section");
+  assert.deepEqual(
+    [...section.children].filter((element) => element.tagName !== "H2").map(textOf),
+    ["References available upon request."],
+  );
+  const text = container.textContent ?? "";
+  for (const { name, email, phone } of harvardOnRequestFixture.references.items) {
+    for (const value of [name, email, phone]) {
+      assert.ok(!text.includes(value), `${value} still shows`);
+    }
+  }
+  assert.deepEqual(storedReferences, harvardOnRequestFixture.references, "the store lost the references");
   await unmount();
 });
 
