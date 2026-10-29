@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import {
   previewToolbarFixture,
   previewToolbarSinglePageFixture,
@@ -42,6 +42,44 @@ test("the counter and the percentage show the page, pageCount and zoom props", a
   assert.ok(text.includes("Page 3 of 5"), `no "Page 3 of 5" in: ${text}`);
   assert.ok(text.includes("120%"), `no "120%" in: ${text}`);
   assert.ok(!text.includes("76%"), "the toolbar shows a fixed zoom");
+  await unmount();
+});
+
+test("the zoom buttons are named Zoom out and Zoom in and sit around the percentage", async () => {
+  const { container, unmount } = await renderToolbar(previewToolbarFixture);
+  const buttons = [...container.querySelectorAll("button")];
+  assert.deepEqual(
+    buttons.map((button) => button.getAttribute("aria-label")),
+    ["Zoom out", "Zoom in"],
+  );
+  for (const button of buttons) {
+    assert.equal(button.type, "button", `${button.getAttribute("aria-label")} is not type="button"`);
+  }
+  const [zoomOut, zoomIn] = buttons;
+  assert.ok(zoomOut.querySelector("svg.lucide-minus"), "Zoom out has no minus icon");
+  assert.ok(zoomIn.querySelector("svg.lucide-plus"), "Zoom in has no plus icon");
+  const percent = [...container.querySelectorAll("p")].find((element) => textOf(element) === "76%");
+  assert.ok(percent, "no 76% label");
+  assert.ok(zoomOut.compareDocumentPosition(percent) & window.Node.DOCUMENT_POSITION_FOLLOWING, "− is not before 76%");
+  assert.ok(percent.compareDocumentPosition(zoomIn) & window.Node.DOCUMENT_POSITION_FOLLOWING, "+ is not after 76%");
+  await unmount();
+});
+
+test("the zoom buttons call their handler props", async () => {
+  const calls: string[] = [];
+  const { container, unmount } = await renderToolbar(previewToolbarFixture, {
+    onZoomIn: () => calls.push("in"),
+    onZoomOut: () => calls.push("out"),
+  });
+  const button = (label: string) => {
+    const found = container.querySelector(`button[aria-label="${label}"]`);
+    assert.ok(found instanceof window.HTMLButtonElement, `no ${label} button`);
+    return found;
+  };
+  await act(async () => button("Zoom out").click());
+  assert.deepEqual(calls, ["out"]);
+  await act(async () => button("Zoom in").click());
+  assert.deepEqual(calls, ["out", "in"]);
   await unmount();
 });
 

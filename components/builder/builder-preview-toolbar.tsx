@@ -1,10 +1,13 @@
-import { Eye } from "lucide-react";
-import type { PreviewToolbarData } from "@/lib/builder-fixture";
+import { Eye, Minus, Plus } from "lucide-react";
+import type { PreviewToolbarData, PreviewToolbarEvents } from "@/lib/builder-fixture";
 
-export type BuilderPreviewToolbarProps = PreviewToolbarData;
+export type BuilderPreviewToolbarProps = PreviewToolbarData & PreviewToolbarEvents;
 
-/** The bar above the preview: the read-only chip, the page counter and the zoom. */
-export function BuilderPreviewToolbar({ page, pageCount, zoom }: BuilderPreviewToolbarProps) {
+const zoomButton =
+  "inline-flex size-8 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:border-subtle";
+
+/** The bar above the preview: the read-only chip, the page counter and the zoom controls. */
+export function BuilderPreviewToolbar({ page, pageCount, zoom, onZoomIn, onZoomOut }: BuilderPreviewToolbarProps) {
   return (
     // A generic <div> can't be named, so the label needs a role.
     <div role="group" aria-label="Preview controls" className="flex items-center justify-between gap-4 text-sm text-muted">
@@ -16,7 +19,13 @@ export function BuilderPreviewToolbar({ page, pageCount, zoom }: BuilderPreviewT
         <p className="mr-2">
           Page {page} of {pageCount}
         </p>
+        <button type="button" aria-label="Zoom out" onClick={onZoomOut} className={zoomButton}>
+          <Minus aria-hidden="true" className="size-3.5" />
+        </button>
         <p>{zoom}%</p>
+        <button type="button" aria-label="Zoom in" onClick={onZoomIn} className={zoomButton}>
+          <Plus aria-hidden="true" className="size-3.5" />
+        </button>
       </div>
     </div>
   );
