@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
@@ -13,6 +14,7 @@ const noop = () => {};
 /** The builder's frame: section rail, then the editor and preview panes, each scrolling on its own. */
 export function BuilderFrame() {
   const data = builderFrameFixture;
+  const toolbar = previewToolbarFixture;
   const clearResume = useResumeStore((state) => state.clearResume);
 
   /** Deletes the resume from this browser, after the user confirms. */
@@ -43,11 +45,14 @@ export function BuilderFrame() {
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
             <div className="flex justify-center-safe px-6 pt-4 pb-10">
-              {/* Shown at the design's 76% until the zoom control is built. */}
               {/* As wide as the zoomed sheet, so the toolbar lines up with its edges. */}
               <div className="flex w-fit flex-col gap-3">
-                <BuilderPreviewToolbar {...previewToolbarFixture} onZoomIn={noop} onZoomOut={noop} />
-                <div className="[zoom:0.76] print:[zoom:1]">
+                <BuilderPreviewToolbar {...toolbar} onZoomIn={noop} onZoomOut={noop} />
+                {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
+                <div
+                  className="[zoom:var(--preview-zoom)] print:[zoom:1]"
+                  style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
+                >
                   <BuilderPreview />
                 </div>
               </div>

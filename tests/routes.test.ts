@@ -344,7 +344,8 @@ const builderPreview = () => {
 // The preview toolbar's markup, up to the zoom wrapper that holds the sheet.
 const previewToolbar = () => {
   const preview = builderPreview();
-  const toolbar = preview.match(/<div\b(?=[^>]*\baria-label="Preview controls")[^>]*>[\s\S]*?(?=<div\b[^>]*\[zoom:)/);
+  const opening = tagWith("div", 'aria-label="Preview controls"').source;
+  const toolbar = preview.match(new RegExp(`${opening}[\\s\\S]*?(?=<div\\b[^>]*\\[zoom:)`));
   assert.ok(toolbar, "the preview has no toolbar above the zoomed sheet");
   return toolbar[0];
 };
@@ -369,7 +370,13 @@ test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + abo
 
 test("/builder preview toolbar is hidden in print, and the sheet prints at full size", () => {
   assert.match(previewToolbar(), /^<div\b[^>]*\bprint:hidden\b/);
-  assert.match(builderPreview(), /<div\b[^>]*\bclass="[^"]*\[zoom:0\.76\][^"]*\bprint:\[zoom:1\]/);
+  assert.match(builderPreview(), /<div\b[^>]*\bclass="[^"]*\[zoom:var\(--preview-zoom\)\][^"]*\bprint:\[zoom:1\]/);
+});
+
+test("/builder sheet is scaled by the toolbar's zoom, 76%", () => {
+  const sheet = builderPreview().match(tagWith("div", "class=\"\\[zoom:var\\(--preview-zoom\\)\\]"));
+  assert.ok(sheet, "the sheet has no zoom wrapper");
+  assert.match(sheet[0], /\bstyle="--preview-zoom:0\.76"/, "the sheet's zoom is not the toolbar's 76%");
 });
 
 // Plain justify-center pushes a sheet wider than the pane off its left edge, out of scroll reach.
