@@ -41,8 +41,9 @@ export function BuilderFrame() {
             className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6"
           />
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid">
-            {/* Shown at the design's 76% until the zoom control is built. */}
-            <div className="flex justify-center px-6 pt-4 pb-10">
+            {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
+            <div className="flex justify-center-safe px-6 pt-4 pb-10">
+              {/* Shown at the design's 76% until the zoom control is built. */}
               {/* As wide as the zoomed sheet, so the toolbar lines up with its edges. */}
               <div className="flex w-fit flex-col gap-3">
                 <BuilderPreviewToolbar {...previewToolbarFixture} onZoomIn={noop} onZoomOut={noop} />

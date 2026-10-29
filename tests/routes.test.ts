@@ -369,6 +369,13 @@ test("/builder preview toolbar is hidden in print, and the sheet prints at full 
   assert.match(builderPreview(), /<div\b[^>]*\bclass="[^"]*\[zoom:0\.76\][^"]*\bprint:\[zoom:1\]/);
 });
 
+// Plain justify-center pushes a sheet wider than the pane off its left edge, out of scroll reach.
+test("/builder preview centres the sheet safely, so a wide sheet can be scrolled to", () => {
+  const wrapper = builderPreview().match(/<section\b[^>]*>\s*<div\b[^>]*>/)?.[0] ?? "";
+  assert.match(wrapper, /\bjustify-center-safe\b/, "the preview wrapper is not safely centred");
+  assert.doesNotMatch(wrapper, /\bjustify-center(?![-\w])/);
+});
+
 // The saved resume is read from localStorage after load, so the prerendered preview is a
 // blank placeholder; the template's content and styles are tested in components/harvard-template/.
 test("/builder preview prerenders a blank A4 placeholder, not the resume", () => {
