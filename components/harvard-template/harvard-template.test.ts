@@ -28,7 +28,7 @@ test("the Harvard template is presentational: no store, client code or hooks", (
 });
 
 // The test loader resolves every @/lib import, so only these pure helpers may be imported.
-const allowedLibImports = ["@/lib/header-links", "@/lib/join-present", "@/lib/resume-schema"];
+const allowedLibImports = ["@/lib/header-links", "@/lib/join-present", "@/lib/resume-schema", "@/lib/resume-sections"];
 
 test("the Harvard template imports only pure lib helpers", () => {
   for (const [file, source] of Object.entries(templateSources)) {
@@ -197,4 +197,33 @@ test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
     assert.equal(textOf(sheet.querySelector("footer")), `${index + 1} / 2`);
   });
   await unmount();
+});
+
+test("a hidden or empty body section does not show", async () => {
+  const resume = {
+    ...harvardResumeFixture,
+    summary: { ...harvardResumeFixture.summary, text: "   " },
+    experience: { ...harvardResumeFixture.experience, visible: false },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.deepEqual(
+    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+    [["Education", "Skills"], ["References"]],
+  );
+  await unmount();
+});
+
+test("hidden or empty References drop their sheet, leaving the footer 1 / 1", async () => {
+  for (const references of [
+    { ...harvardResumeFixture.references, visible: false },
+    { ...harvardResumeFixture.references, items: [] },
+  ]) {
+    const { container, unmount } = await renderTemplate({ ...harvardResumeFixture, references });
+    assert.deepEqual(
+      [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+      [["Summary", "Education", "Experience", "Skills"]],
+    );
+    assert.deepEqual([...container.querySelectorAll("article footer")].map(textOf), ["1 / 1"]);
+    await unmount();
+  }
 });

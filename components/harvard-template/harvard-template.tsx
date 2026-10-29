@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { HarvardEducation } from "@/components/harvard-template/harvard-education";
 import { HarvardExperience } from "@/components/harvard-template/harvard-experience";
 import { HarvardHeader } from "@/components/harvard-template/harvard-header";
@@ -6,14 +6,36 @@ import { HarvardReferences } from "@/components/harvard-template/harvard-referen
 import { HarvardSection } from "@/components/harvard-template/harvard-section";
 import { HarvardSheet } from "@/components/harvard-template/harvard-sheet";
 import { HarvardSkills } from "@/components/harvard-template/harvard-skills";
-import type { Resume } from "@/lib/resume-schema";
+import type { Resume, SectionKey } from "@/lib/resume-schema";
+import { bodySections, showReferences } from "@/lib/resume-sections";
 
 export type HarvardTemplateProps = {
   resume: Resume;
 };
 
-// Static split until real pagination: Summary to Skills on the first sheet, References on the second.
-const PAGE_COUNT = 2;
+// The section each body key renders.
+const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
+  summary: (resume) => (
+    <HarvardSection key="summary" title="Summary">
+      <p>{resume.summary.text}</p>
+    </HarvardSection>
+  ),
+  education: (resume) => (
+    <HarvardSection key="education" title="Education">
+      <HarvardEducation items={resume.education.items} />
+    </HarvardSection>
+  ),
+  experience: (resume) => (
+    <HarvardSection key="experience" title="Experience">
+      <HarvardExperience items={resume.experience.items} />
+    </HarvardSection>
+  ),
+  skills: (resume) => (
+    <HarvardSection key="skills" title="Skills">
+      <HarvardSkills items={resume.skills.items} />
+    </HarvardSection>
+  ),
+};
 
 /**
  * The Harvard resume template for `resume`. Read-only: it takes everything from the
@@ -22,29 +44,23 @@ const PAGE_COUNT = 2;
  */
 export function HarvardTemplate({ resume }: HarvardTemplateProps) {
   const style = { "--resume-accent": resume.settings.accentColor } as CSSProperties;
+  // Static split until real pagination: the body sections on the first sheet, References on the second.
+  const references = showReferences(resume);
+  const pageCount = references ? 2 : 1;
 
   return (
     <div style={style} className="flex flex-col gap-[6mm] font-sans [print-color-adjust:exact] print:gap-0">
-      <HarvardSheet page={1} pageCount={PAGE_COUNT}>
+      <HarvardSheet page={1} pageCount={pageCount}>
         <HarvardHeader header={resume.header} />
-        <HarvardSection title="Summary">
-          <p>{resume.summary.text}</p>
-        </HarvardSection>
-        <HarvardSection title="Education">
-          <HarvardEducation items={resume.education.items} />
-        </HarvardSection>
-        <HarvardSection title="Experience">
-          <HarvardExperience items={resume.experience.items} />
-        </HarvardSection>
-        <HarvardSection title="Skills">
-          <HarvardSkills items={resume.skills.items} />
-        </HarvardSection>
+        {bodySections(resume).map((key) => bodySection[key](resume))}
       </HarvardSheet>
-      <HarvardSheet page={2} pageCount={PAGE_COUNT}>
-        <HarvardSection title="References">
-          <HarvardReferences references={resume.references} />
-        </HarvardSection>
-      </HarvardSheet>
+      {references && (
+        <HarvardSheet page={2} pageCount={pageCount}>
+          <HarvardSection title="References">
+            <HarvardReferences references={resume.references} />
+          </HarvardSection>
+        </HarvardSheet>
+      )}
     </div>
   );
 }
