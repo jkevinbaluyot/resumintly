@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { harvardOnRequestFixture, harvardResumeFixture } from "./harvard-fixture.ts";
 import { createEmptyResume, type Resume, type SectionKey } from "./resume-schema.ts";
-import { bodySections, showReferences } from "./resume-sections.ts";
+import {
+  bodySections,
+  showReferences,
+  visibleEducation,
+  visibleExperience,
+  visibleReferences,
+  visibleSkills,
+} from "./resume-sections.ts";
 
 const [education] = harvardResumeFixture.education.items;
 const [experience] = harvardResumeFixture.experience.items;
@@ -65,6 +72,7 @@ for (const [name, change] of [
   ],
   ["no skill groups", { skills: { visible: true, items: [] } }],
   ["only blank skill groups", { skills: { visible: true, items: [{ ...skills, label: "  ", items: ["", " "] }] } }],
+  ["a skill group with only a label", { skills: { visible: true, items: [{ ...skills, items: ["", " "] }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections leaves out a section with ${name}`, () => {
     const resume = { ...harvardResumeFixture, ...change };
@@ -80,7 +88,6 @@ for (const [name, change] of [
     "an experience entry with only a bullet",
     { experience: { visible: true, items: [{ ...experience, company: "", title: "", location: "", dates: "", bullets: ["Shipped"] }] } },
   ],
-  ["a skill group with only a label", { skills: { visible: true, items: [{ ...skills, items: [] }] } }],
   ["a skill group with only a skill", { skills: { visible: true, items: [{ ...skills, label: "", items: ["", "Git"] }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections keeps a section with ${name}`, () => {
@@ -116,4 +123,35 @@ test("showReferences is true on request even with no entries", () => {
     showReferences({ ...harvardOnRequestFixture, references: { ...harvardOnRequestFixture.references, items: [] } }),
     true,
   );
+});
+
+test("visibleEducation drops blank entries and keeps the rest in order", () => {
+  const blank = { ...education, id: "blank", school: " ", location: "", degree: "\t", dates: "" };
+  const datesOnly = { ...education, id: "dates", school: "", location: "", degree: "", dates: "2020" };
+  assert.deepEqual(visibleEducation([education, blank, datesOnly]), [education, datesOnly]);
+});
+
+test("visibleEducation counts a field it does not name", () => {
+  // A field added to the schema later must count without a change here.
+  const withExtra = { ...education, school: "", location: "", degree: "", dates: "", gpa: "3.9" };
+  assert.deepEqual(visibleEducation([withExtra]), [withExtra]);
+});
+
+test("visibleExperience drops blank bullets, then entries with nothing left", () => {
+  const blank = { ...experience, id: "blank", company: "", title: " ", location: "", dates: "", bullets: ["", "  "] };
+  const acme = { ...experience, id: "acme", company: "Acme", bullets: ["", "Shipped", "  "] };
+  assert.deepEqual(visibleExperience([blank, acme]), [{ ...acme, bullets: ["Shipped"] }]);
+});
+
+test("visibleSkills drops blank skills, then groups with no skill left", () => {
+  const labelOnly = { ...skills, id: "label", label: "Languages", items: ["", " "] };
+  const blank = { ...skills, id: "blank", label: " ", items: [] };
+  const tools = { ...skills, id: "tools", label: "Tools", items: ["Git", " ", "Docker"] };
+  assert.deepEqual(visibleSkills([labelOnly, blank, tools]), [{ ...tools, items: ["Git", "Docker"] }]);
+});
+
+test("visibleReferences drops blank references and keeps one with any field", () => {
+  const blank = { ...reference, id: "blank", name: " ", title: "", company: "", email: "  ", phone: "" };
+  const phoneOnly = { ...reference, id: "phone", name: "", title: "", company: "", email: "", phone: "+1 555" };
+  assert.deepEqual(visibleReferences([reference, blank, phoneOnly]), [reference, phoneOnly]);
 });

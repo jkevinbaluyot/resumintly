@@ -239,3 +239,44 @@ test("hidden or empty References drop their sheet, leaving the footer 1 / 1", as
     await unmount();
   }
 });
+
+test("blank entries, bullets and skills inside a shown section do not show", async () => {
+  const [school] = harvardResumeFixture.education.items;
+  const [job] = harvardResumeFixture.experience.items;
+  const [group] = harvardResumeFixture.skills.items;
+  const [reference] = harvardResumeFixture.references.items;
+  const resume = {
+    ...harvardResumeFixture,
+    education: {
+      visible: true,
+      items: [school, { ...school, id: "blank", school: "", location: " ", degree: "", dates: "" }],
+    },
+    experience: {
+      visible: true,
+      items: [
+        { ...job, bullets: ["", "Shipped", "  "] },
+        { ...job, id: "blank", company: "", title: "", location: "", dates: " ", bullets: [" "] },
+      ],
+    },
+    skills: {
+      visible: true,
+      items: [
+        { ...group, items: ["Git", " "] },
+        { ...group, id: "label", label: "Frameworks", items: [] },
+        { ...group, id: "blank", label: " ", items: [""] },
+      ],
+    },
+    references: {
+      ...harvardResumeFixture.references,
+      items: [reference, { ...reference, id: "blank", name: "", title: " ", company: "", email: "", phone: "" }],
+    },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.equal(entriesOf(sectionOf(container, "Education")).length, 1, "the blank education entry shows");
+  const jobs = entriesOf(sectionOf(container, "Experience"));
+  assert.equal(jobs.length, 1, "the blank experience entry shows");
+  assert.deepEqual([...jobs[0].querySelectorAll("li")].map(textOf), ["Shipped"]);
+  assert.deepEqual(entriesOf(sectionOf(container, "Skills")).map(textOf), [`${group.label}: Git`]);
+  assert.equal(entriesOf(sectionOf(container, "References")).length, 1, "the blank reference shows");
+  await unmount();
+});

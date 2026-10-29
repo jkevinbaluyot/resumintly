@@ -7,13 +7,20 @@ import { HarvardSection } from "@/components/harvard-template/harvard-section";
 import { HarvardSheet } from "@/components/harvard-template/harvard-sheet";
 import { HarvardSkills } from "@/components/harvard-template/harvard-skills";
 import type { Resume, SectionKey } from "@/lib/resume-schema";
-import { bodySections, showReferences } from "@/lib/resume-sections";
+import {
+  bodySections,
+  showReferences,
+  visibleEducation,
+  visibleExperience,
+  visibleReferences,
+  visibleSkills,
+} from "@/lib/resume-sections";
 
 export type HarvardTemplateProps = {
   resume: Resume;
 };
 
-// The section each body key renders.
+// The section each body key renders, with only its entries that have something to show.
 const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
   summary: (resume) => (
     <HarvardSection key="summary" title="Summary">
@@ -22,17 +29,17 @@ const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
   ),
   education: (resume) => (
     <HarvardSection key="education" title="Education">
-      <HarvardEducation items={resume.education.items} />
+      <HarvardEducation items={visibleEducation(resume.education.items)} />
     </HarvardSection>
   ),
   experience: (resume) => (
     <HarvardSection key="experience" title="Experience">
-      <HarvardExperience items={resume.experience.items} />
+      <HarvardExperience items={visibleExperience(resume.experience.items)} />
     </HarvardSection>
   ),
   skills: (resume) => (
     <HarvardSection key="skills" title="Skills">
-      <HarvardSkills items={resume.skills.items} />
+      <HarvardSkills items={visibleSkills(resume.skills.items)} />
     </HarvardSection>
   ),
 };
@@ -57,7 +64,9 @@ export function HarvardTemplate({ resume }: HarvardTemplateProps) {
       {references && (
         <HarvardSheet page={2} pageCount={pageCount}>
           <HarvardSection title="References">
-            <HarvardReferences references={resume.references} />
+            <HarvardReferences
+              references={{ ...resume.references, items: visibleReferences(resume.references.items) }}
+            />
           </HarvardSection>
         </HarvardSheet>
       )}

@@ -1,18 +1,42 @@
-import type { Resume, SectionKey } from "./resume-schema.ts";
+import type { EducationItem, ExperienceItem, ReferenceItem, Resume, SectionKey, SkillCategory } from "./resume-schema.ts";
 
-// Whether any of `values` has non-whitespace text.
-const anyText = (values: readonly string[]) => values.some((value) => value.trim() !== "");
+// Whether `value` has non-whitespace text.
+const isText = (value: string) => value.trim() !== "";
+
+// Whether any field of `item` but its `id` has text, including the strings in a list field,
+// so a field added to the schema counts without being listed here.
+const hasText = (item: { id: string }) =>
+  Object.entries(item).some(
+    ([key, value]) => key !== "id" && [value].flat().some((part) => typeof part === "string" && isText(part)),
+  );
+
+// The education entries to show: those with a non-blank field.
+export function visibleEducation(items: readonly EducationItem[]): EducationItem[] {
+  return items.filter(hasText);
+}
+
+// The experience entries to show, without their blank bullets: those with a non-blank field or bullet.
+export function visibleExperience(items: readonly ExperienceItem[]): ExperienceItem[] {
+  return items.map((item) => ({ ...item, bullets: item.bullets.filter(isText) })).filter(hasText);
+}
+
+// The skill groups to show, without their blank skills: those with at least one skill,
+// as a label alone has nothing to list.
+export function visibleSkills(items: readonly SkillCategory[]): SkillCategory[] {
+  return items.map((item) => ({ ...item, items: item.items.filter(isText) })).filter((item) => item.items.length > 0);
+}
+
+// The references to show in full mode: those with a non-blank field.
+export function visibleReferences(items: readonly ReferenceItem[]): ReferenceItem[] {
+  return items.filter(hasText);
+}
 
 // Whether section `key` of `resume` has something to show. Whitespace-only text counts as blank.
 const hasContent: { [Key in SectionKey]: (resume: Resume) => boolean } = {
-  summary: (resume) => anyText([resume.summary.text]),
-  education: (resume) =>
-    resume.education.items.some((item) => anyText([item.school, item.location, item.degree, item.dates])),
-  experience: (resume) =>
-    resume.experience.items.some((item) =>
-      anyText([item.company, item.title, item.location, item.dates, ...item.bullets]),
-    ),
-  skills: (resume) => resume.skills.items.some((item) => anyText([item.label, ...item.items])),
+  summary: (resume) => isText(resume.summary.text),
+  education: (resume) => visibleEducation(resume.education.items).length > 0,
+  experience: (resume) => visibleExperience(resume.experience.items).length > 0,
+  skills: (resume) => visibleSkills(resume.skills.items).length > 0,
 };
 
 // The body sections to show, in `settings.sectionOrder`: those that are visible and not empty.
@@ -26,5 +50,5 @@ export function showReferences(resume: Resume): boolean {
   const { visible, mode, items } = resume.references;
   if (!visible) return false;
   if (mode === "onRequest") return true;
-  return items.some((item) => anyText([item.name, item.title, item.company, item.email, item.phone]));
+  return visibleReferences(items).length > 0;
 }
