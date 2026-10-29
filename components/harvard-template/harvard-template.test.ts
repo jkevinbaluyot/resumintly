@@ -137,6 +137,22 @@ test("references show a bold name, italic title and company, and email · phone"
   await unmount();
 });
 
+test("a blank or whitespace-only reference field leaves no stray separator", async () => {
+  const [first] = harvardResumeFixture.references.items;
+  const resume = {
+    ...harvardResumeFixture,
+    references: {
+      ...harvardResumeFixture.references,
+      items: [{ ...first, title: "  ", company: "Northwind Labs", email: "maria@northwind.io", phone: "   " }],
+    },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  const [, role, contact] = entriesOf(sectionOf(container, "References"))[0].querySelectorAll("p");
+  assert.equal(role.textContent, "Northwind Labs");
+  assert.equal(contact.textContent, "maria@northwind.io");
+  await unmount();
+});
+
 test("Summary to Skills show on sheet 1 and References on sheet 2", async () => {
   const { container, unmount } = await renderTemplate(harvardResumeFixture);
   const sheets = [...container.querySelectorAll("article")];
