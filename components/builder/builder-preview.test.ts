@@ -123,8 +123,9 @@ test("the preview shows the example resume when nothing is saved", async () => {
     (container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"),
     exampleResume.settings.accentColor,
   );
-  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null, "the example was saved before any edit");
+  // After unmount, which writes any pending save.
   await unmount();
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null, "the example was saved before any edit");
 });
 
 test("the preview shows a saved resume instead of the example", async () => {

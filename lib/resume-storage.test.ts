@@ -361,22 +361,23 @@ test("while the raw value can't be copied to recovery, autosave does not overwri
   assert.equal(storage.getStatus(), "ok");
 });
 
-test("clearResume resets to the empty resume and deletes the saved resume and its recovery copy", async () => {
+test("clearResume resets to the empty resume, saves it and deletes the recovery copy", async () => {
   const local = createFakeStorage();
   local.setItem(RESUME_RECOVERY_KEY, "older bad value");
-  const store = createResumeStore({ storage: createResumeStorage(local) });
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   store.getState().updateHeader({ fullName: "Ada Lovelace" });
   mock.timers.tick(500);
 
   store.getState().updateSummary({ text: "Pending edit." });
   store.getState().clearResume();
-  mock.timers.tick(500);
 
   assert.deepEqual(store.getState().resume, createEmptyResume());
-  assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
+  assert.deepEqual(storedValue(local), { state: { resume: createEmptyResume() }, version: 1 });
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: createEmptyResume() }, version: 1 });
 
-  const reloaded = createResumeStore({ storage: createResumeStorage(local) });
+  const reloaded = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   await reloaded.persist.rehydrate();
   assert.deepEqual(reloaded.getState().resume, createEmptyResume());
 });
