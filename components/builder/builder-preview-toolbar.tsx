@@ -22,7 +22,8 @@ export function BuilderPreviewToolbar({ page, pageCount, zoom, onZoomIn, onZoomO
         <button type="button" aria-label="Zoom out" onClick={onZoomOut} className={zoomButton}>
           <Minus aria-hidden="true" className="size-3.5" />
         </button>
-        <p>{`${zoom}%`}</p>
+        {/* Announced when the zoom changes. */}
+        <p aria-live="polite">{`${zoom}%`}</p>
         <button type="button" aria-label="Zoom in" onClick={onZoomIn} className={zoomButton}>
           <Plus aria-hidden="true" className="size-3.5" />
         </button>

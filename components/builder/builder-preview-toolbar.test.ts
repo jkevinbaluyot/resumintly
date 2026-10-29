@@ -90,3 +90,11 @@ test("a one-page resume still shows the counter as Page 1 of 1", async () => {
   assert.ok(text.includes("76%"), `no "76%" in: ${text}`);
   await unmount();
 });
+
+test("the zoom percentage is a polite live region, so a change is announced", async () => {
+  const { container, unmount } = await renderToolbar(previewToolbarFixture);
+  const percent = [...container.querySelectorAll("p")].find((element) => textOf(element) === "76%");
+  assert.ok(percent, "no 76% label");
+  assert.equal(percent.getAttribute("aria-live"), "polite");
+  await unmount();
+});
