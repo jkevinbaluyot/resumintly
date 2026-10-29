@@ -1,9 +1,9 @@
 import type { Resume } from "./resume-schema.ts";
 
 /**
- * The resume from the Harvard template design (Alex Rivera), until the preview reads the
- * resume store. Ids are fixed strings so the prerendered HTML matches the client. Link URLs
- * are stored without a scheme, and the summary and bullets keep their Markdown markers.
+ * The resume from the Harvard template design (Alex Rivera), also used as the example resume
+ * (`lib/example-resume.ts`). Ids are fixed strings so the prerendered HTML matches the client.
+ * Link URLs are stored without a scheme, and the summary and bullets keep their Markdown markers.
  */
 export const harvardResumeFixture: Resume = {
   schemaVersion: 1,
