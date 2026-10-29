@@ -341,6 +341,29 @@ const builderPreview = () => {
   return main.slice(start);
 };
 
+// The preview toolbar's markup, up to the zoom wrapper that holds the sheet.
+const previewToolbar = () => {
+  const preview = builderPreview();
+  const toolbar = preview.match(/<div\b(?=[^>]*\baria-label="Preview controls")[^>]*>[\s\S]*?(?=<div\b[^>]*\[zoom:)/);
+  assert.ok(toolbar, "the preview has no toolbar above the zoomed sheet");
+  return toolbar[0];
+};
+
+test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + above the sheet", () => {
+  const toolbar = previewToolbar();
+  assert.equal(textOf(toolbar), "Read-only preview · A4 Page 1 of 2 76%");
+  assert.match(toolbar, /lucide-eye\b/, "the chip has no eye icon");
+  const buttons = [...toolbar.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => html);
+  assert.equal(buttons.length, 2, "the toolbar should have two buttons");
+  const [zoomOut, zoomIn] = buttons;
+  assert.match(zoomOut, /aria-label="Zoom out"/);
+  assert.match(zoomOut, /lucide-minus\b/);
+  assert.match(zoomIn, /aria-label="Zoom in"/);
+  assert.match(zoomIn, /lucide-plus\b/);
+  const at = (part: string) => toolbar.indexOf(part);
+  assert.ok(at("Page 1 of 2") < at(zoomOut) && at(zoomOut) < at("76%") && at("76%") < at(zoomIn), "the counter and zoom are out of order");
+});
+
 // The saved resume is read from localStorage after load, so the prerendered preview is a
 // blank placeholder; the template's content and styles are tested in components/harvard-template/.
 test("/builder preview prerenders a blank A4 placeholder, not the resume", () => {

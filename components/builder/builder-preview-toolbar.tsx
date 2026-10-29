@@ -4,25 +4,25 @@ import type { PreviewToolbarData, PreviewToolbarEvents } from "@/lib/builder-fix
 export type BuilderPreviewToolbarProps = PreviewToolbarData & PreviewToolbarEvents;
 
 const zoomButton =
-  "inline-flex size-8 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:border-subtle";
+  "inline-flex size-7 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:border-subtle";
 
 /** The bar above the preview: the read-only chip, the page counter and the zoom controls. */
 export function BuilderPreviewToolbar({ page, pageCount, zoom, onZoomIn, onZoomOut }: BuilderPreviewToolbarProps) {
   return (
     // A generic <div> can't be named, so the label needs a role.
     <div role="group" aria-label="Preview controls" className="flex items-center justify-between gap-4 text-sm text-muted">
-      <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1">
-        <Eye aria-hidden="true" className="size-4" />
+      <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs">
+        <Eye aria-hidden="true" className="size-3.5" />
         Read-only preview · A4
       </p>
-      <div className="flex items-center gap-2">
-        <p className="mr-2">
+      <div className="flex items-center gap-1">
+        <p className="mr-1.5">
           Page {page} of {pageCount}
         </p>
         <button type="button" aria-label="Zoom out" onClick={onZoomOut} className={zoomButton}>
           <Minus aria-hidden="true" className="size-3.5" />
         </button>
-        <p>{zoom}%</p>
+        <p>{`${zoom}%`}</p>
         <button type="button" aria-label="Zoom in" onClick={onZoomIn} className={zoomButton}>
           <Plus aria-hidden="true" className="size-3.5" />
         </button>

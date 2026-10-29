@@ -2,9 +2,10 @@
 
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
+import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useResumeStore } from "@/components/resume-store-provider";
-import { builderFrameFixture } from "@/lib/builder-fixture";
+import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 
 // No-op until later tickets wire each action.
 const noop = () => {};
@@ -41,9 +42,13 @@ export function BuilderFrame() {
           />
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid">
             {/* Shown at the design's 76% until the zoom control is built. */}
-            <div className="flex justify-center px-6 pt-14 pb-10">
-              <div className="[zoom:0.76] print:[zoom:1]">
-                <BuilderPreview />
+            <div className="flex justify-center px-6 pt-4 pb-10">
+              {/* As wide as the zoomed sheet, so the toolbar lines up with its edges. */}
+              <div className="flex w-fit flex-col gap-3">
+                <BuilderPreviewToolbar {...previewToolbarFixture} onZoomIn={noop} onZoomOut={noop} />
+                <div className="[zoom:0.76] print:[zoom:1]">
+                  <BuilderPreview />
+                </div>
               </div>
             </div>
           </section>
