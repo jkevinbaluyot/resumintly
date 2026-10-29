@@ -1,0 +1,97 @@
+import { after, afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { createElement, type FunctionComponent, type ReactNode } from "react";
+import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import type { Resume } from "../../lib/resume-schema.ts";
+import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+
+const componentsDir = join(import.meta.dirname, "..");
+const templateDir = join(componentsDir, "harvard-template");
+
+// The preview, the store provider and the template components it renders.
+const modules = await loadComponents([
+  join(import.meta.dirname, "builder-preview.tsx"),
+  join(componentsDir, "resume-store-provider.tsx"),
+  ...readdirSync(templateDir)
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => join(templateDir, file)),
+]);
+const BuilderPreview = modules["builder-preview"].BuilderPreview as FunctionComponent;
+const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
+  children: ReactNode;
+}>;
+
+afterEach(() => localStorage.clear());
+after(closeDom);
+
+// Saves `resume` where the store provider reads it back after mount.
+const saveResume = (resume: Resume) =>
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+// Renders the preview inside the store provider, after the saved resume is read back.
+const renderPreview = () => render(createElement(ResumeStoreProvider, null, createElement(BuilderPreview)));
+
+test("the preview shows the store's name in its accent colour and the contact line in black", async () => {
+  saveResume({
+    ...harvardResumeFixture,
+    settings: { ...harvardResumeFixture.settings, accentColor: "#7A1F1F" },
+    header: {
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+      phone: "+44 20 7946 0000",
+      location: "London",
+      links: [],
+    },
+  });
+  const { container, unmount } = await renderPreview();
+
+  const root = container.firstElementChild;
+  assert.ok(root instanceof window.HTMLElement, "the preview rendered nothing");
+  assert.equal(root.style.getPropertyValue("--resume-accent"), "#7A1F1F");
+
+  const name = container.querySelector("header h1");
+  assert.ok(name, "the preview has no name");
+  assert.equal(textOf(name), "Ada Lovelace");
+  assert.match(name.className, /\btext-resume-accent\b/, "the name is not in the accent colour");
+
+  const contact = container.querySelector("header p");
+  assert.ok(contact, "the preview has no contact line");
+  assert.equal(textOf(contact), "ada@example.com · +44 20 7946 0000 · London");
+  // The contact line takes its colour from the nearest coloured ancestor: the sheet's black ink.
+  const coloured = contact.closest('[class*="text-ink"], [class*="text-resume-accent"]');
+  assert.ok(coloured, "the contact line has no colour");
+  assert.match(coloured.className, /\btext-ink\b/, "the contact line is not black");
+  assert.equal(coloured.tagName, "ARTICLE", "the contact line should inherit the sheet's colour");
+  await unmount();
+});
+
+test("the preview shows the empty resume when nothing is saved", async () => {
+  const { container, unmount } = await renderPreview();
+  assert.equal(textOf(container.querySelector("header h1")), "");
+  assert.equal(textOf(container.querySelector("header p")), "");
+  assert.equal((container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"), "#000000");
+  await unmount();
+});
+
+test("before the saved resume is read back, the preview prerenders a blank A4 placeholder", async () => {
+  saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
+  const { renderToString } = await import("react-dom/server");
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(
+    createElement(ResumeStoreProvider, null, createElement(BuilderPreview)),
+  );
+  const placeholder = container.firstElementChild;
+  assert.ok(placeholder instanceof window.HTMLElement, "the preview prerendered nothing");
+  // A generic <div> can't be named, so the label is only announced with a role.
+  assert.equal(placeholder.getAttribute("role"), "status");
+  assert.equal(placeholder.getAttribute("aria-busy"), "true");
+  assert.equal(placeholder.getAttribute("aria-label"), "Loading resume preview");
+  for (const utility of ["w-[210mm]", "h-[297mm]", "bg-paper"]) {
+    assert.ok(placeholder.classList.contains(utility), `the placeholder has no ${utility}`);
+  }
+  assert.equal(textOf(placeholder), "", "the placeholder shows text");
+  assert.equal(container.querySelector("article, h1, h2"), null, "the placeholder shows resume markup");
+});

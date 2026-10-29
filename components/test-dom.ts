@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { JSDOM } from "jsdom";
+import type { ReactElement } from "react";
+import ts from "typescript";
+
+// React DOM needs a document before it loads, and act() needs to know it runs in a test.
+// The url gives the window a localStorage, where the store provider reads the saved resume.
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  localStorage: dom.window.localStorage,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+const { act } = await import("react");
+const { createRoot } = await import("react-dom/client");
+
+const rootDir = join(import.meta.dirname, "..");
+const libDir = join(rootDir, "lib");
+
+/**
+ * Loads `.tsx` components, which Node can't run, by compiling each to a module under
+ * node_modules/.cache, where their package imports resolve. `@/components/*` imports are
+ * pointed at the compiled copies (by file name, so every imported component must be in
+ * `files`) and `@/lib/*` imports at the lib sources. Returns each module by file name
+ * without `.tsx`.
+ */
+export const loadComponents = async (files: readonly string[]): Promise<Record<string, Record<string, unknown>>> => {
+  const dir = join(rootDir, "node_modules", ".cache", `component-tests-${process.pid}`);
+  mkdirSync(dir, { recursive: true });
+  const names = files.map((file) => basename(file, ".tsx"));
+  files.forEach((file, index) => {
+    const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    const rewritten = outputText
+      .replace(/from "@\/components\/(?:[\w-]+\/)*([\w-]+)"/g, 'from "./$1.mjs"')
+      .replace(/from "@\/lib\/([\w/-]+)"/g, (_, name) => `from ${JSON.stringify(join(libDir, `${name}.ts`))}`);
+    writeFileSync(join(dir, `${names[index]}.mjs`), rewritten);
+  });
+  try {
+    const modules = await Promise.all(names.map((name) => import(join(dir, `${name}.mjs`))));
+    return Object.fromEntries(names.map((name, index) => [name, modules[index]]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+/** Renders `element` into a fresh container. */
+export const render = async (element: ReactElement) => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(element));
+  const unmount = async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  };
+  return { container, unmount };
+};
+
+/** The visible text of an element, with whitespace collapsed. */
+export const textOf = (element: Element | null) => {
+  assert.ok(element, "element is missing");
+  return (element.textContent ?? "").replace(/\s+/g, " ").trim();
+};
+
+/** Closes the shared jsdom window; call from an after() hook. */
+export const closeDom = () => dom.window.close();

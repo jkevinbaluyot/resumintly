@@ -1,11 +1,10 @@
 "use client";
 
 import { BuilderHeader } from "@/components/builder/builder-header";
+import { BuilderPreview } from "@/components/builder/builder-preview";
 import { SectionRail } from "@/components/builder/section-rail";
-import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { useResumeStore } from "@/components/resume-store-provider";
 import { builderFrameFixture } from "@/lib/builder-fixture";
-import { harvardResumeFixture } from "@/lib/harvard-fixture";
 
 // No-op until later tickets wire each action.
 const noop = () => {};
@@ -44,7 +43,7 @@ export function BuilderFrame() {
             {/* Shown at the design's 76% until the zoom control is built. */}
             <div className="flex justify-center px-6 pt-14 pb-10">
               <div className="[zoom:0.76] print:[zoom:1]">
-                <HarvardTemplate resume={harvardResumeFixture} />
+                <BuilderPreview />
               </div>
             </div>
           </section>
