@@ -1,6 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { exampleResume } from "../../lib/example-resume.ts";
 import type { SectionKey } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
@@ -8,7 +8,7 @@ after(closeDom);
 
 test("HarvardTemplate takes its accent from resume.settings.accentColor", async () => {
   for (const accentColor of ["#1F3A5F", "#7A1F2B"]) {
-    const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, accentColor } };
+    const resume = { ...exampleResume, settings: { ...exampleResume.settings, accentColor } };
     const { container, unmount } = await renderTemplate(resume);
     const root = container.firstElementChild;
     assert.ok(root instanceof window.HTMLElement, "the template rendered nothing");
@@ -52,7 +52,7 @@ const sectionOf = (container: HTMLElement, title: string) => {
 const entriesOf = (section: Element) => [...section.children].filter((element) => element.tagName !== "H2");
 
 test("the name shows in the accent colour and display font, as typed", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const name = container.querySelector("header h1");
   assert.ok(name, "the header has no <h1>");
   assert.equal(textOf(name), "Alex Rivera");
@@ -64,13 +64,13 @@ test("the name shows in the accent colour and display font, as typed", async () 
 });
 
 test("the header shows the contact line, then the links line", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   assert.deepEqual([...container.querySelectorAll("header p")].map(textOf), [
     "alex.rivera@email.com · +63 912 345 6789 · Manila, Philippines",
     "linkedin.com/in/alexrivera · github.com/arivera",
   ]);
   const links = container.querySelectorAll("header a");
-  assert.equal(links.length, harvardResumeFixture.header.links.length, "the links are not anchors");
+  assert.equal(links.length, exampleResume.header.links.length, "the links are not anchors");
   for (const link of links) {
     assert.match(link.className, /\bunderline\b/, `${textOf(link)} is not underlined`);
   }
@@ -78,16 +78,16 @@ test("the header shows the contact line, then the links line", async () => {
 });
 
 test("the summary shows as typed", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
-  assert.deepEqual(entriesOf(sectionOf(container, "Summary")).map(textOf), [harvardResumeFixture.summary.text]);
+  const { container, unmount } = await renderTemplate(exampleResume);
+  assert.deepEqual(entriesOf(sectionOf(container, "Summary")).map(textOf), [exampleResume.summary.text]);
   await unmount();
 });
 
 test("education and experience entries show bold heading, right-aligned location and italic subheading and dates", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const expected = {
-    Education: harvardResumeFixture.education.items.map((item) => [item.school, item.location, item.degree, item.dates]),
-    Experience: harvardResumeFixture.experience.items.map((item) => [item.company, item.location, item.title, item.dates]),
+    Education: exampleResume.education.items.map((item) => [item.school, item.location, item.degree, item.dates]),
+    Experience: exampleResume.experience.items.map((item) => [item.company, item.location, item.title, item.dates]),
   };
   for (const [title, rows] of Object.entries(expected)) {
     const entries = entriesOf(sectionOf(container, title));
@@ -106,10 +106,10 @@ test("education and experience entries show bold heading, right-aligned location
 });
 
 test("experience bullets show as typed in a disc list", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const entries = entriesOf(sectionOf(container, "Experience"));
   entries.forEach((entry, index) => {
-    const { company, bullets } = harvardResumeFixture.experience.items[index];
+    const { company, bullets } = exampleResume.experience.items[index];
     const list = entry.querySelector("ul");
     assert.ok(list, `${company} has no bullet list`);
     assert.match(list.className, /\blist-disc\b/, `${company} bullets have no disc markers`);
@@ -119,7 +119,7 @@ test("experience bullets show as typed in a disc list", async () => {
 });
 
 test("skills show a bold label and comma-separated items", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const lines = entriesOf(sectionOf(container, "Skills"));
   assert.deepEqual(lines.map(textOf), [
     "Languages: TypeScript, JavaScript, Python, SQL",
@@ -133,7 +133,7 @@ test("skills show a bold label and comma-separated items", async () => {
 });
 
 test("references show a bold name, italic title and company, and email · phone", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const entries = entriesOf(sectionOf(container, "References"));
   const expected = [
     ["Maria Santos", "Engineering Manager, Northwind Labs", "maria.santos@northwind.io · +63 917 555 0142"],
@@ -150,11 +150,11 @@ test("references show a bold name, italic title and company, and email · phone"
 });
 
 test("a blank or whitespace-only reference field leaves no stray separator", async () => {
-  const [first] = harvardResumeFixture.references.items;
+  const [first] = exampleResume.references.items;
   const resume = {
-    ...harvardResumeFixture,
+    ...exampleResume,
     references: {
-      ...harvardResumeFixture.references,
+      ...exampleResume.references,
       items: [{ ...first, title: "  ", company: "Northwind Labs", email: "maria@northwind.io", phone: "   " }],
     },
   };
@@ -166,7 +166,7 @@ test("a blank or whitespace-only reference field leaves no stray separator", asy
 });
 
 test("Summary to Skills show on sheet 1 and References on sheet 2", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const sheets = [...container.querySelectorAll("article")];
   assert.deepEqual(
     sheets.map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
@@ -177,7 +177,7 @@ test("Summary to Skills show on sheet 1 and References on sheet 2", async () => 
 
 test("the body sections follow settings.sectionOrder, with References last", async () => {
   const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
-  const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, sectionOrder } };
+  const resume = { ...exampleResume, settings: { ...exampleResume.settings, sectionOrder } };
   const { container, unmount } = await renderTemplate(resume);
   assert.deepEqual(
     [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
@@ -187,7 +187,7 @@ test("the body sections follow settings.sectionOrder, with References last", asy
 });
 
 test("section headings are uppercase Fjalla One in the accent with an accent rule", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const headings = [...container.querySelectorAll("h2")];
   assert.equal(headings.length, 5, "the template should show five section headings");
   for (const heading of headings) {
@@ -199,7 +199,7 @@ test("section headings are uppercase Fjalla One in the accent with an accent rul
 });
 
 test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const sheets = [...container.querySelectorAll("article")];
   assert.equal(sheets.length, 2, "the template should show two sheets");
   sheets.forEach((sheet, index) => {
@@ -213,9 +213,9 @@ test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
 
 test("a hidden or empty body section does not show", async () => {
   const resume = {
-    ...harvardResumeFixture,
-    summary: { ...harvardResumeFixture.summary, text: "   " },
-    experience: { ...harvardResumeFixture.experience, visible: false },
+    ...exampleResume,
+    summary: { ...exampleResume.summary, text: "   " },
+    experience: { ...exampleResume.experience, visible: false },
   };
   const { container, unmount } = await renderTemplate(resume);
   assert.deepEqual(
@@ -227,10 +227,10 @@ test("a hidden or empty body section does not show", async () => {
 
 test("hidden or empty References drop their sheet, leaving the footer 1 / 1", async () => {
   for (const references of [
-    { ...harvardResumeFixture.references, visible: false },
-    { ...harvardResumeFixture.references, items: [] },
+    { ...exampleResume.references, visible: false },
+    { ...exampleResume.references, items: [] },
   ]) {
-    const { container, unmount } = await renderTemplate({ ...harvardResumeFixture, references });
+    const { container, unmount } = await renderTemplate({ ...exampleResume, references });
     assert.deepEqual(
       [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
       [["Summary", "Education", "Experience", "Skills"]],
@@ -241,12 +241,12 @@ test("hidden or empty References drop their sheet, leaving the footer 1 / 1", as
 });
 
 test("blank entries, bullets and skills inside a shown section do not show", async () => {
-  const [school] = harvardResumeFixture.education.items;
-  const [job] = harvardResumeFixture.experience.items;
-  const [group] = harvardResumeFixture.skills.items;
-  const [reference] = harvardResumeFixture.references.items;
+  const [school] = exampleResume.education.items;
+  const [job] = exampleResume.experience.items;
+  const [group] = exampleResume.skills.items;
+  const [reference] = exampleResume.references.items;
   const resume = {
-    ...harvardResumeFixture,
+    ...exampleResume,
     education: {
       visible: true,
       items: [school, { ...school, id: "blank", school: "", location: " ", degree: "", dates: "" }],
@@ -267,7 +267,7 @@ test("blank entries, bullets and skills inside a shown section do not show", asy
       ],
     },
     references: {
-      ...harvardResumeFixture.references,
+      ...exampleResume.references,
       items: [reference, { ...reference, id: "blank", name: "", title: " ", company: "", email: "", phone: "" }],
     },
   };

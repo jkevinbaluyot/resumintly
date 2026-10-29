@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { harvardOnRequestFixture, harvardResumeFixture } from "./harvard-fixture.ts";
+import { exampleResume } from "./example-resume.ts";
+import { harvardOnRequestFixture } from "./harvard-fixture.ts";
 import { createEmptyResume, type Resume, type SectionKey } from "./resume-schema.ts";
 import {
   bodySections,
@@ -11,32 +12,32 @@ import {
   visibleSkills,
 } from "./resume-sections.ts";
 
-const [education] = harvardResumeFixture.education.items;
-const [experience] = harvardResumeFixture.experience.items;
-const [skills] = harvardResumeFixture.skills.items;
-const [reference] = harvardResumeFixture.references.items;
+const [education] = exampleResume.education.items;
+const [experience] = exampleResume.experience.items;
+const [skills] = exampleResume.skills.items;
+const [reference] = exampleResume.references.items;
 
 test("bodySections keeps every visible section with content", () => {
-  assert.deepEqual(bodySections(harvardResumeFixture), ["summary", "education", "experience", "skills"]);
+  assert.deepEqual(bodySections(exampleResume), ["summary", "education", "experience", "skills"]);
 });
 
 test("bodySections follows settings.sectionOrder", () => {
   const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
-  const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, sectionOrder } };
+  const resume = { ...exampleResume, settings: { ...exampleResume.settings, sectionOrder } };
   assert.deepEqual(bodySections(resume), sectionOrder);
 });
 
 test("bodySections follows the default order of a new resume", () => {
-  const resume = { ...harvardResumeFixture, settings: createEmptyResume().settings };
+  const resume = { ...exampleResume, settings: createEmptyResume().settings };
   assert.deepEqual(bodySections(resume), ["summary", "education", "experience", "skills"]);
 });
 
 test("bodySections keeps the order of the rest when a section is hidden", () => {
   const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
   const resume = {
-    ...harvardResumeFixture,
-    settings: { ...harvardResumeFixture.settings, sectionOrder },
-    experience: { ...harvardResumeFixture.experience, visible: false },
+    ...exampleResume,
+    settings: { ...exampleResume.settings, sectionOrder },
+    experience: { ...exampleResume.experience, visible: false },
   };
   assert.deepEqual(bodySections(resume), ["skills", "education", "summary"]);
 });
@@ -47,7 +48,7 @@ test("bodySections leaves out every section of the empty resume", () => {
 
 for (const key of ["summary", "education", "experience", "skills"] as const) {
   test(`bodySections leaves out ${key} when it is not visible`, () => {
-    const resume = { ...harvardResumeFixture, [key]: { ...harvardResumeFixture[key], visible: false } };
+    const resume = { ...exampleResume, [key]: { ...exampleResume[key], visible: false } };
     assert.ok(!bodySections(resume).includes(key));
   });
 }
@@ -75,7 +76,7 @@ for (const [name, change] of [
   ["a skill group with only a label", { skills: { visible: true, items: [{ ...skills, items: ["", " "] }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections leaves out a section with ${name}`, () => {
-    const resume = { ...harvardResumeFixture, ...change };
+    const resume = { ...exampleResume, ...change };
     const [key] = Object.keys(change);
     assert.ok(!bodySections(resume).includes(key as never), `${key} still shows`);
     assert.equal(bodySections(resume).length, 3, "another section was left out");
@@ -91,31 +92,31 @@ for (const [name, change] of [
   ["a skill group with only a skill", { skills: { visible: true, items: [{ ...skills, label: "", items: ["", "Git"] }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections keeps a section with ${name}`, () => {
-    const resume = { ...harvardResumeFixture, ...change };
+    const resume = { ...exampleResume, ...change };
     const [key] = Object.keys(change);
     assert.ok(bodySections(resume).includes(key as never), `${key} is left out`);
   });
 }
 
 test("showReferences is true for visible references with entries", () => {
-  assert.equal(showReferences(harvardResumeFixture), true);
+  assert.equal(showReferences(exampleResume), true);
 });
 
 test("showReferences is false when references are not visible, in either mode", () => {
-  for (const resume of [harvardResumeFixture, harvardOnRequestFixture]) {
+  for (const resume of [exampleResume, harvardOnRequestFixture]) {
     assert.equal(showReferences({ ...resume, references: { ...resume.references, visible: false } }), false);
   }
 });
 
 test("showReferences is false in full mode with no entries or only blank ones", () => {
   for (const items of [[], [{ ...reference, name: " ", title: "", company: "", email: "  ", phone: "" }]]) {
-    assert.equal(showReferences({ ...harvardResumeFixture, references: { ...harvardResumeFixture.references, items } }), false);
+    assert.equal(showReferences({ ...exampleResume, references: { ...exampleResume.references, items } }), false);
   }
 });
 
 test("showReferences is true in full mode with one non-blank field", () => {
   const items = [{ ...reference, name: "", title: "", company: "", email: "", phone: "+1 555" }];
-  assert.equal(showReferences({ ...harvardResumeFixture, references: { ...harvardResumeFixture.references, items } }), true);
+  assert.equal(showReferences({ ...exampleResume, references: { ...exampleResume.references, items } }), true);
 });
 
 test("showReferences is true on request even with no entries", () => {

@@ -1,14 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  harvardLongBulletFixture,
-  harvardOnRequestFixture,
-  harvardResumeFixture,
-} from "./harvard-fixture.ts";
+import { exampleResume } from "./example-resume.ts";
+import { harvardLongBulletFixture, harvardOnRequestFixture } from "./harvard-fixture.ts";
 import { ResumeSchema } from "./resume-schema.ts";
 
 const fixtures = {
-  harvardResumeFixture,
+  exampleResume,
   harvardOnRequestFixture,
   harvardLongBulletFixture,
 };
@@ -19,8 +16,8 @@ for (const [name, fixture] of Object.entries(fixtures)) {
   });
 }
 
-test("harvardResumeFixture holds the design's resume", () => {
-  const resume = harvardResumeFixture;
+test("exampleResume holds the design's resume", () => {
+  const resume = exampleResume;
   assert.equal(resume.header.fullName, "Alex Rivera");
   assert.equal(resume.settings.accentColor, "#1F3A5F");
   assert.equal(resume.education.items.length, 1);
@@ -31,23 +28,23 @@ test("harvardResumeFixture holds the design's resume", () => {
   assert.equal(resume.experience.items[1].location, "Remote");
 });
 
-test("harvardResumeFixture stores link URLs without a scheme", () => {
+test("exampleResume stores link URLs without a scheme", () => {
   assert.deepEqual(
-    harvardResumeFixture.header.links.map((link) => link.url),
+    exampleResume.header.links.map((link) => link.url),
     ["linkedin.com/in/alexrivera", "github.com/arivera"],
   );
 });
 
-test("harvardResumeFixture keeps Markdown markers as typed", () => {
-  assert.match(harvardResumeFixture.summary.text, /\*mentoring\*/);
-  assert.ok(harvardResumeFixture.experience.items[0].bullets.some((bullet) => bullet.includes("**38%**")));
+test("exampleResume keeps Markdown markers as typed", () => {
+  assert.match(exampleResume.summary.text, /\*mentoring\*/);
+  assert.ok(exampleResume.experience.items[0].bullets.some((bullet) => bullet.includes("**38%**")));
 });
 
 test("harvardOnRequestFixture only switches references to on request", () => {
   assert.equal(harvardOnRequestFixture.references.mode, "onRequest");
   assert.deepEqual(
-    { ...harvardOnRequestFixture, references: harvardResumeFixture.references },
-    harvardResumeFixture,
+    { ...harvardOnRequestFixture, references: exampleResume.references },
+    exampleResume,
   );
 });
 

@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type FunctionComponent, type ReactNode } from "react";
 import { exampleResume } from "../../lib/example-resume.ts";
-import { harvardOnRequestFixture, harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { harvardOnRequestFixture } from "../../lib/harvard-fixture.ts";
 import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import { createEmptyResume } from "../../lib/resume-schema.ts";
 import type { Resume } from "../../lib/resume-schema.ts";
@@ -41,8 +41,8 @@ const renderPreview = () => render(createElement(ResumeStoreProvider, null, crea
 
 test("the preview shows the store's name in its accent colour and the contact line in black", async () => {
   saveResume({
-    ...harvardResumeFixture,
-    settings: { ...harvardResumeFixture.settings, accentColor: "#7A1F1F" },
+    ...exampleResume,
+    settings: { ...exampleResume.settings, accentColor: "#7A1F1F" },
     header: {
       fullName: "Ada Lovelace",
       email: "ada@example.com",
@@ -75,8 +75,8 @@ test("the preview shows the store's name in its accent colour and the contact li
 
 test("the preview shows the store's body sections in its section order, with References last", async () => {
   saveResume({
-    ...harvardResumeFixture,
-    settings: { ...harvardResumeFixture.settings, sectionOrder: ["skills", "experience", "education", "summary"] },
+    ...exampleResume,
+    settings: { ...exampleResume.settings, sectionOrder: ["skills", "experience", "education", "summary"] },
   });
   const { container, unmount } = await renderPreview();
   assert.deepEqual(
@@ -129,7 +129,7 @@ test("the preview shows the example resume when nothing is saved", async () => {
 });
 
 test("the preview shows a saved resume instead of the example", async () => {
-  saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
+  saveResume({ ...exampleResume, header: { ...exampleResume.header, fullName: "Ada Lovelace" } });
   const { container, unmount } = await renderPreview();
   assert.equal(textOf(container.querySelector("header h1")), "Ada Lovelace");
   assert.ok(!(container.textContent ?? "").includes(exampleResume.header.fullName), "the example still shows");
@@ -159,7 +159,7 @@ for (const [label, raw] of [
 }
 
 test("before the saved resume is read back, the preview prerenders a blank A4 placeholder", async () => {
-  saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
+  saveResume({ ...exampleResume, header: { ...exampleResume.header, fullName: "Ada Lovelace" } });
   const { renderToString } = await import("react-dom/server");
   const container = document.createElement("div");
   container.innerHTML = renderToString(

@@ -1,22 +1,19 @@
 import { exampleResume } from "./example-resume.ts";
 import type { Resume } from "./resume-schema.ts";
 
-/** The resume from the Harvard template design: the example resume (`lib/example-resume.ts`). */
-export const harvardResumeFixture: Resume = exampleResume;
-
 /** References switched to "available upon request". */
 export const harvardOnRequestFixture: Resume = {
-  ...harvardResumeFixture,
-  references: { ...harvardResumeFixture.references, mode: "onRequest" },
+  ...exampleResume,
+  references: { ...exampleResume.references, mode: "onRequest" },
 };
 
-const [firstEntry, ...otherEntries] = harvardResumeFixture.experience.items;
+const [firstEntry, ...otherEntries] = exampleResume.experience.items;
 
 /** The first experience entry gets a bullet long enough to wrap onto a second line. */
 export const harvardLongBulletFixture: Resume = {
-  ...harvardResumeFixture,
+  ...exampleResume,
   experience: {
-    ...harvardResumeFixture.experience,
+    ...exampleResume.experience,
     items: [
       {
         ...firstEntry,
