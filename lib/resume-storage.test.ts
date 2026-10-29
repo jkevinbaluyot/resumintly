@@ -237,18 +237,26 @@ for (const [label, raw] of badStoredValues) {
   });
 }
 
-test("a store started from a given resume resets to the empty resume when the saved value is not JSON", async () => {
-  const local = createFakeStorage();
-  local.setItem(RESUME_STORAGE_KEY, "not json");
-  const initialResume = createEmptyResume();
-  initialResume.header.fullName = "Ada Lovelace";
-  const store = createResumeStore({ initialResume, storage: createResumeStorage(local) });
+const corruptStoredValues: [string, string][] = [
+  ["not JSON", "not json"],
+  [
+    "a resume that fails the schema",
+    JSON.stringify({ state: { resume: { ...createEmptyResume(), schemaVersion: 2 } }, version: 1 }),
+  ],
+];
 
-  await store.persist.rehydrate();
+for (const [label, raw] of corruptStoredValues) {
+  test(`a store started from the example resume resets to the empty resume when the saved value is ${label}`, async () => {
+    const local = createFakeStorage();
+    local.setItem(RESUME_STORAGE_KEY, raw);
+    const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
 
-  assert.deepEqual(store.getState().resume, createEmptyResume());
-  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
-});
+    await store.persist.rehydrate();
+
+    assert.deepEqual(store.getState().resume, createEmptyResume());
+    assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
+  });
+}
 
 test("a store started from a given resume keeps it when nothing is saved", async () => {
   const initialResume = createEmptyResume();

@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { createElement, type FunctionComponent, type ReactNode } from "react";
 import { exampleResume } from "../../lib/example-resume.ts";
 import { harvardOnRequestFixture, harvardResumeFixture } from "../../lib/harvard-fixture.ts";
-import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import { createEmptyResume } from "../../lib/resume-schema.ts";
 import type { Resume } from "../../lib/resume-schema.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -133,6 +134,28 @@ test("the preview shows a saved resume instead of the example", async () => {
   assert.ok(!(container.textContent ?? "").includes(exampleResume.header.fullName), "the example still shows");
   await unmount();
 });
+
+for (const [label, raw] of [
+  ["not JSON", "not json"],
+  [
+    "a resume that fails the schema",
+    JSON.stringify({ state: { resume: { ...exampleResume, schemaVersion: 2 } }, version: RESUME_STORE_VERSION }),
+  ],
+]) {
+  test(`the preview shows the empty resume, not the example, when the saved value is ${label}`, async () => {
+    localStorage.setItem(RESUME_STORAGE_KEY, raw);
+    const { container, unmount } = await renderPreview();
+    assert.equal(textOf(container.querySelector("header h1")), "");
+    assert.equal(container.querySelector("h2"), null, "the empty resume shows a section");
+    assert.equal(
+      (container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"),
+      createEmptyResume().settings.accentColor,
+    );
+    assert.ok(!(container.textContent ?? "").includes(exampleResume.header.fullName), "the example shows");
+    assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), raw, "the raw value was not kept for recovery");
+    await unmount();
+  });
+}
 
 test("before the saved resume is read back, the preview prerenders a blank A4 placeholder", async () => {
   saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
