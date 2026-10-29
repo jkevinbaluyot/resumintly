@@ -360,8 +360,11 @@ test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + abo
   assert.match(zoomOut, /lucide-minus\b/);
   assert.match(zoomIn, /aria-label="Zoom in"/);
   assert.match(zoomIn, /lucide-plus\b/);
+  // React splits the counter's text with <!-- --> markers, so find its <p> rather than the text.
+  const counter = toolbar.search(/<p\b[^>]*>Page\b/);
+  assert.ok(counter >= 0, "the toolbar has no page counter");
   const at = (part: string) => toolbar.indexOf(part);
-  assert.ok(at("Page 1 of 2") < at(zoomOut) && at(zoomOut) < at("76%") && at("76%") < at(zoomIn), "the counter and zoom are out of order");
+  assert.ok(counter < at(zoomOut) && at(zoomOut) < at("76%") && at("76%") < at(zoomIn), "the counter and zoom are out of order");
 });
 
 test("/builder preview toolbar is hidden in print, and the sheet prints at full size", () => {
