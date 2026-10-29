@@ -364,6 +364,11 @@ test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + abo
   assert.ok(at("Page 1 of 2") < at(zoomOut) && at(zoomOut) < at("76%") && at("76%") < at(zoomIn), "the counter and zoom are out of order");
 });
 
+test("/builder preview toolbar is hidden in print, and the sheet prints at full size", () => {
+  assert.match(previewToolbar(), /^<div\b[^>]*\bprint:hidden\b/);
+  assert.match(builderPreview(), /<div\b[^>]*\bclass="[^"]*\[zoom:0\.76\][^"]*\bprint:\[zoom:1\]/);
+});
+
 // The saved resume is read from localStorage after load, so the prerendered preview is a
 // blank placeholder; the template's content and styles are tested in components/harvard-template/.
 test("/builder preview prerenders a blank A4 placeholder, not the resume", () => {
