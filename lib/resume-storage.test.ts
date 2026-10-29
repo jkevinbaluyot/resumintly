@@ -235,17 +235,7 @@ for (const [label, raw] of badStoredValues) {
     });
     assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
   });
-}
 
-const corruptStoredValues: [string, string][] = [
-  ["not JSON", "not json"],
-  [
-    "a resume that fails the schema",
-    JSON.stringify({ state: { resume: { ...createEmptyResume(), schemaVersion: 2 } }, version: 1 }),
-  ],
-];
-
-for (const [label, raw] of corruptStoredValues) {
   test(`a store started from the example resume resets to the empty resume when the saved value is ${label}`, async () => {
     const local = createFakeStorage();
     local.setItem(RESUME_STORAGE_KEY, raw);
