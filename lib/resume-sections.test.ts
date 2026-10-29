@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { harvardOnRequestFixture, harvardResumeFixture } from "./harvard-fixture.ts";
-import { createEmptyResume, type Resume } from "./resume-schema.ts";
+import { createEmptyResume, type Resume, type SectionKey } from "./resume-schema.ts";
 import { bodySections, showReferences } from "./resume-sections.ts";
 
 const [education] = harvardResumeFixture.education.items;
@@ -11,6 +11,27 @@ const [reference] = harvardResumeFixture.references.items;
 
 test("bodySections keeps every visible section with content", () => {
   assert.deepEqual(bodySections(harvardResumeFixture), ["summary", "education", "experience", "skills"]);
+});
+
+test("bodySections follows settings.sectionOrder", () => {
+  const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
+  const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, sectionOrder } };
+  assert.deepEqual(bodySections(resume), sectionOrder);
+});
+
+test("bodySections follows the default order of a new resume", () => {
+  const resume = { ...harvardResumeFixture, settings: createEmptyResume().settings };
+  assert.deepEqual(bodySections(resume), ["summary", "education", "experience", "skills"]);
+});
+
+test("bodySections keeps the order of the rest when a section is hidden", () => {
+  const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
+  const resume = {
+    ...harvardResumeFixture,
+    settings: { ...harvardResumeFixture.settings, sectionOrder },
+    experience: { ...harvardResumeFixture.experience, visible: false },
+  };
+  assert.deepEqual(bodySections(resume), ["skills", "education", "summary"]);
 });
 
 test("bodySections leaves out every section of the empty resume", () => {

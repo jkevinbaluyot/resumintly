@@ -1,6 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import type { SectionKey } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
 after(closeDom);
@@ -170,6 +171,17 @@ test("Summary to Skills show on sheet 1 and References on sheet 2", async () => 
   assert.deepEqual(
     sheets.map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
     [["Summary", "Education", "Experience", "Skills"], ["References"]],
+  );
+  await unmount();
+});
+
+test("the body sections follow settings.sectionOrder, with References last", async () => {
+  const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
+  const resume = { ...harvardResumeFixture, settings: { ...harvardResumeFixture.settings, sectionOrder } };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.deepEqual(
+    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
+    [["Skills", "Experience", "Education", "Summary"], ["References"]],
   );
   await unmount();
 });

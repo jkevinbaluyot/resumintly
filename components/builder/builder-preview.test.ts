@@ -68,6 +68,19 @@ test("the preview shows the store's name in its accent colour and the contact li
   await unmount();
 });
 
+test("the preview shows the store's body sections in its section order, with References last", async () => {
+  saveResume({
+    ...harvardResumeFixture,
+    settings: { ...harvardResumeFixture.settings, sectionOrder: ["skills", "experience", "education", "summary"] },
+  });
+  const { container, unmount } = await renderPreview();
+  assert.deepEqual(
+    [...container.querySelectorAll("h2")].map(textOf),
+    ["Skills", "Experience", "Education", "Summary", "References"],
+  );
+  await unmount();
+});
+
 test("the preview shows the empty resume when nothing is saved", async () => {
   const { container, unmount } = await renderPreview();
   assert.equal(textOf(container.querySelector("header h1")), "");
