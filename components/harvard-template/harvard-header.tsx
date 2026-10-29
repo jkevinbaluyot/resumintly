@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { joinPresent, renderableLinks } from "@/lib/header-links";
+import { renderableLinks } from "@/lib/header-links";
+import { joinPresent } from "@/lib/join-present";
 import type { Header } from "@/lib/resume-schema";
 
 export type HarvardHeaderProps = {

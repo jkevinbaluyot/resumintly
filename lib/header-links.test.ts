@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { joinPresent, linkHref, linkText, renderableLinks } from "./header-links.ts";
+import { linkHref, linkText, renderableLinks } from "./header-links.ts";
 
 for (const [url, href] of [
   ["github.com/x", "https://github.com/x"],
@@ -39,21 +39,6 @@ for (const [link, text] of [
   });
 }
 
-for (const [values, joined] of [
-  [["ada@example.com", "555-0100", "London"], "ada@example.com · 555-0100 · London"],
-  [["ada@example.com", "", "London"], "ada@example.com · London"],
-  [["ada@example.com", "   ", "London"], "ada@example.com · London"],
-  [[" ada@example.com ", "555-0100", " London "], "ada@example.com · 555-0100 · London"],
-  [["", "555-0100", "London"], "555-0100 · London"],
-  [["ada@example.com", "555-0100", ""], "ada@example.com · 555-0100"],
-  [["", " ", ""], ""],
-  [[], ""],
-] as const) {
-  test(`joinPresent(${JSON.stringify(values)}) is ${JSON.stringify(joined)}`, () => {
-    assert.equal(joinPresent(values), joined);
-  });
-}
-
 test("renderableLinks keeps links with an href and text, in order", () => {
   assert.deepEqual(
     renderableLinks([
@@ -69,8 +54,4 @@ test("renderableLinks keeps links with an href and text, in order", () => {
       { id: "6", href: "https://example.com", text: "Site" },
     ],
   );
-});
-
-test("joinPresent takes a custom separator", () => {
-  assert.equal(joinPresent(["a", " ", "b"], " | "), "a | b");
 });
