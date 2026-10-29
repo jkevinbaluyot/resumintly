@@ -271,6 +271,18 @@ test("a store started from the example resume holds it when no resume key is sto
   assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
 });
 
+test("a store started from the example resume restores the saved resume instead", async () => {
+  const local = createFakeStorage();
+  const saved = createEmptyResume();
+  saved.header.fullName = "Ada Lovelace";
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: 1 }));
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  assert.deepEqual(store.getState().resume, saved);
+});
+
 test("a newer bad value replaces an older one in the recovery key", async () => {
   const local = createFakeStorage();
   local.setItem(RESUME_RECOVERY_KEY, "older");

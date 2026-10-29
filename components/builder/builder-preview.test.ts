@@ -126,6 +126,14 @@ test("the preview shows the example resume when nothing is saved", async () => {
   await unmount();
 });
 
+test("the preview shows a saved resume instead of the example", async () => {
+  saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
+  const { container, unmount } = await renderPreview();
+  assert.equal(textOf(container.querySelector("header h1")), "Ada Lovelace");
+  assert.ok(!(container.textContent ?? "").includes(exampleResume.header.fullName), "the example still shows");
+  await unmount();
+});
+
 test("before the saved resume is read back, the preview prerenders a blank A4 placeholder", async () => {
   saveResume({ ...harvardResumeFixture, header: { ...harvardResumeFixture.header, fullName: "Ada Lovelace" } });
   const { renderToString } = await import("react-dom/server");
