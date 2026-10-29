@@ -12,7 +12,8 @@ export const templateSources = Object.fromEntries(
 );
 
 // Only the template's own components are compiled, so an import of another project
-// component fails to load; harvard-template.test.ts rejects store imports.
+// component fails to load. @/lib imports do load, so harvard-template.test.ts limits them
+// to pure helpers and rejects store imports.
 const modules = await loadComponents(componentFiles.map((file) => join(import.meta.dirname, file)));
 const HarvardTemplate = modules["harvard-template"].HarvardTemplate as FunctionComponent<{ resume: Resume }>;
 
