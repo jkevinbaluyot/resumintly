@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type FunctionComponent, type ReactNode } from "react";
+import { exampleResume } from "../../lib/example-resume.ts";
 import { harvardOnRequestFixture, harvardResumeFixture } from "../../lib/harvard-fixture.ts";
 import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { Resume } from "../../lib/resume-schema.ts";
@@ -114,11 +115,14 @@ test("with references on request, the preview shows only the line and the store 
   await unmount();
 });
 
-test("the preview shows the empty resume when nothing is saved", async () => {
+test("the preview shows the example resume when nothing is saved", async () => {
   const { container, unmount } = await renderPreview();
-  assert.equal(textOf(container.querySelector("header h1")), "");
-  assert.equal(textOf(container.querySelector("header p")), "");
-  assert.equal((container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"), "#000000");
+  assert.equal(textOf(container.querySelector("header h1")), "Alex Rivera");
+  assert.equal(
+    (container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"),
+    exampleResume.settings.accentColor,
+  );
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null, "the example was saved before any edit");
   await unmount();
 });
 

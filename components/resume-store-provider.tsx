@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
+import { exampleResume } from "@/lib/example-resume";
 import { flushOnPageLeave } from "@/lib/flush-on-page-leave";
 import { createResumeStorage, getLocalStorage } from "@/lib/resume-storage";
 import type { ResumeStorage, StorageStatus } from "@/lib/resume-storage";
@@ -16,12 +17,13 @@ const ResumeStoreContext = createContext<ResumeStoreContextValue | null>(null);
 /**
  * Holds the resume store for the builder. The saved resume is read from localStorage
  * after mount, so the prerendered HTML and the first client render match; read
- * `useResumeStoreHydrated()` before showing stored data.
+ * `useResumeStoreHydrated()` before showing stored data. With no resume stored yet, it opens
+ * with the example resume.
  */
 export function ResumeStoreProvider({ children }: { children: ReactNode }) {
   const [value] = useState(() => {
     const storage = createResumeStorage(getLocalStorage());
-    return { store: createResumeStore({ storage }), storage };
+    return { store: createResumeStore({ initialResume: exampleResume, storage }), storage };
   });
 
   const { store, storage } = value;

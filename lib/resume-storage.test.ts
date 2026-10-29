@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
 import { createEmptyResume } from "./resume-schema.ts";
+import { exampleResume } from "./example-resume.ts";
 
 /** Map-backed stand-in for the browser's localStorage. */
 function createFakeStorage(): Storage & { writes: number } {
@@ -257,6 +258,17 @@ test("a store started from a given resume keeps it when nothing is saved", async
   await store.persist.rehydrate();
 
   assert.deepEqual(store.getState().resume, initialResume);
+});
+
+test("a store started from the example resume holds it when no resume key is stored, without saving it", async () => {
+  const local = createFakeStorage();
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+  mock.timers.tick(500);
+
+  assert.deepEqual(store.getState().resume, exampleResume);
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
 });
 
 test("a newer bad value replaces an older one in the recovery key", async () => {
