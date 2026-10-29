@@ -85,6 +85,8 @@ test("before the saved resume is read back, the preview prerenders a blank A4 pl
   );
   const placeholder = container.firstElementChild;
   assert.ok(placeholder instanceof window.HTMLElement, "the preview prerendered nothing");
+  // A generic <div> can't be named, so the label is only announced with a role.
+  assert.equal(placeholder.getAttribute("role"), "status");
   assert.equal(placeholder.getAttribute("aria-busy"), "true");
   assert.equal(placeholder.getAttribute("aria-label"), "Loading resume preview");
   for (const utility of ["w-[210mm]", "h-[297mm]", "bg-paper"]) {

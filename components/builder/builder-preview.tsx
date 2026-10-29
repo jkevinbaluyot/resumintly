@@ -13,7 +13,7 @@ export function BuilderPreview() {
   const hydrated = useResumeStoreHydrated();
 
   if (!hydrated) {
-    return <div aria-busy="true" aria-label="Loading resume preview" className="h-[297mm] w-[210mm] bg-paper" />;
+    return <div role="status" aria-busy="true" aria-label="Loading resume preview" className="h-[297mm] w-[210mm] bg-paper" />;
   }
   return <HarvardTemplate resume={resume} />;
 }

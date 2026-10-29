@@ -347,6 +347,7 @@ test("/builder preview prerenders a blank A4 placeholder, not the resume", () =>
   const preview = builderPreview();
   const placeholder = preview.match(tagWith("div", 'aria-label="Loading resume preview"'));
   assert.ok(placeholder, "the preview has no loading placeholder");
+  assert.match(placeholder[0], /\brole="status"/, "the placeholder has no role, so its label is not announced");
   assert.match(placeholder[0], /\baria-busy="true"/, "the placeholder is not marked busy");
   for (const utility of ["w-\\[210mm\\]", "h-\\[297mm\\]", "bg-paper"]) {
     assert.match(placeholder[0], new RegExp(`class="[^"]*${utility}`), `the placeholder has no ${utility}`);
