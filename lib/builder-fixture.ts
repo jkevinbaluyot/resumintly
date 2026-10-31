@@ -50,3 +50,29 @@ export const builderFrameHeaderSectionFixture: BuilderFrameData = {
   ...builderFrameFixture,
   activeSection: "header",
 };
+
+/** The data the preview toolbar shows: the page in view, the page total and the zoom in percent. */
+export type PreviewToolbarData = {
+  page: number;
+  pageCount: number;
+  zoom: number;
+};
+
+/** The zoom buttons the preview toolbar reports. Neither carries a payload. */
+export type PreviewToolbarEvents = {
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+};
+
+/** Dummy data for the preview toolbar until pagination and zoom are built. As in the design. */
+export const previewToolbarFixture: PreviewToolbarData = {
+  page: 1,
+  pageCount: 2,
+  zoom: 76,
+};
+
+/** A resume that fits on one page. */
+export const previewToolbarSinglePageFixture: PreviewToolbarData = {
+  ...previewToolbarFixture,
+  pageCount: 1,
+};
