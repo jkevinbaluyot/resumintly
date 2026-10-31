@@ -1,6 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { harvardOnRequestFixture, harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { exampleResume } from "../../lib/example-resume.ts";
+import { harvardOnRequestFixture } from "../../lib/harvard-fixture.ts";
 import { closeDom, renderTemplate, textOf } from "./harvard-test-dom.ts";
 
 after(closeDom);
@@ -27,10 +28,10 @@ test("with references.mode onRequest, References shows only the on-request line"
 });
 
 test("with references.mode full, References lists every reference", async () => {
-  const { container, unmount } = await renderTemplate(harvardResumeFixture);
+  const { container, unmount } = await renderTemplate(exampleResume);
   const text = textOf(referencesSection(container));
   assert.ok(!text.includes("References available upon request."));
-  for (const { name } of harvardResumeFixture.references.items) {
+  for (const { name } of exampleResume.references.items) {
     assert.ok(text.includes(name), `${name} is missing`);
   }
   await unmount();

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
 import { createEmptyResume } from "./resume-schema.ts";
+import { exampleResume } from "./example-resume.ts";
 
 /** Map-backed stand-in for the browser's localStorage. */
 function createFakeStorage(): Storage & { writes: number } {
@@ -234,20 +235,18 @@ for (const [label, raw] of badStoredValues) {
     });
     assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
   });
+
+  test(`a store started from the example resume resets to the empty resume when the saved value is ${label}`, async () => {
+    const local = createFakeStorage();
+    local.setItem(RESUME_STORAGE_KEY, raw);
+    const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+    await store.persist.rehydrate();
+
+    assert.deepEqual(store.getState().resume, createEmptyResume());
+    assert.equal(local.getItem(RESUME_RECOVERY_KEY), raw);
+  });
 }
-
-test("a store started from a given resume resets to the empty resume when the saved value is not JSON", async () => {
-  const local = createFakeStorage();
-  local.setItem(RESUME_STORAGE_KEY, "not json");
-  const initialResume = createEmptyResume();
-  initialResume.header.fullName = "Ada Lovelace";
-  const store = createResumeStore({ initialResume, storage: createResumeStorage(local) });
-
-  await store.persist.rehydrate();
-
-  assert.deepEqual(store.getState().resume, createEmptyResume());
-  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
-});
 
 test("a store started from a given resume keeps it when nothing is saved", async () => {
   const initialResume = createEmptyResume();
@@ -257,6 +256,29 @@ test("a store started from a given resume keeps it when nothing is saved", async
   await store.persist.rehydrate();
 
   assert.deepEqual(store.getState().resume, initialResume);
+});
+
+test("a store started from the example resume holds it when no resume key is stored, without saving it", async () => {
+  const local = createFakeStorage();
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+  mock.timers.tick(500);
+
+  assert.deepEqual(store.getState().resume, exampleResume);
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
+});
+
+test("a store started from the example resume restores the saved resume instead", async () => {
+  const local = createFakeStorage();
+  const saved = createEmptyResume();
+  saved.header.fullName = "Ada Lovelace";
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: 1 }));
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  assert.deepEqual(store.getState().resume, saved);
 });
 
 test("a newer bad value replaces an older one in the recovery key", async () => {
@@ -329,22 +351,23 @@ test("while the raw value can't be copied to recovery, autosave does not overwri
   assert.equal(storage.getStatus(), "ok");
 });
 
-test("clearResume resets to the empty resume and deletes the saved resume and its recovery copy", async () => {
+test("clearResume resets to the empty resume, saves it and deletes the recovery copy", async () => {
   const local = createFakeStorage();
   local.setItem(RESUME_RECOVERY_KEY, "older bad value");
-  const store = createResumeStore({ storage: createResumeStorage(local) });
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   store.getState().updateHeader({ fullName: "Ada Lovelace" });
   mock.timers.tick(500);
 
   store.getState().updateSummary({ text: "Pending edit." });
   store.getState().clearResume();
-  mock.timers.tick(500);
 
   assert.deepEqual(store.getState().resume, createEmptyResume());
-  assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
+  assert.deepEqual(storedValue(local), { state: { resume: createEmptyResume() }, version: 1 });
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: createEmptyResume() }, version: 1 });
 
-  const reloaded = createResumeStore({ storage: createResumeStorage(local) });
+  const reloaded = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   await reloaded.persist.rehydrate();
   assert.deepEqual(reloaded.getState().resume, createEmptyResume());
 });

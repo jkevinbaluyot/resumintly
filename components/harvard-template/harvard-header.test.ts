@@ -1,6 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { harvardResumeFixture } from "../../lib/harvard-fixture.ts";
+import { exampleResume } from "../../lib/example-resume.ts";
 import type { Resume } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, textOf } from "./harvard-test-dom.ts";
 
@@ -8,14 +8,14 @@ after(closeDom);
 
 // The fixture with its header links replaced.
 const withLinks = (links: Resume["header"]["links"]): Resume => ({
-  ...harvardResumeFixture,
-  header: { ...harvardResumeFixture.header, links },
+  ...exampleResume,
+  header: { ...exampleResume.header, links },
 });
 
 // The fixture with some header fields replaced.
 const withHeader = (header: Partial<Resume["header"]>): Resume => ({
-  ...harvardResumeFixture,
-  header: { ...harvardResumeFixture.header, ...header },
+  ...exampleResume,
+  header: { ...exampleResume.header, ...header },
 });
 
 // The text of the contact line, the first <p> in the header.

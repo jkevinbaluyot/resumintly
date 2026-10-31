@@ -34,7 +34,10 @@ export type ResumeState = {
   removeItem: (section: ListSectionKey, id: string) => void;
   /** Moves the item at index `from` to index `to`. Invalid or equal indexes do nothing. */
   moveItem: (section: ListSectionKey, from: number, to: number) => void;
-  /** Resets to the empty resume and deletes the saved resume, and its recovery copy, from storage. */
+  /**
+   * Resets to the empty resume: deletes the saved resume and its recovery copy, then saves the
+   * empty resume right away, so the next load opens it rather than the example.
+   */
   clearResume: () => void;
 };
 
@@ -143,9 +146,11 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           }),
 
         clearResume: () => {
-          set({ resume: createEmptyResume() });
-          // After the set: removing cancels the autosave the set just scheduled.
+          // Before the set: removing cancels a pending autosave of the old resume.
           void api.persist.clearStorage();
+          set({ resume: createEmptyResume() });
+          // With no `resume` key the next load would open the example, so save the empty one now.
+          storage.flush();
         },
       }),
       {
