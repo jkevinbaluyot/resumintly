@@ -370,20 +370,38 @@ test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + abo
 
 test("/builder preview toolbar is hidden in print, and the sheet prints at full size", () => {
   assert.match(previewToolbar(), /^<div\b[^>]*\bprint:hidden\b/);
-  assert.match(builderPreview(), /<div\b[^>]*\bclass="[^"]*\[zoom:var\(--preview-zoom\)\][^"]*\bprint:\[zoom:1\]/);
-});
-
-test("/builder sheet is scaled by the toolbar's zoom, 76%", () => {
-  const sheet = builderPreview().match(tagWith("div", "class=\"\\[zoom:var\\(--preview-zoom\\)\\]"));
+  const sheet = builderPreview().match(tagWith("div", 'class="[^"]*\\[zoom:'));
   assert.ok(sheet, "the sheet has no zoom wrapper");
-  assert.match(sheet[0], /\bstyle="--preview-zoom:0\.76"/, "the sheet's zoom is not the toolbar's 76%");
+  const classes = sheet[0].match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+  assert.ok(classes.includes("[zoom:var(--preview-zoom)]"), "the sheet is not scaled by the zoom");
+  assert.ok(classes.includes("print:[zoom:1]"), "the sheet does not print at full size");
 });
 
-// Plain justify-center pushes a sheet wider than the pane off its left edge, out of scroll reach.
+// The preview pane's wrapper, which holds the toolbar and the sheet.
+const previewWrapper = () => builderPreview().match(/<section\b[^>]*>\s*<div\b[^>]*>/)?.[0] ?? "";
+
+test("/builder sheet and toolbar are scaled by the toolbar's zoom, 76%", () => {
+  assert.match(previewWrapper(), /\bstyle="--preview-zoom:0\.76"/, "the preview's zoom is not the toolbar's 76%");
+  assert.ok(builderPreview().match(tagWith("div", 'class="[^"]*\\[zoom:var\\(--preview-zoom\\)\\]')), "the sheet has no zoom wrapper");
+});
+
+// Plain centring pushes a sheet wider than the pane off its left edge, out of scroll reach.
 test("/builder preview centres the sheet safely, so a wide sheet can be scrolled to", () => {
-  const wrapper = builderPreview().match(/<section\b[^>]*>\s*<div\b[^>]*>/)?.[0] ?? "";
-  assert.match(wrapper, /\bjustify-center-safe\b/, "the preview wrapper is not safely centred");
-  assert.doesNotMatch(wrapper, /\bjustify-center(?![-\w])/);
+  const wrapper = previewWrapper();
+  assert.match(wrapper, /\bitems-center-safe\b/, "the preview wrapper is not safely centred");
+  assert.doesNotMatch(wrapper, /\b(?:items|justify)-center(?![-\w])/);
+});
+
+// A toolbar as wide as an overflowing sheet would push the zoom controls out of the pane.
+test("/builder toolbar is as wide as the zoomed sheet, but no wider than the pane", () => {
+  const preview = builderPreview();
+  const toolbarAt = preview.search(tagWith("div", 'aria-label="Preview controls"'));
+  const wrapper = [...preview.slice(0, toolbarAt).matchAll(/<div\b[^>]*>/g)].at(-1)?.[0] ?? "";
+  const classes = wrapper.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+  assert.ok(classes.includes("w-[calc(210mm*var(--preview-zoom))]"), "the toolbar is not as wide as the sheet");
+  assert.ok(classes.includes("max-w-full"), "the toolbar can grow wider than the pane");
+  const toolbar = preview.match(tagWith("div", 'aria-label="Preview controls"'))?.[0] ?? "";
+  assert.match(toolbar, /\bflex-wrap\b/, "the toolbar can't wrap on a narrow sheet");
 });
 
 // The saved resume is read from localStorage after load, so the prerendered preview is a

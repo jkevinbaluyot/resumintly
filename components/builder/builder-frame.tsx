@@ -44,17 +44,18 @@ export function BuilderFrame() {
           />
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
-            <div className="flex justify-center-safe px-6 pt-4 pb-10">
-              {/* As wide as the zoomed sheet, so the toolbar lines up with its edges. */}
-              <div className="flex w-fit flex-col gap-3">
+            <div
+              className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10"
+              style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
+            >
+              {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
+                  than the pane, so the zoom controls stay in view when the sheet overflows. */}
+              <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full">
                 <BuilderPreviewToolbar {...toolbar} onZoomIn={noop} onZoomOut={noop} />
-                {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
-                <div
-                  className="[zoom:var(--preview-zoom)] print:[zoom:1]"
-                  style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
-                >
-                  <BuilderPreview />
-                </div>
+              </div>
+              {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
+              <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">
+                <BuilderPreview />
               </div>
             </div>
           </section>
