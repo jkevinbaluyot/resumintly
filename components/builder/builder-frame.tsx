@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
@@ -16,6 +16,8 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
   const clearResume = useResumeStore((state) => state.clearResume);
+  // One page until the preview is first split into pages, as in the prerendered HTML.
+  const [pageCount, setPageCount] = useState(1);
 
   /** Deletes the resume from this browser, after the user confirms. */
   function handleDelete() {
@@ -51,11 +53,11 @@ export function BuilderFrame() {
               {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
                   than the pane, so the zoom controls stay in view when the sheet overflows. */}
               <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full">
-                <BuilderPreviewToolbar {...toolbar} onZoomIn={noop} onZoomOut={noop} />
+                <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} onZoomIn={noop} onZoomOut={noop} />
               </div>
               {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
               <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">
-                <BuilderPreview />
+                <BuilderPreview onPageCountChange={setPageCount} />
               </div>
             </div>
           </section>

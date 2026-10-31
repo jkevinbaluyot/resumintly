@@ -1,7 +1,7 @@
 "use client";
 
 import { Handler, Previewer, registerHandlers, type Layout } from "pagedjs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
 import { keepTogether } from "@/lib/keep-together";
@@ -30,6 +30,8 @@ registerHandlers(KeepTogether);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
+  /** Called with the number of pages after each split that shows; not after a failed or outdated one. */
+  onPageCountChange?: (pageCount: number) => void;
   /** Makes the paginator for each split; tests pass a stand-in, as jsdom can't lay out pages. */
   createPreviewer?: () => Previewer;
 };
@@ -111,7 +113,7 @@ function createPaginator(
   source: HTMLElement,
   pages: HTMLElement,
   createPreviewer: () => Previewer,
-  onPaginated: () => void,
+  onPaginated: (pageCount: number) => void,
 ): Paginator {
   // Bumped by every request, so a split knows whether the resume changed while it ran.
   let generation = 0;
@@ -159,7 +161,7 @@ function createPaginator(
         if (previewer) {
           if (shown) tearDown(shown);
           shown = previewer;
-          onPaginated();
+          onPaginated(previewer.chunker.pages.length);
         }
         break;
       }
@@ -198,17 +200,26 @@ function createPaginator(
  * node; once the fonts are ready a copy of it is paginated into a node React doesn't own,
  * and again 300 ms after edits stop. Until the first pages are ready the source itself shows.
  */
-export function BuilderPagedPreview({ resume, createPreviewer = createPagedPreviewer }: BuilderPagedPreviewProps) {
+export function BuilderPagedPreview({
+  resume,
+  onPageCountChange,
+  createPreviewer = createPagedPreviewer,
+}: BuilderPagedPreviewProps) {
   const sourceRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const paginatorRef = useRef<Paginator | null>(null);
   const [paginated, setPaginated] = useState(false);
+  // Called once a split ends, with the latest callback, so a new one doesn't restart the paginator.
+  const handlePaginated = useEffectEvent((pageCount: number) => {
+    setPaginated(true);
+    onPageCountChange?.(pageCount);
+  });
 
   useEffect(() => {
     const source = sourceRef.current;
     const pages = pagesRef.current;
     if (!source || !pages) return;
-    const paginator = createPaginator(source, pages, createPreviewer, () => setPaginated(true));
+    const paginator = createPaginator(source, pages, createPreviewer, handlePaginated);
     paginatorRef.current = paginator;
     return () => {
       paginator.dispose();

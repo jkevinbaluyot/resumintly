@@ -64,7 +64,7 @@ export type PreviewToolbarEvents = {
   onZoomOut: () => void;
 };
 
-/** Dummy data for the preview toolbar until pagination and zoom are built. As in the design. */
+/** Dummy data for the preview toolbar until zoom is built; the builder counts the pages itself. As in the design. */
 export const previewToolbarFixture: PreviewToolbarData = {
   page: 1,
   pageCount: 2,

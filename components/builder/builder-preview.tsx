@@ -3,6 +3,11 @@
 import dynamic from "next/dynamic";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 
+export type BuilderPreviewProps = {
+  /** Called with the number of pages each time the resume is split into pages. */
+  onPageCountChange?: (pageCount: number) => void;
+};
+
 // A blank A4 sheet, shown while the saved resume or the paginator is loading.
 const placeholder = (
   <div role="status" aria-busy="true" aria-label="Loading resume preview" className="h-[297mm] w-[210mm] bg-paper" />
@@ -19,12 +24,12 @@ const BuilderPagedPreview = dynamic(
  * it shows a blank A4 sheet, which is also the prerendered HTML, so a saved resume never
  * flashes as the empty one.
  */
-export function BuilderPreview() {
+export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
   const resume = useResumeStore((state) => state.resume);
   const hydrated = useResumeStoreHydrated();
 
   if (!hydrated) {
     return placeholder;
   }
-  return <BuilderPagedPreview resume={resume} />;
+  return <BuilderPagedPreview resume={resume} onPageCountChange={onPageCountChange} />;
 }

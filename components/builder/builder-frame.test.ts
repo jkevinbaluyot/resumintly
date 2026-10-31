@@ -1,0 +1,146 @@
+import { after, afterEach, beforeEach, mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { Previewer, type Chunker } from "pagedjs";
+import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import type { ResumeState } from "../../lib/resume-store.ts";
+import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+
+const componentsDir = join(import.meta.dirname, "..");
+const templateDir = join(componentsDir, "harvard-template");
+
+// jsdom loads no fonts, so they are ready straight away. It has no `self`, where next/link
+// schedules its prefetch, and no requestAnimationFrame, which Paged.js's queue keeps (and the
+// fake split below never calls).
+Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() } });
+Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
+
+// The frame, every component it renders, the paginator its preview loads and the store provider.
+const modules = await loadComponents([
+  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-toolbar", "section-rail"].map(
+    (name) => join(import.meta.dirname, `${name}.tsx`),
+  ),
+  join(componentsDir, "resume-store-provider.tsx"),
+  ...readdirSync(templateDir)
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => join(templateDir, file)),
+]);
+const BuilderFrame = modules["builder-frame"].BuilderFrame as FunctionComponent;
+const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
+  children: ReactNode;
+}>;
+const useResumeStore = modules["resume-store-provider"].useResumeStore as <T>(selector: (state: ResumeState) => T) => T;
+
+// How many pages Paged.js splits the resume into; jsdom can't lay out pages, so it is faked.
+let pageCount = 1;
+let failing = false;
+
+beforeEach(() => {
+  pageCount = 1;
+  failing = false;
+  mock.timers.enable({ apis: ["setTimeout"] });
+  // Each split draws `pageCount` empty pages into its own pages area, or fails with `failing`.
+  mock.method(Previewer.prototype, "preview", async function (this: Previewer, _content: Element, _sheets: unknown, renderTo: Element) {
+    const area = document.createElement("div");
+    const chunker: Chunker = {
+      pages: [],
+      total: pageCount,
+      removePages: () => area.replaceChildren(),
+      destroy: () => area.remove(),
+    };
+    this.chunker = chunker;
+    this.polisher = { destroy: () => {} };
+    for (let index = 0; index < pageCount; index += 1) {
+      const element = document.createElement("div");
+      area.append(element);
+      chunker.pages.push({ element });
+    }
+    renderTo.append(area);
+    if (failing) throw new Error("layout failed");
+    return chunker;
+  });
+});
+
+afterEach(() => {
+  mock.timers.reset();
+  mock.restoreAll();
+  localStorage.clear();
+});
+
+after(closeDom);
+
+// Lets the lazy paginator load and the pagination's promises settle; setImmediate isn't mocked.
+const settle = async () => {
+  for (let round = 0; round < 5; round += 1) {
+    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+  }
+};
+
+// Advances the fake clock by `ms` and lets what it starts settle.
+const wait = async (ms: number) => {
+  await act(async () => mock.timers.tick(ms));
+  await settle();
+};
+
+// Renders the builder frame, with a `type` function that edits the full name as the editor would.
+async function renderFrame() {
+  let updateHeader: ResumeState["updateHeader"] | undefined;
+  const Probe = () => {
+    updateHeader = useResumeStore((state) => state.updateHeader);
+    return null;
+  };
+  const rendered = await render(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(Probe)),
+  );
+  await settle();
+  const type = async (fullName: string) => {
+    const update = updateHeader;
+    assert.ok(update, "the store is not ready");
+    await act(async () => update({ fullName }));
+  };
+  return { ...rendered, type };
+}
+
+// The toolbar's page counter, "Page n of N".
+const counter = (container: HTMLElement) => {
+  const toolbar = container.querySelector('[aria-label="Preview controls"]');
+  assert.ok(toolbar, "the frame has no preview toolbar");
+  return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
+};
+
+test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
+  pageCount = 3;
+  const { container, type, unmount } = await renderFrame();
+  assert.equal(counter(container), "Page 1 of 3");
+
+  pageCount = 2;
+  await type("Ada");
+  await wait(299);
+  assert.equal(counter(container), "Page 1 of 3", "the pages were recounted before the re-split");
+  await wait(1);
+  assert.equal(counter(container), "Page 1 of 2");
+  await unmount();
+});
+
+test("a failed split leaves the page count as it was", async () => {
+  pageCount = 3;
+  const { container, type, unmount } = await renderFrame();
+  assert.equal(counter(container), "Page 1 of 3");
+
+  pageCount = 5;
+  failing = true;
+  await type("Ada");
+  await wait(300);
+  assert.equal(counter(container), "Page 1 of 3");
+  await unmount();
+});
+
+test("until the first split ends, the toolbar shows Page 1 of 1", async () => {
+  // A split that never ends.
+  mock.method(Previewer.prototype, "preview", () => new Promise(() => {}));
+  pageCount = 3;
+  const { container, unmount } = await renderFrame();
+  assert.equal(counter(container), "Page 1 of 1");
+  await unmount();
+});

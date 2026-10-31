@@ -40,6 +40,8 @@ export const loadComponents = async (files: readonly string[]): Promise<Record<s
       .replace(/import\("@\/components\/(?:[\w-]+\/)*([\w-]+)"\)/g, 'import("./$1.mjs")')
       // The App Router bundles next/dynamic as app-dynamic (next/dist/build/create-compiler-aliases.js).
       .replace(/from "next\/dynamic"/g, 'from "next/dist/shared/lib/app-dynamic.js"')
+      // Outside a router, the Pages Router link renders a plain <a>; the App Router one needs Next.js's RSC client.
+      .replace(/from "next\/link"/g, 'from "next/link.js"')
       .replace(/from "@\/lib\/([\w/-]+)"/g, (_, name) => `from ${JSON.stringify(join(libDir, `${name}.ts`))}`);
     writeFileSync(join(dir, `${names[index]}.mjs`), rewritten);
   });
