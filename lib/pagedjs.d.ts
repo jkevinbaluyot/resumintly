@@ -29,6 +29,15 @@ declare module "pagedjs" {
     destroy(): void;
   }
 
+  /** Lays out one page. Source: chunker/layout.js. */
+  export type Layout = {
+    /**
+     * How far past the content box's right edge content counts as overflowing into the
+     * next column, in px. Measured in CSS pixels, unlike the page's boxes when zoomed.
+     */
+    gap: number;
+  };
+
   /**
    * A layout hook set: a subclass's methods named after hooks (e.g. `onOverflow`) run on
    * every split. Source: modules/handler.js, chunker/layout.js.
@@ -41,10 +50,15 @@ declare module "pagedjs" {
      * fits. Returning a range breaks there instead.
      */
     onOverflow?(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly): Range | undefined;
+    /** Runs as a page's layout starts, into `wrapper`, from the break `breakToken`. */
+    onPageLayout?(wrapper: Element, breakToken: unknown, layout: Layout): void;
   }
 
   /** Adds handlers for every later split. Module-wide: register each handler once. */
   export function registerHandlers(...handlers: (typeof Handler)[]): void;
+
+  /** Every handler run on a split: Paged.js's own, then the registered ones. Source: utils/handlers.js. */
+  export const registeredHandlers: (typeof Handler)[];
 
   export class Previewer {
     chunker: Chunker;

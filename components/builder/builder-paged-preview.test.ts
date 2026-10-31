@@ -2,7 +2,7 @@ import { after, afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Chunker, PagedStylesheet, Previewer } from "pagedjs";
+import { registeredHandlers, type Chunker, type Layout, type PagedStylesheet, type Previewer } from "pagedjs";
 import { act, createElement, type FunctionComponent, type ReactNode } from "react";
 import type { Resume } from "../../lib/resume-schema.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -301,4 +301,64 @@ test("a section taller than a page may break inside, so it starts where it falls
     window.HTMLElement.prototype.getBoundingClientRect = rect;
     style.remove();
   }
+});
+
+test("an entry taller than a page may break inside, so it splits across pages; the other entries may not", async () => {
+  // As above: one experience entry, and so its section, are taller than a page.
+  const style = document.createElement("style");
+  style.textContent = ".break-inside-avoid { break-inside: avoid; }";
+  document.head.append(style);
+  const rect = window.HTMLElement.prototype.getBoundingClientRect;
+  const isGiant = (element: Element) => textOf(element.querySelector("p.font-bold")) === "Northwind Labs";
+  window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const entry = this.tagName === "DIV" && this.classList.contains("break-inside-avoid") && isGiant(this);
+    const section = this.tagName === "SECTION" && textOf(this.querySelector("h2")) === "Experience";
+    return { ...rect.call(this), height: entry || section ? 2000 : 1000 };
+  };
+  let content: Element | undefined;
+  const paginator = createFakePaginator();
+  const createPreviewer = () => {
+    const previewer = paginator.createPreviewer();
+    const preview = previewer.preview.bind(previewer);
+    previewer.preview = (given, sheets, renderTo) => {
+      content = given;
+      return preview(given, sheets, renderTo);
+    };
+    return previewer;
+  };
+  try {
+    const { unmount } = await renderPagedPreview(createPreviewer);
+    assert.ok(content, "nothing was split");
+    const entries = [...content.querySelectorAll("section div.break-inside-avoid")].filter((entry) =>
+      entry.querySelector("p.font-bold"),
+    );
+    const giant = entries.filter(isGiant);
+    assert.equal(giant.length, 1, "the tall entry is not in the split copy");
+    assert.deepEqual(
+      giant.map((entry) => window.getComputedStyle(entry).breakInside),
+      ["auto"],
+      "the entry taller than a page can't break inside",
+    );
+    const others = entries.filter((entry) => !isGiant(entry));
+    assert.ok(others.length > 0);
+    for (const entry of others) {
+      assert.equal(window.getComputedStyle(entry).breakInside, "avoid", `${textOf(entry.querySelector("p.font-bold"))} may split`);
+    }
+    await unmount();
+  } finally {
+    window.HTMLElement.prototype.getBoundingClientRect = rect;
+    style.remove();
+  }
+});
+
+// Paged.js measures the gap to the page's next column in CSS pixels but the page's boxes as
+// shown, so under the preview's zoom it missed content that ran into that column, and the
+// page hid it. Overflow is found from the content box's edge instead.
+test("each page's overflow is found from the edge of its content box, whatever the zoom", () => {
+  const layout = { gap: 1089 } as Layout;
+  // Paged.js's own handlers have no onPageLayout, and their constructors need a chunker.
+  for (const { prototype } of registeredHandlers) {
+    prototype.onPageLayout?.(document.createElement("div"), undefined, layout);
+  }
+  assert.equal(layout.gap, 0);
 });

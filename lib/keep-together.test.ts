@@ -121,3 +121,74 @@ test("a break before a whole block, outside any avoid block, or in a block talle
   const atTop = page(`<div class="avoid" data-boxes="0,0,1000;200,0,20"><p id="line" data-boxes="200,0,20">line</p></div>`);
   assert.equal(keepTogether(overflowAt(atTop, byId("line")), atTop, bounds), undefined, "a block at the page top was moved");
 });
+
+// An entry taller than a page: before the split the preview lets it break inside
+// (break-inside: auto, so no .avoid here), and its section too when that is taller.
+test("a break among the bullets of an entry taller than a page is kept, so the entry splits", () => {
+  const rendered = page(`
+    <section data-boxes="0,0,1000;200,0,1000;400,0,300">
+      <h2 data-boxes="0,0,40">Experience</h2>
+      <div class="avoid" data-boxes="0,40,100"><p>a short job</p></div>
+      <div data-boxes="0,140,860;200,0,1000;400,0,300">
+        <p data-boxes="0,140,20">Giant Company</p>
+        <ul data-boxes="0,160,840;200,0,1000;400,0,300">
+          <li data-boxes="0,160,840">bullets that fit</li>
+          <li id="bullet" data-boxes="200,0,20">the first bullet past the page</li>
+        </ul>
+      </div>
+    </section>`);
+  assert.equal(keepTogether(overflowAt(rendered, byId("bullet")), rendered, bounds), undefined);
+});
+
+test("a break in an entry still marked avoid but taller than a page is kept, even inside an avoid section", () => {
+  const rendered = page(`
+    <p data-boxes="0,0,100">intro</p>
+    <section class="avoid" data-boxes="0,100,900;200,0,1000;400,0,200">
+      <h2 data-boxes="0,100,40">Experience</h2>
+      <div class="avoid" data-boxes="0,140,860;200,0,1000;400,0,200">
+        <ul data-boxes="0,160,840;200,0,1000;400,0,200"><li data-boxes="0,160,840">a</li><li id="bullet" data-boxes="200,0,20">b</li></ul>
+      </div>
+    </section>`);
+  assert.equal(keepTogether(overflowAt(rendered, byId("bullet")), rendered, bounds), undefined);
+});
+
+test("a break in the text of one paragraph or one bullet taller than a page is kept", () => {
+  const summary = page(`
+    <section data-boxes="0,0,1000;200,0,900">
+      <h2 data-boxes="0,0,40">Summary</h2>
+      <p id="text" data-boxes="0,40,960;200,0,900">one huge paragraph</p>
+    </section>`);
+  const text = byId("text").firstChild;
+  assert.ok(text);
+  const inText = document.createRange();
+  inText.setStart(text, 9);
+  inText.setEndAfter(summary.lastChild ?? summary);
+  assert.equal(keepTogether(inText, summary, bounds), undefined, "a break in a paragraph taller than a page was moved");
+
+  const bullet = page(`
+    <div data-boxes="0,0,1000;200,0,600">
+      <ul data-boxes="0,60,940;200,0,600"><li data-boxes="0,60,20">short</li><li id="long" data-boxes="0,80,920;200,0,580">one huge bullet</li></ul>
+    </div>`);
+  const words = byId("long").firstChild;
+  assert.ok(words);
+  const inBullet = document.createRange();
+  inBullet.setStart(words, 4);
+  inBullet.setEndAfter(bullet.lastChild ?? bullet);
+  assert.equal(keepTogether(inBullet, bullet, bounds), undefined, "a break in a bullet taller than a page was moved");
+});
+
+// Moving the break before the page's first content would leave the page empty, and
+// Paged.js would lay the same content out again and stop with "Layout repeated".
+test("a break is never moved before the page's first content, even below a top margin", () => {
+  const rendered = page(`
+    <section data-boxes="0,0,1000;200,0,40">
+      <div class="avoid" data-boxes="0,10,950;200,0,40"><p id="line" data-boxes="200,0,20">line</p></div>
+    </section>`);
+  assert.equal(keepTogether(overflowAt(rendered, byId("line")), rendered, bounds), undefined, "the entry was moved off its page");
+
+  const headed = page(`
+    <h2 data-boxes="0,10,40">Sub</h2>
+    <div class="avoid" data-boxes="0,50,950;200,0,20"><p id="line" data-boxes="200,0,20">line</p></div>`);
+  const moved = keepTogether(overflowAt(headed, byId("line")), headed, bounds);
+  assert.notEqual(startOf(moved), headed.firstElementChild, "the heading and its entry were moved off their page");
+});

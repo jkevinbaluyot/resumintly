@@ -18,6 +18,20 @@ const boxesOf = (element: Element) => [...element.getClientRects()];
 const isElement = (node: Node): node is Element => node.nodeType === 1; // Node.ELEMENT_NODE
 
 /**
+ * Whether anything shows before `element` on the page `rendered`: an element, or text that
+ * isn't blank, before it or before one of the elements around it. The elements around it
+ * may be the parts of a section or entry continued from the last page, which are empty.
+ */
+function hasContentBefore(element: Element, rendered: Element) {
+  for (let node: Node | null = element; node && node !== rendered; node = node.parentNode) {
+    for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
+      if (isElement(sibling) || sibling.textContent?.trim()) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The overflow to cut from a page instead of `overflow`, or undefined to keep it. `overflow`
  * runs from where Paged.js breaks the page to the end of `rendered`, the page's content, and
  * is undefined when the content fits; `bounds` is the page's content box.
@@ -25,8 +39,8 @@ const isElement = (node: Node): node is Element => node.nodeType === 1; // Node.
  * The page breaks before the outermost element around the break that starts past the page,
  * else before the outermost `break-inside: avoid` block around it that starts on the page
  * and fits on one; then also before a `break-after: avoid` heading just above. A block that
- * starts at the top of the page, or is taller than a page, is split as before: moving it
- * would leave the page empty.
+ * starts at the top of the page or is the page's first content, or is taller than a page,
+ * is split as before: moving it would leave the page empty.
  */
 export function keepTogether(
   overflow: Range | undefined,
@@ -66,8 +80,12 @@ export function keepTogether(
   if (!start) return undefined;
 
   const heading = start.previousElementSibling;
-  if (heading && avoidsBreakAfter(heading) && startsBelowTop(heading)) start = heading;
-  if (start === breakNode) return undefined;
+  if (heading && avoidsBreakAfter(heading) && startsBelowTop(heading) && hasContentBefore(heading, rendered)) {
+    start = heading;
+  }
+  // A break before the page's first content would leave the page empty: Paged.js would lay
+  // the same content out again on the next page, and stop with "Layout repeated".
+  if (start === breakNode || !hasContentBefore(start, rendered)) return undefined;
 
   const range = document.createRange();
   range.setStartBefore(start);

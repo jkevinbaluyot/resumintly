@@ -1,6 +1,6 @@
 "use client";
 
-import { Handler, Previewer, registerHandlers } from "pagedjs";
+import { Handler, Previewer, registerHandlers, type Layout } from "pagedjs";
 import { useEffect, useRef, useState } from "react";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
@@ -9,6 +9,17 @@ import type { Resume } from "@/lib/resume-schema";
 
 /** Keeps entries and sections that fit on a page from being split across pages. */
 class KeepTogether extends Handler {
+  /**
+   * Paged.js lays a page's overflow out in columns to its right and counts content as
+   * overflowing past the content box's edge plus a gap it measures in CSS pixels. The
+   * page's boxes are measured as shown, so under the preview's zoom the next column began
+   * before that point: content there was never cut from the page, which hid it. Every
+   * column past the content box's edge is overflow, so count from the edge itself.
+   */
+  onPageLayout(_wrapper: Element, _breakToken: unknown, layout: Layout) {
+    layout.gap = 0;
+  }
+
   onOverflow(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly) {
     return keepTogether(overflow, rendered, bounds);
   }
