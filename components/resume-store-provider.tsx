@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
-import { exampleResume } from "@/lib/example-resume";
+import { createExampleResume } from "@/lib/example-resume";
 import { flushOnPageLeave } from "@/lib/flush-on-page-leave";
 import { createResumeStorage, getLocalStorage } from "@/lib/resume-storage";
 import type { ResumeStorage, StorageStatus } from "@/lib/resume-storage";
@@ -23,7 +23,7 @@ const ResumeStoreContext = createContext<ResumeStoreContextValue | null>(null);
 export function ResumeStoreProvider({ children }: { children: ReactNode }) {
   const [value] = useState(() => {
     const storage = createResumeStorage(getLocalStorage());
-    return { store: createResumeStore({ initialResume: exampleResume, storage }), storage };
+    return { store: createResumeStore({ initialResume: createExampleResume(), storage }), storage };
   });
 
   const { store, storage } = value;

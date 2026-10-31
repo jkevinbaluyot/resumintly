@@ -128,6 +128,22 @@ test("the preview shows the example resume when nothing is saved", async () => {
   assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null, "the example was saved before any edit");
 });
 
+test("the store opens with its own copy of the example resume", async () => {
+  const before = structuredClone(exampleResume);
+  let storedResume: Resume | undefined;
+  const ResumeProbe = () => {
+    storedResume = useResumeStore((state) => state.resume);
+    return null;
+  };
+  const { unmount } = await render(createElement(ResumeStoreProvider, null, createElement(ResumeProbe)));
+  assert.ok(storedResume, "the store has no resume");
+  assert.deepEqual(storedResume, exampleResume);
+
+  storedResume.header.fullName = "Ada Lovelace";
+  assert.deepEqual(exampleResume, before, "a change to the store's resume reached the example");
+  await unmount();
+});
+
 test("the preview shows a saved resume instead of the example", async () => {
   saveResume({ ...exampleResume, header: { ...exampleResume.header, fullName: "Ada Lovelace" } });
   const { container, unmount } = await renderPreview();

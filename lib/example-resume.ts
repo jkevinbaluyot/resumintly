@@ -133,3 +133,8 @@ export const exampleResume: Resume = {
     ],
   },
 };
+
+/** Returns a fresh copy of `exampleResume`, so a change to it can't reach the shared example. */
+export function createExampleResume(): Resume {
+  return structuredClone(exampleResume);
+}
