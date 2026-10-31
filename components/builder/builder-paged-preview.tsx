@@ -1,10 +1,21 @@
 "use client";
 
-import { Previewer } from "pagedjs";
+import { Handler, Previewer, registerHandlers } from "pagedjs";
 import { useEffect, useRef, useState } from "react";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
+import { keepTogether } from "@/lib/keep-together";
 import type { Resume } from "@/lib/resume-schema";
+
+/** Keeps entries and sections that fit on a page from being split across pages. */
+class KeepTogether extends Handler {
+  onOverflow(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly) {
+    return keepTogether(overflow, rendered, bounds);
+  }
+}
+
+// Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
+registerHandlers(KeepTogether);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
@@ -12,16 +23,58 @@ export type BuilderPagedPreviewProps = {
   createPreviewer?: () => Previewer;
 };
 
+// The page's margins, in mm, and the content box they leave on an A4 page.
+const margin = { top: 17, side: 19, bottom: 16 };
+const contentWidthMm = 210 - 2 * margin.side;
+const contentHeightMm = 297 - margin.top - margin.bottom;
+
 // Only the page rules, passed as text, so Paged.js neither fetches nor parses the app's
 // Tailwind stylesheets; the pages still pick up their utility classes from the document.
-// Each sheet the template draws (an <article>) is a whole page with its own margins, so
-// Paged.js starts every sheet but the first on a new page.
-const pageCss = "@page { size: A4; margin: 0; } article + article { break-before: page; }";
+// A4 pages with the resume's margins and a "page / pages" footer 8mm above the bottom edge.
+// Paged.js reads break-inside from the computed style, but "avoid" before or after a
+// block only from the rules it is given, so the heading utility is repeated here.
+const pageCss = `
+@page {
+  size: A4;
+  margin: ${margin.top}mm ${margin.side}mm ${margin.bottom}mm;
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 6.5pt;
+    color: var(--ink-muted);
+    vertical-align: bottom;
+    padding-bottom: 8mm;
+  }
+}
+.break-after-avoid { break-after: avoid; }
+`;
 
 /** Milliseconds without edits before the pages are split again. */
 const REPAGINATE_DELAY_MS = 300;
 
 const createPagedPreviewer = () => new Previewer();
+
+/**
+ * Lets the `break-inside: avoid` blocks in `content` that are taller than a page break
+ * inside, measured once at the page's width inside `measureIn`. Paged.js lays a page out a
+ * piece at a time, and while such a block is only partly laid out it still fits, so the
+ * browser would move it whole to the next page and leave a gap where it started.
+ */
+function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position: absolute; visibility: hidden; width: ${contentWidthMm}mm`;
+  const page = document.createElement("div");
+  page.style.height = `${contentHeightMm}mm`;
+  probe.append(page, content);
+  measureIn.append(probe);
+  const pageHeight = page.getBoundingClientRect().height;
+  for (const block of content.querySelectorAll<HTMLElement>("*")) {
+    if (window.getComputedStyle(block).breakInside === "avoid" && block.getBoundingClientRect().height > pageHeight) {
+      block.style.breakInside = "auto";
+    }
+  }
+  content.remove();
+  probe.remove();
+}
 
 /** Removes a paginator's pages, their observers and listeners, and its page styles. */
 function tearDown(previewer: Previewer) {
@@ -64,9 +117,15 @@ function createPaginator(
     // A copy, because Paged.js marks up and splits the content it is given.
     const content = document.createElement("div");
     content.append(template.cloneNode(true));
+    releaseTallBlocks(content, pages);
     const previewer = createPreviewer();
     try {
-      await previewer.preview(content, [{ [window.location.href]: pageCss }], pages);
+      const flow = await previewer.preview(content, [{ [window.location.href]: pageCss }], pages);
+      // Named like the toolbar's counter, so each page can be found and told apart.
+      flow.pages.forEach((page, index) => {
+        page.element.setAttribute("role", "article");
+        page.element.setAttribute("aria-label", `Page ${index + 1} of ${flow.pages.length}`);
+      });
       return previewer;
     } catch {
       tearDown(previewer);
@@ -153,11 +212,19 @@ export function BuilderPagedPreview({ resume, createPreviewer = createPagedPrevi
 
   return (
     <div>
-      <div ref={sourceRef} hidden={paginated}>
-        <HarvardTemplate resume={resume} />
+      {/* Until the first pages are ready, the unsplit resume shows on one A4 sheet with the
+          pages' margins; then it is hidden, so it isn't read out twice. */}
+      <div hidden={paginated} className="min-h-[297mm] w-[210mm] bg-paper px-[19mm] pt-[17mm] pb-[16mm]">
+        <div ref={sourceRef}>
+          <HarvardTemplate resume={resume} />
+        </div>
       </div>
-      {/* Paged.js adds its pages area as the only child; this spaces its pages apart on screen. */}
-      <div ref={pagesRef} className="[&>div]:flex [&>div]:flex-col [&>div]:gap-[6mm] print:[&>div]:gap-0" />
+      {/* Paged.js adds its pages area as the only child, and the A4 pages in it; this spaces
+          the pages apart on screen, on paper that prints. */}
+      <div
+        ref={pagesRef}
+        className="[print-color-adjust:exact] [&>div]:flex [&>div]:flex-col [&>div]:gap-[6mm] print:[&>div]:gap-0 [&>div>div]:bg-paper"
+      />
     </div>
   );
 }

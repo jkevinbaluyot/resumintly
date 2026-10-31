@@ -4,7 +4,6 @@ import { HarvardExperience } from "@/components/harvard-template/harvard-experie
 import { HarvardHeader } from "@/components/harvard-template/harvard-header";
 import { HarvardReferences } from "@/components/harvard-template/harvard-references";
 import { HarvardSection } from "@/components/harvard-template/harvard-section";
-import { HarvardSheet } from "@/components/harvard-template/harvard-sheet";
 import { HarvardSkills } from "@/components/harvard-template/harvard-skills";
 import type { Resume, SectionKey } from "@/lib/resume-schema";
 import {
@@ -45,30 +44,24 @@ const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
 };
 
 /**
- * The Harvard resume template for `resume`. Read-only: it takes everything from the
- * resume and reports no events. The accent is passed down as the `--resume-accent`
- * CSS variable, because `--accent` is the app's own colour.
+ * The Harvard resume template for `resume`, as one continuous flow: the header, the body
+ * sections in their order, then References. The preview splits it into A4 pages. Read-only:
+ * it takes everything from the resume and reports no events. The accent is passed down as
+ * the `--resume-accent` CSS variable, because `--accent` is the app's own colour.
  */
 export function HarvardTemplate({ resume }: HarvardTemplateProps) {
   const style = { "--resume-accent": resume.settings.accentColor } as CSSProperties;
-  // Static split until real pagination: the body sections on the first sheet, References on the second.
-  const references = showReferences(resume);
-  const pageCount = references ? 2 : 1;
 
   return (
-    <div style={style} className="flex flex-col gap-[6mm] font-sans [print-color-adjust:exact] print:gap-0">
-      <HarvardSheet page={1} pageCount={pageCount}>
-        <HarvardHeader header={resume.header} />
-        {bodySections(resume).map((key) => bodySection[key](resume))}
-      </HarvardSheet>
-      {references && (
-        <HarvardSheet page={2} pageCount={pageCount}>
-          <HarvardSection title="References">
-            <HarvardReferences
-              references={{ ...resume.references, items: visibleReferences(resume.references.items) }}
-            />
-          </HarvardSection>
-        </HarvardSheet>
+    <div style={style} className="font-sans text-[10pt] leading-[1.5] text-ink [print-color-adjust:exact]">
+      <HarvardHeader header={resume.header} />
+      {bodySections(resume).map((key) => bodySection[key](resume))}
+      {showReferences(resume) && (
+        <HarvardSection title="References">
+          <HarvardReferences
+            references={{ ...resume.references, items: visibleReferences(resume.references.items) }}
+          />
+        </HarvardSection>
       )}
     </div>
   );

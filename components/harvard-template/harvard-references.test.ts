@@ -37,9 +37,9 @@ test("with references.mode full, References lists every reference", async () => 
   await unmount();
 });
 
-test("the sheets keep the footers 1 / 2 and 2 / 2 with references on request", async () => {
+test("with references on request, References still shows last", async () => {
   const { container, unmount } = await renderTemplate(harvardOnRequestFixture);
-  assert.deepEqual([...container.querySelectorAll("article footer")].map(textOf), ["1 / 2", "2 / 2"]);
+  assert.equal(textOf([...container.querySelectorAll("h2")].at(-1) ?? null), "References");
   await unmount();
 });
 
@@ -51,11 +51,10 @@ test("with references on request and no entries, References still shows the on-r
   await unmount();
 });
 
-test("hidden References on request drop their sheet and the on-request line", async () => {
+test("hidden References on request drop their section and the on-request line", async () => {
   const resume = { ...harvardOnRequestFixture, references: { ...harvardOnRequestFixture.references, visible: false } };
   const { container, unmount } = await renderTemplate(resume);
   assert.ok(![...container.querySelectorAll("h2")].some((heading) => textOf(heading) === "References"));
   assert.ok(!(container.textContent ?? "").includes("References available upon request."));
-  assert.deepEqual([...container.querySelectorAll("article footer")].map(textOf), ["1 / 1"]);
   await unmount();
 });

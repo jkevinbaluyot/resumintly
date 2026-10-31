@@ -165,13 +165,29 @@ test("a blank or whitespace-only reference field leaves no stray separator", asy
   await unmount();
 });
 
-test("Summary to Skills show on sheet 1 and References on sheet 2", async () => {
+// The section headings in the order they show.
+const headingsOf = (container: HTMLElement) => [...container.querySelectorAll("h2")].map(textOf);
+
+test("the header, Summary to Skills and References show in one flow, for the preview to split into pages", async () => {
   const { container, unmount } = await renderTemplate(exampleResume);
-  const sheets = [...container.querySelectorAll("article")];
+  const root = container.firstElementChild;
+  assert.ok(root instanceof window.HTMLElement, "the template rendered nothing");
   assert.deepEqual(
-    sheets.map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
-    [["Summary", "Education", "Experience", "Skills"], ["References"]],
+    [...root.children].map((child) => (child.tagName === "HEADER" ? "header" : textOf(child.querySelector("h2")))),
+    ["header", "Summary", "Education", "Experience", "Skills", "References"],
   );
+  // The pages, their margins and footers are drawn by the preview, not the template.
+  assert.equal(container.querySelector("article, footer"), null, "the template draws its own sheets");
+  await unmount();
+});
+
+test("the resume body is Roboto 10pt with 1.5 line height in black ink", async () => {
+  const { container, unmount } = await renderTemplate(exampleResume);
+  const root = container.firstElementChild;
+  assert.ok(root instanceof window.HTMLElement, "the template rendered nothing");
+  for (const utility of ["font-sans", "text-[10pt]", "leading-[1.5]", "text-ink"]) {
+    assert.ok(root.classList.contains(utility), `the resume root has no ${utility}`);
+  }
   await unmount();
 });
 
@@ -179,10 +195,7 @@ test("the body sections follow settings.sectionOrder, with References last", asy
   const sectionOrder = ["skills", "experience", "education", "summary"] satisfies SectionKey[];
   const resume = { ...exampleResume, settings: { ...exampleResume.settings, sectionOrder } };
   const { container, unmount } = await renderTemplate(resume);
-  assert.deepEqual(
-    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
-    [["Skills", "Experience", "Education", "Summary"], ["References"]],
-  );
+  assert.deepEqual(headingsOf(container), ["Skills", "Experience", "Education", "Summary", "References"]);
   await unmount();
 });
 
@@ -198,19 +211,6 @@ test("section headings are uppercase Fjalla One in the accent with an accent rul
   await unmount();
 });
 
-test("the sheets are A4 with the page footers 1 / 2 and 2 / 2", async () => {
-  const { container, unmount } = await renderTemplate(exampleResume);
-  const sheets = [...container.querySelectorAll("article")];
-  assert.equal(sheets.length, 2, "the template should show two sheets");
-  sheets.forEach((sheet, index) => {
-    for (const utility of ["w-[210mm]", "h-[297mm]"]) {
-      assert.ok(sheet.classList.contains(utility), `sheet ${index + 1} has no ${utility}`);
-    }
-    assert.equal(textOf(sheet.querySelector("footer")), `${index + 1} / 2`);
-  });
-  await unmount();
-});
-
 test("a hidden or empty body section does not show", async () => {
   const resume = {
     ...exampleResume,
@@ -218,24 +218,17 @@ test("a hidden or empty body section does not show", async () => {
     experience: { ...exampleResume.experience, visible: false },
   };
   const { container, unmount } = await renderTemplate(resume);
-  assert.deepEqual(
-    [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
-    [["Education", "Skills"], ["References"]],
-  );
+  assert.deepEqual(headingsOf(container), ["Education", "Skills", "References"]);
   await unmount();
 });
 
-test("hidden or empty References drop their sheet, leaving the footer 1 / 1", async () => {
+test("hidden or empty References do not show", async () => {
   for (const references of [
     { ...exampleResume.references, visible: false },
     { ...exampleResume.references, items: [] },
   ]) {
     const { container, unmount } = await renderTemplate({ ...exampleResume, references });
-    assert.deepEqual(
-      [...container.querySelectorAll("article")].map((sheet) => [...sheet.querySelectorAll("h2")].map(textOf)),
-      [["Summary", "Education", "Experience", "Skills"]],
-    );
-    assert.deepEqual([...container.querySelectorAll("article footer")].map(textOf), ["1 / 1"]);
+    assert.deepEqual(headingsOf(container), ["Summary", "Education", "Experience", "Skills"]);
     await unmount();
   }
 });

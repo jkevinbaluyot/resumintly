@@ -75,11 +75,11 @@ test("the preview shows the store's name in its accent colour and the contact li
   const contact = container.querySelector("header p");
   assert.ok(contact, "the preview has no contact line");
   assert.equal(textOf(contact), "ada@example.com · +44 20 7946 0000 · London");
-  // The contact line takes its colour from the nearest coloured ancestor: the sheet's black ink.
+  // The contact line takes its colour from the nearest coloured ancestor: the resume's black ink.
   const coloured = contact.closest('[class*="text-ink"], [class*="text-resume-accent"]');
   assert.ok(coloured, "the contact line has no colour");
   assert.match(coloured.className, /\btext-ink\b/, "the contact line is not black");
-  assert.equal(coloured.tagName, "ARTICLE", "the contact line should inherit the sheet's colour");
+  assert.equal(coloured, templateRoot(container), "the contact line should inherit the resume's colour");
   await unmount();
 });
 

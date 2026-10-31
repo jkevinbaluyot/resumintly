@@ -5,10 +5,16 @@ declare module "pagedjs" {
   /** Stylesheets passed as text, keyed by the URL their relative links resolve against. */
   export type PagedStylesheet = { [url: string]: string };
 
+  /** One rendered page. Source: chunker/page.js. */
+  export type Page = {
+    /** The page's `div.pagedjs_page`. */
+    element: HTMLElement;
+  };
+
   /** Splits content into pages inside `renderTo`, in a `div.pagedjs_pages`. */
   export class Chunker {
-    /** The pages rendered so far. */
-    pages: unknown[];
+    /** The pages rendered so far, in order. */
+    pages: Page[];
     /** How many pages were rendered. */
     total: number;
     /** Removes the pages and their resize observers and listeners. */
@@ -22,6 +28,23 @@ declare module "pagedjs" {
     /** Removes the inserted page styles. */
     destroy(): void;
   }
+
+  /**
+   * A layout hook set: a subclass's methods named after hooks (e.g. `onOverflow`) run on
+   * every split. Source: modules/handler.js, chunker/layout.js.
+   */
+  export class Handler {
+    constructor(chunker: Chunker, polisher: Polisher, caller: unknown);
+    /**
+     * Runs as a page is laid out: `overflow` runs from where the page breaks to the end of
+     * `rendered`, within the page's content box `bounds`, and is undefined when the content
+     * fits. Returning a range breaks there instead.
+     */
+    onOverflow?(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly): Range | undefined;
+  }
+
+  /** Adds handlers for every later split. Module-wide: register each handler once. */
+  export function registerHandlers(...handlers: (typeof Handler)[]): void;
 
   export class Previewer {
     chunker: Chunker;

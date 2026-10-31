@@ -2,7 +2,7 @@ import { after, afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Previewer } from "pagedjs";
+import type { Chunker, PagedStylesheet, Previewer } from "pagedjs";
 import { act, createElement, type FunctionComponent, type ReactNode } from "react";
 import type { Resume } from "../../lib/resume-schema.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -44,16 +44,17 @@ afterEach(() => {
 after(closeDom);
 
 /**
- * A stand-in for Paged.js, which can't lay out pages in jsdom. Each run draws one page
- * holding the name it was given, and records that name. With `hold`, runs wait for
- * `release()`; with `fail`, they reject.
+ * A stand-in for Paged.js, which can't lay out pages in jsdom. Each run draws `pageCount`
+ * pages holding the name it was given, and records that name and the stylesheets it was
+ * given. With `hold`, runs wait for `release()`; with `fail`, they reject.
  */
-function createFakePaginator({ hold = false, fail = false } = {}) {
+function createFakePaginator({ hold = false, fail = false, pageCount = 1 } = {}) {
   const runs: string[] = [];
+  const stylesheets: PagedStylesheet[][] = [];
   const waiting: (() => void)[] = [];
   const createPreviewer = (): Previewer => {
     let area: HTMLElement | undefined;
-    const chunker = {
+    const chunker: Chunker = {
       pages: [],
       total: 0,
       removePages: () => area?.replaceChildren(),
@@ -62,25 +63,29 @@ function createFakePaginator({ hold = false, fail = false } = {}) {
     return {
       chunker,
       polisher: { destroy: () => {} },
-      preview: async (content, _stylesheets, renderTo) => {
+      preview: async (content, sheets, renderTo) => {
         const name = textOf(content.querySelector("header h1"));
         runs.push(name);
+        stylesheets.push(sheets);
         area = document.createElement("div");
         area.className = "pagedjs_pages";
-        const page = document.createElement("div");
-        page.className = "pagedjs_page";
-        page.append(name);
-        area.append(page);
+        for (let index = 0; index < pageCount; index += 1) {
+          const element = document.createElement("div");
+          element.className = "pagedjs_page";
+          element.append(name);
+          area.append(element);
+          chunker.pages.push({ element });
+        }
         renderTo.append(area);
         if (hold) await new Promise<void>((resolve) => waiting.push(resolve));
         if (fail) throw new Error("layout failed");
-        chunker.total = 1;
+        chunker.total = pageCount;
         return chunker;
       },
     };
   };
   const release = () => waiting.splice(0).forEach((resolve) => resolve());
-  return { runs, createPreviewer, release };
+  return { runs, stylesheets, createPreviewer, release };
 }
 
 // Lets the pagination's promises settle; setImmediate isn't mocked.
@@ -193,4 +198,107 @@ test("unmounting drops a pending re-split and removes the pages", async () => {
   await wait(1000);
   assert.equal(paginator.runs.length, 1);
   assert.equal(pagesAreas(container).length, 0);
+});
+
+// The page rules the preview gives Paged.js, as one string.
+const pageRules = (sheets: PagedStylesheet[]) => sheets.flatMap((sheet) => Object.values(sheet)).join("\n");
+
+test("the pages are A4, with the resume's margins and a 'page / pages' footer", async () => {
+  const paginator = createFakePaginator();
+  const { unmount } = await renderPagedPreview(paginator.createPreviewer);
+
+  const [sheets] = paginator.stylesheets;
+  assert.ok(sheets, "the preview gave Paged.js no stylesheets");
+  const css = pageRules(sheets);
+  const page = css.match(/@page\s*\{([\s\S]*)\}/)?.[1] ?? "";
+  assert.match(page, /size:\s*A4\s*;/, "the pages are not A4");
+  assert.match(page, /margin:\s*17mm 19mm 16mm\s*;/, "the pages don't have the resume's margins");
+  const footer = page.match(/@bottom-center\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(footer, /content:\s*counter\(page\) " \/ " counter\(pages\)/, "the footer is not 'page / pages'");
+  assert.match(footer, /font-size:\s*6\.5pt/, "the footer is not 6.5pt");
+  assert.match(footer, /color:\s*var\(--ink-muted\)/, "the footer is not in the muted ink");
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, "the page rules hard-code a colour");
+  // Paged.js only honours "avoid" breaks before or after a block from the rules it is given.
+  assert.match(css, /\.break-after-avoid\s*\{\s*break-after:\s*avoid/, "headings can end a page");
+  await unmount();
+});
+
+test("each page is named 'Page n of N' and the resume it was split from is hidden", async () => {
+  const paginator = createFakePaginator({ pageCount: 3 });
+  const { container, unmount } = await renderPagedPreview(paginator.createPreviewer);
+
+  const pages = [...container.querySelectorAll(".pagedjs_page")];
+  assert.deepEqual(
+    pages.map((page) => [page.getAttribute("role"), page.getAttribute("aria-label")]),
+    [
+      ["article", "Page 1 of 3"],
+      ["article", "Page 2 of 3"],
+      ["article", "Page 3 of 3"],
+    ],
+  );
+  // Only the pages are read out, not the resume a second time.
+  const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
+  assert.ok(source, "the resume the pages were split from is gone");
+  assert.ok(source.closest("[hidden]"), "the resume the pages were split from still shows");
+  await unmount();
+});
+
+test("until the first pages are ready, the resume shows on a blank A4 sheet", async () => {
+  const paginator = createFakePaginator({ hold: true });
+  const { container, unmount } = await renderPagedPreview(paginator.createPreviewer);
+
+  const sheet = container.querySelector("header h1")?.closest(".bg-paper");
+  assert.ok(sheet, "the resume shows on no sheet");
+  for (const utility of ["w-[210mm]", "min-h-[297mm]", "px-[19mm]", "pt-[17mm]", "pb-[16mm]"]) {
+    assert.ok(sheet.classList.contains(utility), `the sheet has no ${utility}`);
+  }
+  assert.equal(sheet.closest("[hidden]"), null, "the sheet is hidden");
+  paginator.release();
+  await settle();
+  await unmount();
+});
+
+test("a section taller than a page may break inside, so it starts where it falls; shorter blocks may not", async () => {
+  // jsdom has no Tailwind and lays nothing out: add the avoid rule and make Experience taller than a page.
+  const style = document.createElement("style");
+  style.textContent = ".break-inside-avoid { break-inside: avoid; }";
+  document.head.append(style);
+  const rect = window.HTMLElement.prototype.getBoundingClientRect;
+  window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const tall = this.tagName === "SECTION" && textOf(this.querySelector("h2")) === "Experience";
+    return { ...rect.call(this), height: tall ? 2000 : 1000 };
+  };
+  let content: Element | undefined;
+  const paginator = createFakePaginator();
+  const createPreviewer = () => {
+    const previewer = paginator.createPreviewer();
+    const preview = previewer.preview.bind(previewer);
+    previewer.preview = (given, sheets, renderTo) => {
+      content = given;
+      return preview(given, sheets, renderTo);
+    };
+    return previewer;
+  };
+  try {
+    const { unmount } = await renderPagedPreview(createPreviewer);
+    assert.ok(content, "nothing was split");
+    const breakInside = Object.fromEntries(
+      [...content.querySelectorAll("section")].map((section) => [
+        textOf(section.querySelector("h2")),
+        window.getComputedStyle(section).breakInside,
+      ]),
+    );
+    assert.deepEqual(breakInside, {
+      Summary: "avoid",
+      Education: "avoid",
+      Experience: "auto",
+      Skills: "avoid",
+      References: "avoid",
+    });
+    assert.equal(content.isConnected, false, "the measured copy was left in the document");
+    await unmount();
+  } finally {
+    window.HTMLElement.prototype.getBoundingClientRect = rect;
+    style.remove();
+  }
 });
