@@ -58,8 +58,8 @@ test("the zoom buttons are named Zoom out and Zoom in and sit around the percent
   const [zoomOut, zoomIn] = buttons;
   assert.ok(zoomOut.querySelector("svg.lucide-minus"), "Zoom out has no minus icon");
   assert.ok(zoomIn.querySelector("svg.lucide-plus"), "Zoom in has no plus icon");
-  const percent = [...container.querySelectorAll("p")].find((element) => textOf(element) === "76%");
-  assert.ok(percent, "no 76% label");
+  const percent = container.querySelector("p[aria-live]");
+  assert.ok(percent, "no zoom percentage");
   assert.ok(zoomOut.compareDocumentPosition(percent) & window.Node.DOCUMENT_POSITION_FOLLOWING, "− is not before 76%");
   assert.ok(percent.compareDocumentPosition(zoomIn) & window.Node.DOCUMENT_POSITION_FOLLOWING, "+ is not after 76%");
   await unmount();
@@ -91,10 +91,16 @@ test("a one-page resume still shows the counter as Page 1 of 1", async () => {
   await unmount();
 });
 
-test("the zoom percentage is a polite live region, so a change is announced", async () => {
+test("the zoom percentage is a polite live region, announced whole as Zoom 76%", async () => {
   const { container, unmount } = await renderToolbar(previewToolbarFixture);
-  const percent = [...container.querySelectorAll("p")].find((element) => textOf(element) === "76%");
-  assert.ok(percent, "no 76% label");
+  const percent = container.querySelector("p[aria-live]");
+  assert.ok(percent, "no zoom percentage");
   assert.equal(percent.getAttribute("aria-live"), "polite");
+  // Without aria-atomic, a change would announce only the new number, not the "Zoom" before it.
+  assert.equal(percent.getAttribute("aria-atomic"), "true");
+  assert.equal(textOf(percent), "Zoom 76%");
+  const label = percent.querySelector("span.sr-only");
+  assert.ok(label, "the Zoom prefix is not screen-reader only");
+  assert.equal(textOf(label), "Zoom");
   await unmount();
 });

@@ -352,7 +352,8 @@ const previewToolbar = () => {
 
 test("/builder preview toolbar shows the chip, then Page 1 of 2, −, 76%, + above the sheet", () => {
   const toolbar = previewToolbar();
-  assert.equal(textOf(toolbar), "Read-only preview · A4 Page 1 of 2 76%");
+  // "Zoom" is screen-reader only, so the live region is announced as "Zoom 76%".
+  assert.equal(textOf(toolbar), "Read-only preview · A4 Page 1 of 2 Zoom 76%");
   assert.match(toolbar, /lucide-eye\b/, "the chip has no eye icon");
   const buttons = [...toolbar.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => html);
   assert.equal(buttons.length, 2, "the toolbar should have two buttons");
