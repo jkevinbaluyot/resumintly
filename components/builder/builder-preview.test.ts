@@ -13,9 +13,14 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 const componentsDir = join(import.meta.dirname, "..");
 const templateDir = join(componentsDir, "harvard-template");
 
-// The preview, the store provider and the template components it renders.
+// jsdom lays nothing out, so Paged.js can't paginate here: the fonts never finish loading,
+// and the preview keeps showing the template it would paginate.
+Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => {}) } });
+
+// The preview, the paginator it loads, the store provider and the template components.
 const modules = await loadComponents([
   join(import.meta.dirname, "builder-preview.tsx"),
+  join(import.meta.dirname, "builder-paged-preview.tsx"),
   join(componentsDir, "resume-store-provider.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
@@ -39,6 +44,13 @@ const saveResume = (resume: Resume) =>
 // Renders the preview inside the store provider, after the saved resume is read back.
 const renderPreview = () => render(createElement(ResumeStoreProvider, null, createElement(BuilderPreview)));
 
+// The template's root, which carries the resume's accent.
+const templateRoot = (container: HTMLElement) => {
+  const root = container.querySelector("[style*='--resume-accent']");
+  assert.ok(root instanceof window.HTMLElement, "the preview rendered no template");
+  return root;
+};
+
 test("the preview shows the store's name in its accent colour and the contact line in black", async () => {
   saveResume({
     ...exampleResume,
@@ -53,9 +65,7 @@ test("the preview shows the store's name in its accent colour and the contact li
   });
   const { container, unmount } = await renderPreview();
 
-  const root = container.firstElementChild;
-  assert.ok(root instanceof window.HTMLElement, "the preview rendered nothing");
-  assert.equal(root.style.getPropertyValue("--resume-accent"), "#7A1F1F");
+  assert.equal(templateRoot(container).style.getPropertyValue("--resume-accent"), "#7A1F1F");
 
   const name = container.querySelector("header h1");
   assert.ok(name, "the preview has no name");
@@ -120,7 +130,7 @@ test("the preview shows the example resume when nothing is saved", async () => {
   const { container, unmount } = await renderPreview();
   assert.equal(textOf(container.querySelector("header h1")), "Alex Rivera");
   assert.equal(
-    (container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"),
+    templateRoot(container).style.getPropertyValue("--resume-accent"),
     exampleResume.settings.accentColor,
   );
   // After unmount, which writes any pending save.
@@ -165,7 +175,7 @@ for (const [label, raw] of [
     assert.equal(textOf(container.querySelector("header h1")), "");
     assert.equal(container.querySelector("h2"), null, "the empty resume shows a section");
     assert.equal(
-      (container.firstElementChild as HTMLElement).style.getPropertyValue("--resume-accent"),
+      templateRoot(container).style.getPropertyValue("--resume-accent"),
       createEmptyResume().settings.accentColor,
     );
     assert.ok(!(container.textContent ?? "").includes(exampleResume.header.fullName), "the example shows");
