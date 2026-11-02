@@ -9,6 +9,8 @@ declare module "pagedjs" {
   export type Page = {
     /** The page's `div.pagedjs_page`. */
     element: HTMLElement;
+    /** Holds the page's content; a blank page Paged.js adds has none. */
+    wrapper?: HTMLElement;
     /** Stops the page's resize observer and scroll listener. */
     removeListeners(): void;
   };
@@ -56,6 +58,10 @@ declare module "pagedjs" {
      * fits. Returning a range breaks there instead.
      */
     onOverflow?(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly): Range | undefined;
+    /** Runs before a split parses `content`, the element it was given to paginate. */
+    beforeParsed?(content: Element): void;
+    /** Runs when a split has laid out all its `pages`. Throwing rejects the split's `preview()`. */
+    afterRendered?(pages: Page[]): void;
     /** Runs as a page's layout starts, into `wrapper`, from the break `breakToken`. */
     onPageLayout?(wrapper: Element, breakToken: unknown, layout: Layout): void;
     /** Runs once a page is laid out and is listening for resizes. */

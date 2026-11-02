@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
+import { hasSameText } from "@/lib/has-same-text";
 import { keepTogether } from "@/lib/keep-together";
 import { PAGE_MARGIN_MM as margin, releaseTallBlocks } from "@/lib/release-tall-blocks";
 import type { Resume } from "@/lib/resume-schema";
@@ -46,8 +47,26 @@ class StopResizeHandling extends Handler {
   }
 }
 
+/**
+ * Fails a split whose pages don't hold the text they were split from. When a page can't advance,
+ * Paged.js logs it and ends the split normally, or skips ahead, so `preview()` resolves with text
+ * missing or repeated (chunker/layout.js, chunker/chunker.js). Throwing here makes it reject.
+ */
+class CheckText extends Handler {
+  private sourceText = "";
+
+  beforeParsed(content: Element) {
+    this.sourceText = content.textContent;
+  }
+
+  afterRendered(pages: Page[]) {
+    const pagesText = pages.map((page) => page.wrapper?.textContent ?? "").join("");
+    if (!hasSameText(this.sourceText, pagesText)) throw new Error("The pages don't match the resume");
+  }
+}
+
 // Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
-registerHandlers(KeepTogether, StopResizeHandling);
+registerHandlers(KeepTogether, StopResizeHandling, CheckText);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
@@ -104,8 +123,9 @@ type Paginator = {
  * Splits a copy of `source`'s content into pages inside `pages`, one split at a time. A
  * split can't be stopped (Paged.js's `chunker.stop()` doesn't abort), so when the resume
  * changes during one, it runs to the end, its pages are removed and the latest resume is
- * split. A failed split is removed and the last good pages stay. A split's pages stay hidden
- * until it ends and they replace the last ones. `root` has `data-outdated` from each edit until
+ * split. A split's pages stay hidden until it ends and they replace the last ones. A failed
+ * split is removed, and if it was of the latest edit the last pages go too, as they no longer
+ * match the resume, and `onFailed` shows the source. `root` has `data-outdated` from each edit until
  * pages of the latest resume show, so printing, which can't wait for a split, uses the source.
  */
 function createPaginator(
@@ -114,6 +134,7 @@ function createPaginator(
   pages: HTMLElement,
   createPreviewer: () => Previewer,
   onPaginated: (pageCount: number) => void,
+  onFailed: () => void,
 ): Paginator {
   // Bumped by every request, so a split knows whether the resume changed while it ran.
   let generation = 0;
@@ -170,6 +191,10 @@ function createPaginator(
           shown = previewer;
           if (editsSplit === edits) root.removeAttribute("data-outdated");
           onPaginated(previewer.chunker.pages.length);
+        } else if (editsSplit === edits) {
+          if (shown) tearDown(shown);
+          shown = undefined;
+          onFailed();
         }
         break;
       }
@@ -208,7 +233,8 @@ function createPaginator(
 /**
  * The resume split into A4 pages by Paged.js. React renders the template into a source
  * node; once the fonts are ready a copy of it is paginated into a node React doesn't own,
- * and again 300 ms after edits stop. Until the first pages are ready the source itself shows.
+ * and again 300 ms after edits stop. Until the first pages are ready, and after a split of
+ * the latest edit fails, the source itself shows.
  */
 export function BuilderPagedPreview({
   resume,
@@ -226,13 +252,15 @@ export function BuilderPagedPreview({
     flushSync(() => setPaginated(true));
     onPageCountChange?.(pageCount);
   });
+  // Right away, as the pages are already gone: the preview mustn't paint empty.
+  const handleFailed = useEffectEvent(() => flushSync(() => setPaginated(false)));
 
   useEffect(() => {
     const root = rootRef.current;
     const source = sourceRef.current;
     const pages = pagesRef.current;
     if (!root || !source || !pages) return;
-    const paginator = createPaginator(root, source, pages, createPreviewer, handlePaginated);
+    const paginator = createPaginator(root, source, pages, createPreviewer, handlePaginated, handleFailed);
     paginatorRef.current = paginator;
     return () => {
       paginator.dispose();

@@ -303,7 +303,15 @@ async function rejectionsDuring(check: () => Promise<void>) {
   return rejections;
 }
 
-test("a paginator that can't be made rejects nothing and keeps the last good pages", async () => {
+/** Asserts that the latest resume shows unsplit on screen, with no pages beside it. */
+function assertResumeShowsUnsplit(container: HTMLElement, name: string) {
+  assert.equal(container.querySelectorAll(".pagedjs_page").length, 0, "outdated pages still show");
+  const source = container.querySelector("header h1");
+  assert.equal(textOf(source), name);
+  assert.equal(source?.closest(".hidden"), null, "the resume is hidden");
+}
+
+test("a paginator that can't be made rejects nothing and shows the latest resume instead of outdated pages", async () => {
   const paginator = createFakePaginator();
   let broken = false;
   const createPreviewer = () => {
@@ -315,20 +323,46 @@ test("a paginator that can't be made rejects nothing and keeps the last good pag
     broken = true;
     await type("Ada");
     await wait(300);
-    assert.equal(textOf(container.querySelector(".pagedjs_page")), "Alex Rivera");
-    assert.equal(pagesAreas(container).length, 1);
+    assertResumeShowsUnsplit(container, "Ada");
+    assert.equal(pagesAreas(container).length, 0);
 
     // A later split still runs.
     broken = false;
     await type("Grace");
     await wait(300);
     assert.equal(textOf(container.querySelector(".pagedjs_page")), "Grace");
+    assert.ok(
+      [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"))?.closest(".hidden"),
+      "the resume still shows beside its pages",
+    );
     await unmount();
   });
   assert.deepEqual(rejections, []);
 });
 
-test("a failure while measuring rejects nothing, leaves no measuring node and keeps the last good pages", async () => {
+test("a split that fails with a further edit pending keeps the pages until that edit's split", async () => {
+  const good = createFakePaginator();
+  const failing = createFakePaginator({ hold: true, fail: true });
+  let splits = 0;
+  const createPreviewer = () => {
+    splits += 1;
+    return splits === 2 ? failing.createPreviewer() : good.createPreviewer();
+  };
+  const { container, type, unmount } = await renderPagedPreview(createPreviewer);
+
+  await type("Ada");
+  await wait(300);
+  await type("Grace");
+  failing.release();
+  await settle();
+  assert.equal(textOf(container.querySelector(".pagedjs_page")), "Alex Rivera", "the pages left before the next split");
+
+  await wait(300);
+  assert.equal(textOf(container.querySelector(".pagedjs_page")), "Grace");
+  await unmount();
+});
+
+test("a failure while measuring rejects nothing, leaves no measuring node and shows the latest resume", async () => {
   const paginator = createFakePaginator();
   const rect = window.HTMLElement.prototype.getBoundingClientRect;
   const rejections = await rejectionsDuring(async () => {
@@ -345,8 +379,8 @@ test("a failure while measuring rejects nothing, leaves no measuring node and ke
       window.HTMLElement.prototype.getBoundingClientRect = rect;
     }
     assert.equal(paginator.runs.length, 1, "a split ran with nothing measured");
-    assert.equal(textOf(container.querySelector(".pagedjs_page")), "Alex Rivera");
-    assert.deepEqual([...pagesNode.children], [...pagesAreas(container)], "the measuring node stayed");
+    assertResumeShowsUnsplit(container, "Ada");
+    assert.deepEqual([...pagesNode.children], [], "the measuring node stayed");
     await unmount();
   });
   assert.deepEqual(rejections, []);

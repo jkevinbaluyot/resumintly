@@ -281,6 +281,19 @@ test("splits overtaken by edits leave nothing behind", async () => {
 });
 
 // Where a split can fail: before it has a pages area, and once it has one.
+// Changes the text of a split's last page as its layout ends, as a page that can't advance does:
+// Paged.js doesn't reject then, it ends the split or skips ahead.
+const changeLastPageText = (previewer: Previewer, change: (wrapper: HTMLElement) => void) => {
+  const chunker = previewer.chunker as Previewer["chunker"] & { render(...args: unknown[]): Promise<unknown> };
+  const render = chunker.render.bind(chunker);
+  chunker.render = async (...args) => {
+    const rendered = await render(...args);
+    const wrapper = chunker.pages.at(-1)?.wrapper;
+    if (wrapper) change(wrapper);
+    return rendered;
+  };
+};
+
 const failures: { when: string; sabotage: (previewer: Previewer) => void }[] = [
   {
     when: "while reading its styles",
@@ -291,30 +304,44 @@ const failures: { when: string; sabotage: (previewer: Previewer) => void }[] = [
     sabotage: (previewer) =>
       Object.assign(previewer.chunker, { loadFonts: () => Promise.reject(new Error("bad layout")) }),
   },
+  {
+    when: "by losing text",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => wrapper.replaceChildren()),
+  },
+  {
+    when: "by repeating text",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => wrapper.append(wrapper.textContent)),
+  },
 ];
 
 for (const { when, sabotage } of failures) {
-  test(`50 splits failing ${when} leave only the last good pages`, async () => {
+  test(`50 splits failing ${when} leave no pages behind, and a later split brings them back`, async () => {
+    const stylesBefore = headStyles();
     let failing = false;
     const { container, counts, edit, finish, unmount } = await renderRealPreview((previewer) => {
       if (failing) sabotage(previewer);
     });
     const pageCount = counts.at(-1);
     assert.ok(pageCount);
-    const styles = headStyles();
-    const nodes = documentNodes();
     const reported = counts.length;
 
     failing = true;
+    await edit("Run 0");
+    await finish();
+    assertNothingLeft(stylesBefore);
+    const nodes = documentNodes();
     for (let run = 1; run <= 50; run += 1) {
       await edit(`Run ${run}`);
       await finish();
-      assert.equal(headStyles(), styles, `the head's styles grew on run ${run}`);
+      assertNothingLeft(stylesBefore);
       assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
     }
 
     assert.equal(counts.length, reported, "a failed split reported a page count");
-    assertOnlyPagesOf(container, pageCount, "Alex Rivera");
+    failing = false;
+    await edit("Back");
+    await finish();
+    assertOnlyPagesOf(container, pageCount, "Back");
     assertNoErrors();
     await unmount();
   });
