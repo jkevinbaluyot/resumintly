@@ -47,13 +47,14 @@ const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
  * The Harvard resume template for `resume`, as one continuous flow: the header, the body
  * sections in their order, then References. The preview splits it into A4 pages. Read-only:
  * it takes everything from the resume and reports no events. The accent is passed down as
- * the `--resume-accent` CSS variable, because `--accent` is the app's own colour.
+ * the `--resume-accent` CSS variable, because `--accent` is the app's own colour. A string
+ * too long for a line (a long URL) wraps anywhere, as the page clips what runs past it.
  */
 export function HarvardTemplate({ resume }: HarvardTemplateProps) {
   const style = { "--resume-accent": resume.settings.accentColor } as CSSProperties;
 
   return (
-    <div style={style} className="font-sans text-[10pt] leading-[1.5] text-ink [print-color-adjust:exact]">
+    <div style={style} className="font-sans text-[10pt] leading-[1.5] text-ink wrap-anywhere [print-color-adjust:exact]">
       <HarvardHeader header={resume.header} />
       {bodySections(resume).map((key) => bodySection[key](resume))}
       {showReferences(resume) && (

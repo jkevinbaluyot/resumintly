@@ -18,6 +18,21 @@ test("HarvardTemplate takes its accent from resume.settings.accentColor", async 
   }
 });
 
+// jsdom has no layout, so the browser check is by hand: a long URL in a header link, bullet or
+// summary must wrap at the page's content width. Unwrapped, the page clips it.
+test("HarvardTemplate wraps strings too long for a line, so the page doesn't clip them", async () => {
+  const { container, unmount } = await renderTemplate(exampleResume);
+  assert.match(container.firstElementChild?.className ?? "", /(^|\s)wrap-anywhere(\s|$)/);
+  // A location or date doesn't shrink, so without a limit a long one squeezes its neighbour to
+  // one letter per line and runs off the page.
+  const rightFields = [...container.querySelectorAll("p.text-right")];
+  assert.ok(rightFields.length > 0, "no right-hand entry fields");
+  for (const field of rightFields) {
+    assert.match(field.className, /(^|\s)max-w-1\/2(\s|$)/, `${textOf(field)} has no width limit`);
+  }
+  await unmount();
+});
+
 test("the Harvard template is presentational: no store, client code or hooks", () => {
   assert.ok(Object.keys(templateSources).length > 0, "no template components found");
   for (const [file, source] of Object.entries(templateSources)) {
