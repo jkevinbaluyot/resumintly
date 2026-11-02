@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { BuilderPreviewBoundary } from "@/components/builder/builder-preview-boundary";
+import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
+import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 
 export type BuilderPreviewProps = {
@@ -22,7 +25,8 @@ const BuilderPagedPreview = dynamic(
 /**
  * The resume preview, drawn from the store's resume. Until the saved resume is read back
  * it shows a blank A4 sheet, which is also the prerendered HTML, so a saved resume never
- * flashes as the empty one.
+ * flashes as the empty one. If the paginator can't load (offline, or a tab left open across a
+ * deploy) the resume shows unsplit, so the rest of the builder keeps working.
  */
 export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
   const resume = useResumeStore((state) => state.resume);
@@ -31,5 +35,15 @@ export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
   if (!hydrated) {
     return placeholder;
   }
-  return <BuilderPagedPreview resume={resume} onPageCountChange={onPageCountChange} />;
+  return (
+    <BuilderPreviewBoundary
+      fallback={
+        <BuilderResumeSheet>
+          <HarvardTemplate resume={resume} />
+        </BuilderResumeSheet>
+      }
+    >
+      <BuilderPagedPreview resume={resume} onPageCountChange={onPageCountChange} />
+    </BuilderPreviewBoundary>
+  );
 }
