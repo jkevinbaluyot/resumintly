@@ -1,6 +1,6 @@
 "use client";
 
-import { Handler, Previewer, registerHandlers, type Layout } from "pagedjs";
+import { Handler, Previewer, registerHandlers, type Layout, type Page } from "pagedjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
@@ -31,8 +31,20 @@ class KeepTogether extends Handler {
   }
 }
 
+/**
+ * Stops each page's resize handling once it is laid out. It runs when a page's height changes,
+ * which only a zoom does (the preview's, or the print zoom), and does no re-flowing then: a
+ * finished page ignores overflow and nothing handles underflow. All it can do is throw, from a
+ * frame nothing can catch (chunker/page.js, checkUnderflowAfterResize). A re-split handles edits.
+ */
+class StopResizeHandling extends Handler {
+  afterPageLayout(_pageElement: Element, page: Page) {
+    page.removeListeners();
+  }
+}
+
 // Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
-registerHandlers(KeepTogether);
+registerHandlers(KeepTogether, StopResizeHandling);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;

@@ -54,7 +54,7 @@ beforeEach(() => {
     for (let index = 0; index < pageCount; index += 1) {
       const element = document.createElement("div");
       area.append(element);
-      chunker.pages.push({ element });
+      chunker.pages.push({ element, removeListeners: () => {} });
     }
     renderTo.append(area);
     if (failing) throw new Error("layout failed");

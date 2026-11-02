@@ -11,6 +11,8 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 // These tests run the real Paged.js, as what they check is what its teardown leaves behind.
 // jsdom has no layout, so everything fits one page and pages only end at forced breaks.
 const activeObservers = new Set<object>();
+// The most pages seen still watched when another page starts being watched.
+let mostWatched = 0;
 Object.assign(globalThis, {
   Node: window.Node,
   NodeFilter: window.NodeFilter,
@@ -19,6 +21,7 @@ Object.assign(globalThis, {
   // Stands in for jsdom's missing one, to count what each page leaves observed.
   ResizeObserver: class {
     observe() {
+      mostWatched = Math.max(mostWatched, activeObservers.size);
       activeObservers.add(this);
     }
     disconnect() {
@@ -165,12 +168,12 @@ async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
 const headStyles = () => document.head.querySelectorAll("style").length;
 const documentNodes = () => document.getElementsByTagName("*").length;
 
-/** Asserts that one area of `pageCount` pages shows `name`, each with one observer and listener. */
+/** Asserts that one area of `pageCount` pages shows `name`, none of them still watched. */
 function assertOnlyPagesOf(container: HTMLElement, pageCount: number, name: string) {
   assert.equal(container.querySelectorAll(".pagedjs_pages").length, 1, "not one pages area");
   assert.equal(container.querySelectorAll(".pagedjs_page").length, pageCount, "the sheets aren't the page count");
-  assert.equal(activeObservers.size, pageCount, "resize observers outlived their pages");
-  assert.equal(scrollListeners.size, pageCount, "scroll listeners outlived their pages");
+  assert.equal(activeObservers.size, 0, "resize observers outlived their split");
+  assert.equal(scrollListeners.size, 0, "scroll listeners outlived their split");
   assert.equal(textOf(container.querySelector(".pagedjs_page header h1")), name);
 }
 
@@ -213,6 +216,19 @@ test("an entry taller than a page still follows its heading, and what comes afte
     window.HTMLElement.prototype.getBoundingClientRect = rect;
     style.remove();
   }
+});
+
+// As seen in Chrome: a zoom change on finished pages ran Paged.js's resize handling, which
+// threw an uncaught TypeError. A re-split handles edits, so nothing needs it after layout.
+test("a page stops watching for resizes as soon as it is laid out", async () => {
+  mostWatched = 0;
+  const { container, unmount } = await renderRealPreview();
+  assert.ok(container.querySelectorAll(".pagedjs_page").length > 1, "the resume didn't split into several pages");
+  assert.equal(mostWatched, 0, "a page was still watched when the next one was laid out");
+  assert.equal(activeObservers.size, 0, "a finished page is still watched");
+  assert.equal(scrollListeners.size, 0, "a finished page still listens for scrolling");
+  assertNoErrors();
+  await unmount();
 });
 
 test("after 50 re-splits only the last pages remain, and nothing else has grown", async () => {

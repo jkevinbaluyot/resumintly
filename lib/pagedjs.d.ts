@@ -9,6 +9,8 @@ declare module "pagedjs" {
   export type Page = {
     /** The page's `div.pagedjs_page`. */
     element: HTMLElement;
+    /** Stops the page's resize observer and scroll listener. */
+    removeListeners(): void;
   };
 
   /** Splits content into pages inside `renderTo`, in a `div.pagedjs_pages`. */
@@ -56,6 +58,8 @@ declare module "pagedjs" {
     onOverflow?(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly): Range | undefined;
     /** Runs as a page's layout starts, into `wrapper`, from the break `breakToken`. */
     onPageLayout?(wrapper: Element, breakToken: unknown, layout: Layout): void;
+    /** Runs once a page is laid out and is listening for resizes. */
+    afterPageLayout?(pageElement: Element, page: Page, breakToken: unknown): void;
   }
 
   /** Adds handlers for every later split. Module-wide: register each handler once. */

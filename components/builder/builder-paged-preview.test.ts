@@ -76,7 +76,7 @@ function createFakePaginator({ hold = false, fail = false, pageCount = 1 } = {})
           element.className = "pagedjs_page";
           element.append(name);
           area.append(element);
-          chunker.pages.push({ element });
+          chunker.pages.push({ element, removeListeners: () => {} });
         }
         renderTo.append(area);
         if (hold) await new Promise<void>((resolve) => waiting.push(resolve));
