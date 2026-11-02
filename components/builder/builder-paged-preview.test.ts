@@ -341,6 +341,27 @@ test("the page count is reported after each split that shows, not after an outda
   await unmount();
 });
 
+// Checked as the count is reported, with no settling first: a resume hidden only by a later
+// render would paint beside the pages that already show.
+test("the resume is already hidden when the page count is reported", async () => {
+  let isSourceHidden = (): boolean | undefined => undefined;
+  const hiddenWhenReported: (boolean | undefined)[] = [];
+  const paginator = createFakePaginator({ hold: true });
+  const { container, unmount } = await renderPagedPreview(paginator.createPreviewer, () => {
+    hiddenWhenReported.push(isSourceHidden());
+  });
+  isSourceHidden = () => {
+    const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
+    return source && source.closest("[hidden]") !== null;
+  };
+  assert.equal(isSourceHidden(), false, "the resume is hidden before its pages are ready");
+
+  paginator.release();
+  await settle();
+  assert.deepEqual(hiddenWhenReported, [true]);
+  await unmount();
+});
+
 test("unmounting drops a pending re-split and removes the pages", async () => {
   const paginator = createFakePaginator();
   const { container, type, unmount } = await renderPagedPreview(paginator.createPreviewer);
