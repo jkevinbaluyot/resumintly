@@ -238,6 +238,69 @@ test("the pages being split stay hidden and laid out until they replace what sho
   await unmount();
 });
 
+/** Runs `check` with unhandled rejections collected, and returns them. */
+async function rejectionsDuring(check: () => Promise<void>) {
+  const rejections: unknown[] = [];
+  const onRejection = (reason: unknown) => void rejections.push(reason);
+  process.on("unhandledRejection", onRejection);
+  try {
+    await check();
+    await settle();
+  } finally {
+    process.off("unhandledRejection", onRejection);
+  }
+  return rejections;
+}
+
+test("a paginator that can't be made rejects nothing and keeps the last good pages", async () => {
+  const paginator = createFakePaginator();
+  let broken = false;
+  const createPreviewer = () => {
+    if (broken) throw new Error("no paginator");
+    return paginator.createPreviewer();
+  };
+  const rejections = await rejectionsDuring(async () => {
+    const { container, type, unmount } = await renderPagedPreview(createPreviewer);
+    broken = true;
+    await type("Ada");
+    await wait(300);
+    assert.equal(textOf(container.querySelector(".pagedjs_page")), "Alex Rivera");
+    assert.equal(pagesAreas(container).length, 1);
+
+    // A later split still runs.
+    broken = false;
+    await type("Grace");
+    await wait(300);
+    assert.equal(textOf(container.querySelector(".pagedjs_page")), "Grace");
+    await unmount();
+  });
+  assert.deepEqual(rejections, []);
+});
+
+test("a failure while measuring rejects nothing, leaves no measuring node and keeps the last good pages", async () => {
+  const paginator = createFakePaginator();
+  const rect = window.HTMLElement.prototype.getBoundingClientRect;
+  const rejections = await rejectionsDuring(async () => {
+    const { container, type, unmount } = await renderPagedPreview(paginator.createPreviewer);
+    const pagesNode = pagesAreas(container)[0].parentElement;
+    assert.ok(pagesNode);
+    window.HTMLElement.prototype.getBoundingClientRect = () => {
+      throw new Error("no layout");
+    };
+    try {
+      await type("Ada");
+      await wait(300);
+    } finally {
+      window.HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+    assert.equal(paginator.runs.length, 1, "a split ran with nothing measured");
+    assert.equal(textOf(container.querySelector(".pagedjs_page")), "Alex Rivera");
+    assert.deepEqual([...pagesNode.children], [...pagesAreas(container)], "the measuring node stayed");
+    await unmount();
+  });
+  assert.deepEqual(rejections, []);
+});
+
 test("the page count is reported after each split that shows, not after an outdated one", async () => {
   const counts: number[] = [];
   const paginator = createFakePaginator({ hold: true, pageCount: 2 });

@@ -85,14 +85,17 @@ function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
   page.style.height = `${contentHeightMm}mm`;
   probe.append(page, content);
   measureIn.append(probe);
-  const pageHeight = page.getBoundingClientRect().height;
-  for (const block of content.querySelectorAll<HTMLElement>("*")) {
-    if (window.getComputedStyle(block).breakInside === "avoid" && block.getBoundingClientRect().height > pageHeight) {
-      block.style.breakInside = "auto";
+  try {
+    const pageHeight = page.getBoundingClientRect().height;
+    for (const block of content.querySelectorAll<HTMLElement>("*")) {
+      if (window.getComputedStyle(block).breakInside === "avoid" && block.getBoundingClientRect().height > pageHeight) {
+        block.style.breakInside = "auto";
+      }
     }
+  } finally {
+    content.remove();
+    probe.remove();
   }
-  content.remove();
-  probe.remove();
 }
 
 /**
@@ -138,12 +141,13 @@ function createPaginator(
     await document.fonts.ready;
     const template = source.firstElementChild;
     if (!template) return undefined;
-    // A copy, because Paged.js marks up and splits the content it is given.
-    const content = document.createElement("div");
-    content.append(template.cloneNode(true));
-    releaseTallBlocks(content, pages);
-    const previewer = createPreviewer();
+    let previewer: Previewer | undefined;
     try {
+      // A copy, because Paged.js marks up and splits the content it is given.
+      const content = document.createElement("div");
+      content.append(template.cloneNode(true));
+      releaseTallBlocks(content, pages);
+      previewer = createPreviewer();
       const flow = await previewer.preview(content, [{ [window.location.href]: pageCss }], pages);
       // Named like the toolbar's counter, so each page can be found and told apart.
       flow.pages.forEach((page, index) => {
@@ -152,7 +156,7 @@ function createPaginator(
       });
       return previewer;
     } catch {
-      tearDown(previewer);
+      if (previewer) tearDown(previewer);
       return undefined;
     }
   }
