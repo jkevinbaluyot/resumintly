@@ -2,6 +2,7 @@
 
 import { Handler, Previewer, registerHandlers, type Layout } from "pagedjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
 import { keepTogether } from "@/lib/keep-together";
@@ -116,7 +117,8 @@ type Paginator = {
  * Splits a copy of `source`'s content into pages inside `pages`, one split at a time. A
  * split can't be stopped (Paged.js's `chunker.stop()` doesn't abort), so when the resume
  * changes during one, it runs to the end, its pages are removed and the latest resume is
- * split. A failed split is removed and the last good pages stay.
+ * split. A failed split is removed and the last good pages stay. A split's pages stay hidden
+ * until it ends and they replace the last ones.
  */
 function createPaginator(
   source: HTMLElement,
@@ -168,7 +170,9 @@ function createPaginator(
           continue;
         }
         if (previewer) {
+          // In one go, so the old and new pages never show together.
           if (shown) tearDown(shown);
+          previewer.chunker.pagesArea?.setAttribute("data-shown", "");
           shown = previewer;
           onPaginated(previewer.chunker.pages.length);
         }
@@ -220,7 +224,8 @@ export function BuilderPagedPreview({
   const [paginated, setPaginated] = useState(false);
   // Called once a split ends, with the latest callback, so a new one doesn't restart the paginator.
   const handlePaginated = useEffectEvent((pageCount: number) => {
-    setPaginated(true);
+    // Right away, as the pages already show: the resume mustn't paint beside them.
+    flushSync(() => setPaginated(true));
     onPageCountChange?.(pageCount);
   });
 
@@ -250,11 +255,13 @@ export function BuilderPagedPreview({
           <HarvardTemplate resume={resume} />
         </div>
       </div>
-      {/* Paged.js adds its pages area as the only child, and the A4 pages in it; this spaces
-          the pages apart on screen, on paper that prints. */}
+      {/* Paged.js adds a pages area for each split, and the A4 pages in it. One being split is
+          out of sight and out of flow until it is marked as shown, but still laid out, as
+          Paged.js measures its pages (so no display: none). This spaces the shown pages apart
+          on screen, on paper that prints. */}
       <div
         ref={pagesRef}
-        className="[print-color-adjust:exact] [&>div]:flex [&>div]:flex-col [&>div]:gap-[6mm] print:[&>div]:gap-0 [&>div>div]:bg-paper"
+        className="[print-color-adjust:exact] [&>div:not([data-shown])]:absolute [&>div:not([data-shown])]:h-0 [&>div:not([data-shown])]:overflow-hidden [&>div:not([data-shown])]:invisible [&>div[data-shown]]:flex [&>div[data-shown]]:flex-col [&>div[data-shown]]:gap-[6mm] print:[&>div]:gap-0 [&>div>div]:bg-paper"
       />
     </div>
   );

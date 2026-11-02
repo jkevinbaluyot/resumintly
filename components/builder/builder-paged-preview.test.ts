@@ -194,6 +194,50 @@ test("a failed split leaves no pages behind, keeps the resume showing and reject
   assert.deepEqual(rejections, []);
 });
 
+// What the preview's pages node hides a pages area with until it is marked data-shown: out
+// of flow and clipped, but still laid out, as Paged.js measures its pages; display: none
+// would leave it nothing to measure.
+const notShown = "[&>div:not([data-shown])]";
+const hiddenPagesUtilities = ["absolute", "h-0", "overflow-hidden", "invisible"].map((utility) => `${notShown}:${utility}`);
+
+test("the pages being split stay hidden and laid out until they replace what shows", async () => {
+  const paginator = createFakePaginator({ hold: true });
+  const { container, type, unmount } = await renderPagedPreview(paginator.createPreviewer);
+  const [first] = pagesAreas(container);
+  assert.ok(first, "the first split made no pages area");
+  const pagesNode = first.parentElement;
+  assert.ok(pagesNode);
+  for (const utility of hiddenPagesUtilities) {
+    assert.ok(pagesNode.classList.contains(utility), `the pages node has no ${utility}`);
+  }
+
+  // The first split: its pages are hidden, and the resume still shows.
+  assert.equal(first.hasAttribute("data-shown"), false, "pages show before their split ended");
+  assert.equal(container.querySelector("header h1")?.closest("[hidden]"), null, "the resume is hidden");
+  paginator.release();
+  await settle();
+  assert.equal(first.hasAttribute("data-shown"), true, "the finished pages don't show");
+  const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
+  assert.ok(source?.closest("[hidden]"), "the resume still shows beside its pages");
+
+  // A re-split: only the old pages show until the new ones replace them.
+  await type("Ada");
+  await wait(300);
+  const areas = [...pagesAreas(container)];
+  assert.equal(areas.length, 2);
+  assert.deepEqual(
+    areas.map((area) => area.hasAttribute("data-shown")),
+    [true, false],
+  );
+  paginator.release();
+  await settle();
+  const [last, ...others] = pagesAreas(container);
+  assert.deepEqual(others, []);
+  assert.equal(last.hasAttribute("data-shown"), true, "the new pages don't show");
+  assert.equal(textOf(last.querySelector(".pagedjs_page")), "Ada");
+  await unmount();
+});
+
 test("the page count is reported after each split that shows, not after an outdated one", async () => {
   const counts: number[] = [];
   const paginator = createFakePaginator({ hold: true, pageCount: 2 });
