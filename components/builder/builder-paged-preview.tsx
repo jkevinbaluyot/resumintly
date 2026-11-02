@@ -36,6 +36,7 @@ class KeepTogether extends Handler {
  * which only a zoom does (the preview's, or the print zoom), and does no re-flowing then: a
  * finished page ignores overflow and nothing handles underflow. All it can do is throw, from a
  * frame nothing can catch (chunker/page.js, checkUnderflowAfterResize). A re-split handles edits.
+ * Removing the listeners also removes Paged.js's guard that resets a page's `scrollLeft` to 0.
  */
 class StopResizeHandling extends Handler {
   afterPageLayout(_pageElement: Element, page: Page) {
@@ -277,10 +278,11 @@ export function BuilderPagedPreview({
       {/* Paged.js adds a pages area for each split, and the A4 pages in it. One being split is
           out of sight and out of flow until it is marked as shown, but still laid out, as
           Paged.js measures its pages (so no display: none). This spaces the shown pages apart
-          on screen, on paper that prints. */}
+          on screen; in print, Paged.js's CSS sets the area to display: block, so the gap has
+          no effect. */}
       <div
         ref={pagesRef}
-        className="[print-color-adjust:exact] [&>div:not([data-shown])]:absolute [&>div:not([data-shown])]:h-0 [&>div:not([data-shown])]:overflow-hidden [&>div:not([data-shown])]:invisible [&>div[data-shown]]:flex [&>div[data-shown]]:flex-col [&>div[data-shown]]:gap-[6mm] print:[&>div]:gap-0 [&>div>div]:bg-paper"
+        className="[print-color-adjust:exact] [&>div:not([data-shown])]:absolute [&>div:not([data-shown])]:h-0 [&>div:not([data-shown])]:overflow-hidden [&>div:not([data-shown])]:invisible [&>div[data-shown]]:flex [&>div[data-shown]]:flex-col [&>div[data-shown]]:gap-[6mm] [&>div>div]:bg-paper"
       />
     </div>
   );
