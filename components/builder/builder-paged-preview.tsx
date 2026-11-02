@@ -7,6 +7,9 @@ import { debounce } from "@/lib/debounce";
 import { keepTogether } from "@/lib/keep-together";
 import type { Resume } from "@/lib/resume-schema";
 
+/** How far past the content box's right edge content counts as overflowing, in px. */
+const OVERFLOW_TOLERANCE_PX = 1;
+
 /** Keeps entries and sections that fit on a page from being split across pages. */
 class KeepTogether extends Handler {
   /**
@@ -14,10 +17,12 @@ class KeepTogether extends Handler {
    * overflowing past the content box's edge plus a gap it measures in CSS pixels. The
    * page's boxes are measured as shown, so under the preview's zoom the next column began
    * before that point: content there was never cut from the page, which hid it. Every
-   * column past the content box's edge is overflow, so count from the edge itself.
+   * column past the content box's edge is overflow, so count from just past that edge. Not
+   * from the edge itself: a blank field is an empty block with no width on that edge, and
+   * it would count as overflowing, breaking the page before its entry.
    */
   onPageLayout(_wrapper: Element, _breakToken: unknown, layout: Layout) {
-    layout.gap = 0;
+    layout.gap = OVERFLOW_TOLERANCE_PX;
   }
 
   onOverflow(overflow: Range | undefined, rendered: Element, bounds: DOMRectReadOnly) {

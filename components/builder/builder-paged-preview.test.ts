@@ -373,14 +373,59 @@ test("an entry taller than a page may break inside, so it splits across pages; t
   }
 });
 
-// Paged.js measures the gap to the page's next column in CSS pixels but the page's boxes as
-// shown, so under the preview's zoom it missed content that ran into that column, and the
-// page hid it. Overflow is found from the content box's edge instead.
-test("each page's overflow is found from the edge of its content box, whatever the zoom", () => {
-  const layout = { gap: 1089 } as Layout;
+// Paged.js's layout, which its package doesn't export, by file.
+const { default: PagedLayout } = (await import(join(import.meta.dirname, "../../node_modules/pagedjs/src/chunker/layout.js"))) as {
+  default: new (element: Element) => Layout & {
+    findOverflow(rendered: Element, bounds: DOMRectReadOnly): Range | undefined;
+  };
+};
+
+// Paged.js's own overflow search on `html`, a page's content whose content box ends at 100
+// px, with the preview's handlers applied. jsdom lays nothing out, so each element's bounding
+// box is given by data-box: "left,top,right,bottom". Returns the id of the element it starts at.
+const overflowStart = (html: string) => {
+  const area = document.createElement("div");
+  Object.defineProperty(area, "offsetParent", { value: document.body });
+  area.setAttribute("data-box", "0,0,100,100");
+  area.innerHTML = html;
+  const boxOf = (element: Element) => {
+    const [left, top, right, bottom] = (element.getAttribute("data-box") ?? "").split(",").map(Number);
+    return { left, top, right, bottom, width: right - left, height: bottom - top } as DOMRect;
+  };
+  for (const element of [area, ...area.querySelectorAll("*")]) element.getBoundingClientRect = () => boxOf(element);
+  const rendered = area.firstElementChild;
+  assert.ok(rendered, "the page has no content");
+  const layout = new PagedLayout(area);
+  // What Paged.js measures in CSS pixels: a gap to the next column wider than it is under zoom.
+  layout.gap = 1089;
   // Paged.js's own handlers have no onPageLayout, and their constructors need a chunker.
   for (const { prototype } of registeredHandlers) {
     prototype.onPageLayout?.(document.createElement("div"), undefined, layout);
   }
-  assert.equal(layout.gap, 0);
+  const overflow = layout.findOverflow(rendered, boxOf(area));
+  const start = overflow?.startContainer.childNodes[overflow.startOffset];
+  return (start as Element | undefined)?.id;
+};
+
+// Paged.js measures the gap to the page's next column in CSS pixels but the page's boxes as
+// shown, so under the preview's zoom it missed content that ran into that column, and the
+// page hid it.
+test("content in the page's next column is overflow, even when zoom shrinks the gap to it", () => {
+  const start = overflowStart(
+    `<div data-box="0,0,862,100"><p data-box="0,0,100,100"></p><p id="next" data-box="762,0,862,50"></p></div>`,
+  );
+  assert.equal(start, "next");
+});
+
+// As seen in Chrome: a blank location or date is an empty <p> with no width at the right
+// end of its row, on the content box's edge. Paged.js looks inside a row that wraps across
+// the page's foot, and must not take that <p> for content in the next column.
+test("a blank field on the content box's right edge is not overflow", () => {
+  const start = overflowStart(
+    `<div data-box="0,0,862,100">` +
+      `<div data-box="0,90,862,110"><p data-box="0,90,100,110"></p><p id="blank" data-box="100,90,100,90"></p></div>` +
+      `<p id="next" data-box="762,10,862,50"></p>` +
+      `</div>`,
+  );
+  assert.equal(start, "next");
 });
