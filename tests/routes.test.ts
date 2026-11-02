@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const outDir = join(import.meta.dirname, "..", "out");
@@ -194,6 +194,28 @@ test("/builder header shows its items left to right with their icons", () => {
 test("/builder header and section rail are hidden in print", () => {
   assert.match(builderHeader(), /^<header\b[^>]*\bprint:hidden\b/);
   assert.match(sectionRail(), /^<nav\b[^>]*\bprint:hidden\b/);
+});
+
+test("/builder prints only the resume, in the page's flow rather than the scrolling panes", () => {
+  assert.match(builderMain(), /<section aria-label="Editor" class="[^"]*\bprint:hidden\b/, "the editor pane prints");
+  const preview = builderMain().match(/<section aria-label="Preview" class="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+  assert.ok(preview.includes("print:overflow-visible"), "the preview pane clips what it prints");
+  assert.ok(preview.includes("print:bg-none"), "the preview pane's dot grid prints");
+});
+
+test("/builder prints the unsplit resume with the pages' margins and footer, starting on the first page", () => {
+  const chunks = join(outDir, "_next/static/chunks");
+  const css = readdirSync(chunks)
+    .filter((file) => file.endsWith(".css"))
+    .map((file) => readFileSync(join(chunks, file), "utf8"))
+    .join("");
+  const page = css.match(/@page resume-sheet\{(.*?\})\}/)?.[1] ?? "";
+  assert.match(page, /size:A4/, "the sheet's page is not A4");
+  assert.match(page, /margin:17mm 19mm 16mm!important/, "the sheet's page doesn't have the resume's margins");
+  assert.match(page, /@bottom-center\{content:counter\(page\) " \/ " counter\(pages\)/, "the sheet's page has no footer");
+  assert.match(css, /\{page:resume-sheet\}/, "nothing uses the sheet's page");
+  // An empty node left in print before the sheet would start a blank first page of another name.
+  assert.match(builderMain(), /<div class="[^"]*\bmax-w-full print:hidden"/, "the toolbar's wrapper prints");
 });
 
 test("/builder kevzz.dev credit is a plain followed link", () => {

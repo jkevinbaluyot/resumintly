@@ -27,7 +27,7 @@ export function BuilderFrame() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
         appName={data.appName}
         saveStatus={data.saveStatus}
@@ -37,22 +37,22 @@ export function BuilderFrame() {
         onExportPdf={noop}
         onStartBlank={noop}
       />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
-        <main className="flex min-h-0 min-w-0 flex-1">
+        <main className="flex min-h-0 min-w-0 flex-1 print:block">
           <section
             aria-label="Editor"
-            className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6"
+            className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
           />
-          <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid">
+          <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
             <div
-              className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10"
+              className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"
               style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
             >
               {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
                   than the pane, so the zoom controls stay in view when the sheet overflows. */}
-              <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full">
+              <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full print:hidden">
                 <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} onZoomIn={noop} onZoomOut={noop} />
               </div>
               {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}

@@ -3,9 +3,11 @@
 import { Handler, Previewer, registerHandlers, type Layout, type Page } from "pagedjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
 import { keepTogether } from "@/lib/keep-together";
+import { PAGE_MARGIN_MM as margin, releaseTallBlocks } from "@/lib/release-tall-blocks";
 import type { Resume } from "@/lib/resume-schema";
 
 /** How far past the content box's right edge content counts as overflowing, in px. */
@@ -55,11 +57,6 @@ export type BuilderPagedPreviewProps = {
   createPreviewer?: () => Previewer;
 };
 
-// The page's margins, in mm, and the content box they leave on an A4 page.
-const margin = { top: 17, side: 19, bottom: 16 };
-const contentWidthMm = 210 - 2 * margin.side;
-const contentHeightMm = 297 - margin.top - margin.bottom;
-
 // Only the page rules, passed as text, so Paged.js neither fetches nor parses the app's
 // Tailwind stylesheets; the pages still pick up their utility classes from the document.
 // A4 pages with the resume's margins and a "page / pages" footer 8mm above the bottom edge.
@@ -86,34 +83,6 @@ const REPAGINATE_DELAY_MS = 300;
 const createPagedPreviewer = () => new Previewer();
 
 /**
- * Lets the `break-inside: avoid` blocks in `content` that are taller than a page break
- * inside, measured once at the page's width inside `measureIn`. Paged.js lays a page out a
- * piece at a time, and while such a block is only partly laid out it still fits, so the
- * browser would move it whole to the next page and leave a gap where it started. By its
- * class, not an inline style: Paged.js takes any element with a style attribute for one with
- * `display: none` (modules/filters/undisplayed.js), so a heading's `break-after: avoid` would
- * skip the block and land on the next section. A break before that section would then select
- * the block, emptying the page and laying the block out again from its start.
- */
-function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
-  const probe = document.createElement("div");
-  probe.style.cssText = `position: absolute; visibility: hidden; width: ${contentWidthMm}mm`;
-  const page = document.createElement("div");
-  page.style.height = `${contentHeightMm}mm`;
-  probe.append(page, content);
-  measureIn.append(probe);
-  try {
-    const pageHeight = page.getBoundingClientRect().height;
-    for (const block of content.querySelectorAll(".break-inside-avoid")) {
-      if (block.getBoundingClientRect().height > pageHeight) block.classList.remove("break-inside-avoid");
-    }
-  } finally {
-    content.remove();
-    probe.remove();
-  }
-}
-
-/**
  * Removes a paginator's pages, their observers and listeners, and its page styles. A split
  * that failed early may not have made its pages area or styles yet, and Paged.js throws on
  * destroying them then, which would leave the rest in the document.
@@ -136,9 +105,11 @@ type Paginator = {
  * split can't be stopped (Paged.js's `chunker.stop()` doesn't abort), so when the resume
  * changes during one, it runs to the end, its pages are removed and the latest resume is
  * split. A failed split is removed and the last good pages stay. A split's pages stay hidden
- * until it ends and they replace the last ones.
+ * until it ends and they replace the last ones. `root` has `data-outdated` from each edit until
+ * pages of the latest resume show, so printing, which can't wait for a split, uses the source.
  */
 function createPaginator(
+  root: HTMLElement,
   source: HTMLElement,
   pages: HTMLElement,
   createPreviewer: () => Previewer,
@@ -146,6 +117,8 @@ function createPaginator(
 ): Paginator {
   // Bumped by every request, so a split knows whether the resume changed while it ran.
   let generation = 0;
+  // Bumped by every edit, before the debounce, so a split knows whether its pages are the latest.
+  let edits = 0;
   let running = false;
   let disposed = false;
   let shown: Previewer | undefined;
@@ -184,6 +157,7 @@ function createPaginator(
     try {
       while (!disposed) {
         const requested = generation;
+        const editsSplit = edits;
         const previewer = await split();
         if (disposed || requested !== generation) {
           if (previewer) tearDown(previewer);
@@ -194,6 +168,7 @@ function createPaginator(
           if (shown) tearDown(shown);
           previewer.chunker.pagesArea?.setAttribute("data-shown", "");
           shown = previewer;
+          if (editsSplit === edits) root.removeAttribute("data-outdated");
           onPaginated(previewer.chunker.pages.length);
         }
         break;
@@ -212,6 +187,8 @@ function createPaginator(
 
   return {
     schedule: () => {
+      edits += 1;
+      root.setAttribute("data-outdated", "");
       if (scheduled) {
         debounced.run();
         return;
@@ -238,6 +215,7 @@ export function BuilderPagedPreview({
   onPageCountChange,
   createPreviewer = createPagedPreviewer,
 }: BuilderPagedPreviewProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const paginatorRef = useRef<Paginator | null>(null);
@@ -250,10 +228,11 @@ export function BuilderPagedPreview({
   });
 
   useEffect(() => {
+    const root = rootRef.current;
     const source = sourceRef.current;
     const pages = pagesRef.current;
-    if (!source || !pages) return;
-    const paginator = createPaginator(source, pages, createPreviewer, handlePaginated);
+    if (!root || !source || !pages) return;
+    const paginator = createPaginator(root, source, pages, createPreviewer, handlePaginated);
     paginatorRef.current = paginator;
     return () => {
       paginator.dispose();
@@ -267,22 +246,25 @@ export function BuilderPagedPreview({
   }, [resume]);
 
   return (
-    <div>
-      {/* Until the first pages are ready, the unsplit resume shows on one A4 sheet with the
-          pages' margins; then it is hidden, so it isn't read out twice. */}
-      <div hidden={paginated} className="min-h-[297mm] w-[210mm] bg-paper px-[19mm] pt-[17mm] pb-[16mm]">
+    <div ref={rootRef} className="group">
+      {/* While there are no pages, the unsplit resume shows on one A4 sheet with the pages'
+          margins; once there are it is hidden, so it isn't read out twice. Printing can't wait
+          for a split, so while the pages are outdated it prints this instead of them. */}
+      <BuilderResumeSheet className={paginated ? "hidden print:group-data-outdated:block" : ""}>
         <div ref={sourceRef}>
           <HarvardTemplate resume={resume} />
         </div>
-      </div>
+      </BuilderResumeSheet>
       {/* Paged.js adds a pages area for each split, and the A4 pages in it. One being split is
           out of sight and out of flow until it is marked as shown, but still laid out, as
           Paged.js measures its pages (so no display: none). This spaces the shown pages apart
           on screen; in print, Paged.js's CSS sets the area to display: block, so the gap has
-          no effect. */}
+          no effect, and to a full height, so only !important keeps a split in progress off
+          the paper. Outdated pages stay off it with this whole node, as an empty node here
+          would start a blank page after the source's named page. */}
       <div
         ref={pagesRef}
-        className="[print-color-adjust:exact] [&>div:not([data-shown])]:absolute [&>div:not([data-shown])]:h-0 [&>div:not([data-shown])]:overflow-hidden [&>div:not([data-shown])]:invisible [&>div[data-shown]]:flex [&>div[data-shown]]:flex-col [&>div[data-shown]]:gap-[6mm] [&>div>div]:bg-paper"
+        className="[print-color-adjust:exact] [&>div:not([data-shown])]:absolute [&>div:not([data-shown])]:h-0 [&>div:not([data-shown])]:overflow-hidden [&>div:not([data-shown])]:invisible [&>div[data-shown]]:flex [&>div[data-shown]]:flex-col [&>div[data-shown]]:gap-[6mm] [&>div>div]:bg-paper print:[&>div:not([data-shown])]:hidden! print:group-data-outdated:hidden"
       />
     </div>
   );

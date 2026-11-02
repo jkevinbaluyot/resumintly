@@ -17,6 +17,7 @@ Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() } }
 // The paged preview, the store provider and the template components.
 const modules = await loadComponents([
   join(import.meta.dirname, "builder-paged-preview.tsx"),
+  join(import.meta.dirname, "builder-resume-sheet.tsx"),
   join(componentsDir, "resume-store-provider.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
@@ -185,13 +186,63 @@ test("a failed split leaves no pages behind, keeps the resume showing and reject
 
   assert.equal(paginator.runs.length, 1);
   assert.equal(pagesAreas(container).length, 0, "the failed split's pages show");
-  const source = container.querySelector("header h1")?.closest("[hidden]");
+  const source = container.querySelector("header h1")?.closest(".hidden");
   assert.equal(source, null, "the resume is hidden");
   assert.equal(textOf(container.querySelector("header h1")), "Alex Rivera");
   await unmount();
   await settle();
   process.off("unhandledRejection", onRejection);
   assert.deepEqual(rejections, []);
+});
+
+// The node that says whether the pages are outdated: the nearest one up from the pages area's parent.
+const outdatedRoot = (container: HTMLElement) => container.querySelector(".group");
+
+test("the pages are outdated from an edit until pages of the latest resume show", async () => {
+  const paginator = createFakePaginator();
+  const { container, type, unmount } = await renderPagedPreview(paginator.createPreviewer);
+  assert.equal(outdatedRoot(container)?.hasAttribute("data-outdated"), false, "the first pages are outdated");
+
+  await type("Ada");
+  assert.equal(outdatedRoot(container)?.hasAttribute("data-outdated"), true, "an edit left the pages current");
+  await wait(300);
+  assert.equal(outdatedRoot(container)?.hasAttribute("data-outdated"), false, "the new pages are outdated");
+  await unmount();
+});
+
+test("pages finished after a further edit stay outdated until that edit's pages show", async () => {
+  const paginator = createFakePaginator({ hold: true });
+  const { container, type, unmount } = await renderPagedPreview(paginator.createPreviewer);
+
+  paginator.release();
+  await settle();
+  await type("Ad");
+  await wait(300);
+  await type("Ada");
+  paginator.release();
+  await settle();
+  assert.equal(textOf(container.querySelector(".pagedjs_page")), "Ad");
+  assert.equal(outdatedRoot(container)?.hasAttribute("data-outdated"), true, "pages of the last edit but one count as current");
+
+  await wait(300);
+  paginator.release();
+  await settle();
+  assert.equal(textOf(container.querySelector(".pagedjs_page")), "Ada");
+  assert.equal(outdatedRoot(container)?.hasAttribute("data-outdated"), false);
+  await unmount();
+});
+
+test("in print, a split in progress or outdated pages stay off the paper, and the resume prints instead", async () => {
+  const paginator = createFakePaginator();
+  const { container, unmount } = await renderPagedPreview(paginator.createPreviewer);
+  const pages = pagesAreas(container)[0]?.parentElement;
+  assert.ok(pages?.classList.contains("print:[&>div:not([data-shown])]:hidden!"));
+  assert.ok(pages?.classList.contains("print:group-data-outdated:hidden"));
+  const sheet = [...container.querySelectorAll("header h1")]
+    .find((name) => !name.closest(".pagedjs_pages"))
+    ?.closest(".bg-paper");
+  assert.ok(sheet?.classList.contains("print:group-data-outdated:block"));
+  await unmount();
 });
 
 // What the preview's pages node hides a pages area with until it is marked data-shown: out
@@ -213,12 +264,12 @@ test("the pages being split stay hidden and laid out until they replace what sho
 
   // The first split: its pages are hidden, and the resume still shows.
   assert.equal(first.hasAttribute("data-shown"), false, "pages show before their split ended");
-  assert.equal(container.querySelector("header h1")?.closest("[hidden]"), null, "the resume is hidden");
+  assert.equal(container.querySelector("header h1")?.closest(".hidden"), null, "the resume is hidden");
   paginator.release();
   await settle();
   assert.equal(first.hasAttribute("data-shown"), true, "the finished pages don't show");
   const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
-  assert.ok(source?.closest("[hidden]"), "the resume still shows beside its pages");
+  assert.ok(source?.closest(".hidden"), "the resume still shows beside its pages");
 
   // A re-split: only the old pages show until the new ones replace them.
   await type("Ada");
@@ -352,7 +403,7 @@ test("the resume is already hidden when the page count is reported", async () =>
   });
   isSourceHidden = () => {
     const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
-    return source && source.closest("[hidden]") !== null;
+    return source && source.closest(".hidden") !== null;
   };
   assert.equal(isSourceHidden(), false, "the resume is hidden before its pages are ready");
 
@@ -412,7 +463,7 @@ test("each page is named 'Page n of N' and the resume it was split from is hidde
   // Only the pages are read out, not the resume a second time.
   const source = [...container.querySelectorAll("header h1")].find((name) => !name.closest(".pagedjs_pages"));
   assert.ok(source, "the resume the pages were split from is gone");
-  assert.ok(source.closest("[hidden]"), "the resume the pages were split from still shows");
+  assert.ok(source.closest(".hidden"), "the resume the pages were split from still shows");
   await unmount();
 });
 
@@ -425,7 +476,7 @@ test("until the first pages are ready, the resume shows on a blank A4 sheet", as
   for (const utility of ["w-[210mm]", "min-h-[297mm]", "px-[19mm]", "pt-[17mm]", "pb-[16mm]"]) {
     assert.ok(sheet.classList.contains(utility), `the sheet has no ${utility}`);
   }
-  assert.equal(sheet.closest("[hidden]"), null, "the sheet is hidden");
+  assert.equal(sheet.closest(".hidden"), null, "the sheet is hidden");
   paginator.release();
   await settle();
   await unmount();

@@ -65,6 +65,7 @@ const templateDir = join(componentsDir, "harvard-template");
 // The paged preview, the store provider and the template components.
 const modules = await loadComponents([
   join(import.meta.dirname, "builder-paged-preview.tsx"),
+  join(import.meta.dirname, "builder-resume-sheet.tsx"),
   join(componentsDir, "resume-store-provider.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))

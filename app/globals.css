@@ -39,6 +39,21 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* The unsplit resume, when it prints in place of the pages: the margins and footer the pages get
+   from Paged.js (pageCss in builder-paged-preview.tsx). !important, as Chromium otherwise lets the
+   margin: 0 of Paged.js's own @page rule win while its stylesheet is in the document. */
+@page resume-sheet {
+  size: A4;
+  margin: 17mm 19mm 16mm !important;
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 6.5pt;
+    color: var(--ink-muted);
+    vertical-align: bottom;
+    padding-bottom: 8mm;
+  }
+}
+
 /* Faint dot grid behind the site pages, as in the landing design. */
 @utility bg-dot-grid {
   background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px);

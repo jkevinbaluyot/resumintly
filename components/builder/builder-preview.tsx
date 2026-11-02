@@ -13,7 +13,12 @@ export type BuilderPreviewProps = {
 
 // A blank A4 sheet, shown while the saved resume or the paginator is loading.
 const placeholder = (
-  <div role="status" aria-busy="true" aria-label="Loading resume preview" className="h-[297mm] w-[210mm] bg-paper" />
+  <div
+    role="status"
+    aria-busy="true"
+    aria-label="Loading resume preview"
+    className="h-[297mm] w-[210mm] bg-paper print:h-auto print:w-auto print:[page:resume-sheet]"
+  />
 );
 
 // Paged.js needs the browser, and only the builder needs it, so it loads on the client, in its own chunk.
