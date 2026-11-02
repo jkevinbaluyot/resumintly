@@ -182,6 +182,39 @@ function assertNothingLeft(styles: number) {
   assert.equal(scrollListeners.size, 0, "scroll listeners stayed");
 }
 
+// As seen in Chrome: Paged.js took a tall entry for display: none, because of an inline style
+// it was given to break inside, so its heading's "avoid" landed on what follows the entry. A
+// page break before that then selected the entry, emptied the page and repeated the entry.
+test("an entry taller than a page still follows its heading, and what comes after it isn't taken for it", async () => {
+  // jsdom has no Tailwind and lays nothing out: add the avoid rule and make the entry and its section tall.
+  const style = document.createElement("style");
+  style.textContent = ".break-inside-avoid { break-inside: avoid; }";
+  document.head.append(style);
+  const rect = window.HTMLElement.prototype.getBoundingClientRect;
+  const isGiant = (element: Element) => textOf(element.querySelector("p.font-bold")) === "Northwind Labs";
+  window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const entry = this.tagName === "DIV" && this.classList.contains("break-inside-avoid") && isGiant(this);
+    const section = this.tagName === "SECTION" && textOf(this.querySelector("h2")) === "Experience";
+    return { ...rect.call(this), height: entry || section ? 2000 : 0 };
+  };
+  try {
+    const { container, unmount } = await renderRealPreview();
+    const entry = [...container.querySelectorAll(".pagedjs_page section > div")].find(isGiant);
+    assert.ok(entry, "the tall entry is not on a page");
+    assert.equal(entry.hasAttribute("data-undisplayed"), false, "the tall entry counts as not displayed");
+    assert.equal(entry.getAttribute("data-previous-break-after"), "avoid", "the tall entry doesn't follow its heading");
+    const afterHeading = [...container.querySelectorAll(".pagedjs_page [data-previous-break-after]")];
+    assert.ok(afterHeading.length > 1);
+    for (const block of afterHeading) {
+      assert.equal(block.previousElementSibling?.tagName, "H2", `"${textOf(block).slice(0, 30)}" took a heading's avoid`);
+    }
+    await unmount();
+  } finally {
+    window.HTMLElement.prototype.getBoundingClientRect = rect;
+    style.remove();
+  }
+});
+
 test("after 50 re-splits only the last pages remain, and nothing else has grown", async () => {
   const handlers = registeredHandlers.length;
   const { container, counts, edit, finish, unmount } = await renderRealPreview();

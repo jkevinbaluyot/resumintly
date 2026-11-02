@@ -481,9 +481,7 @@ test("an entry taller than a page may break inside, so it splits across pages; t
   try {
     const { unmount } = await renderPagedPreview(createPreviewer);
     assert.ok(content, "nothing was split");
-    const entries = [...content.querySelectorAll("section div.break-inside-avoid")].filter((entry) =>
-      entry.querySelector("p.font-bold"),
-    );
+    const entries = [...content.querySelectorAll("section > div")].filter((entry) => entry.querySelector("p.font-bold"));
     const giant = entries.filter(isGiant);
     assert.equal(giant.length, 1, "the tall entry is not in the split copy");
     assert.deepEqual(

@@ -76,7 +76,11 @@ const createPagedPreviewer = () => new Previewer();
  * Lets the `break-inside: avoid` blocks in `content` that are taller than a page break
  * inside, measured once at the page's width inside `measureIn`. Paged.js lays a page out a
  * piece at a time, and while such a block is only partly laid out it still fits, so the
- * browser would move it whole to the next page and leave a gap where it started.
+ * browser would move it whole to the next page and leave a gap where it started. By its
+ * class, not an inline style: Paged.js takes any element with a style attribute for one with
+ * `display: none` (modules/filters/undisplayed.js), so a heading's `break-after: avoid` would
+ * skip the block and land on the next section. A break before that section would then select
+ * the block, emptying the page and laying the block out again from its start.
  */
 function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
   const probe = document.createElement("div");
@@ -87,10 +91,8 @@ function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
   measureIn.append(probe);
   try {
     const pageHeight = page.getBoundingClientRect().height;
-    for (const block of content.querySelectorAll<HTMLElement>("*")) {
-      if (window.getComputedStyle(block).breakInside === "avoid" && block.getBoundingClientRect().height > pageHeight) {
-        block.style.breakInside = "auto";
-      }
+    for (const block of content.querySelectorAll(".break-inside-avoid")) {
+      if (block.getBoundingClientRect().height > pageHeight) block.classList.remove("break-inside-avoid");
     }
   } finally {
     content.remove();
