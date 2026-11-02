@@ -70,6 +70,7 @@ function createFakePaginator({ hold = false, fail = false, pageCount = 1 } = {})
         stylesheets.push(sheets);
         area = document.createElement("div");
         area.className = "pagedjs_pages";
+        chunker.pagesArea = area;
         for (let index = 0; index < pageCount; index += 1) {
           const element = document.createElement("div");
           element.className = "pagedjs_page";

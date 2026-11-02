@@ -89,11 +89,15 @@ function releaseTallBlocks(content: HTMLElement, measureIn: HTMLElement) {
   probe.remove();
 }
 
-/** Removes a paginator's pages, their observers and listeners, and its page styles. */
-function tearDown(previewer: Previewer) {
-  previewer.chunker.removePages();
-  previewer.chunker.destroy();
-  previewer.polisher.destroy();
+/**
+ * Removes a paginator's pages, their observers and listeners, and its page styles. A split
+ * that failed early may not have made its pages area or styles yet, and Paged.js throws on
+ * destroying them then, which would leave the rest in the document.
+ */
+function tearDown({ chunker, polisher }: Previewer) {
+  chunker.removePages();
+  if (chunker.pagesArea) chunker.destroy();
+  if (polisher.styleEl) polisher.destroy();
 }
 
 type Paginator = {

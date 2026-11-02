@@ -1,0 +1,304 @@
+import { after, afterEach, beforeEach, mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { Previewer, registeredHandlers } from "pagedjs";
+import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import type { Resume } from "../../lib/resume-schema.ts";
+import type { ResumeState } from "../../lib/resume-store.ts";
+import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+
+// These tests run the real Paged.js, as what they check is what its teardown leaves behind.
+// jsdom has no layout, so everything fits one page and pages only end at forced breaks.
+const activeObservers = new Set<object>();
+Object.assign(globalThis, {
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  // Paged.js's queue waits for a frame between pages; setImmediate isn't mocked.
+  requestAnimationFrame: (callback: () => void) => setImmediate(callback),
+  // Stands in for jsdom's missing one, to count what each page leaves observed.
+  ResizeObserver: class {
+    observe() {
+      activeObservers.add(this);
+    }
+    disconnect() {
+      activeObservers.delete(this);
+    }
+  },
+});
+// jsdom loads no fonts, so they are ready straight away, and there are none for Paged.js to load.
+Object.defineProperty(document, "fonts", { value: Object.assign([], { ready: Promise.resolve() }) });
+// Paged.js measures a page from its offset parent, which jsdom leaves null.
+Object.defineProperty(window.HTMLElement.prototype, "offsetParent", {
+  get(this: HTMLElement) {
+    return this.parentElement;
+  },
+});
+
+// Keeps the scroll listeners Paged.js puts on each page, by listener, as it removes some
+// twice. React listens for scroll on its root, which doesn't count.
+const scrollListeners = new Set<unknown>();
+const { addEventListener, removeEventListener } = window.EventTarget.prototype;
+window.EventTarget.prototype.addEventListener = function (
+  this: EventTarget,
+  ...args: Parameters<typeof addEventListener>
+) {
+  if (args[0] === "scroll" && this instanceof window.Element && this.matches(".pagedjs_page")) {
+    scrollListeners.add(args[1]);
+  }
+  return addEventListener.apply(this, args);
+};
+window.EventTarget.prototype.removeEventListener = function (
+  this: EventTarget,
+  ...args: Parameters<typeof removeEventListener>
+) {
+  if (args[0] === "scroll") scrollListeners.delete(args[1]);
+  return removeEventListener.apply(this, args);
+};
+
+const componentsDir = join(import.meta.dirname, "..");
+const templateDir = join(componentsDir, "harvard-template");
+
+// The paged preview, the store provider and the template components.
+const modules = await loadComponents([
+  join(import.meta.dirname, "builder-paged-preview.tsx"),
+  join(componentsDir, "resume-store-provider.tsx"),
+  ...readdirSync(templateDir)
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => join(templateDir, file)),
+]);
+const BuilderPagedPreview = modules["builder-paged-preview"].BuilderPagedPreview as FunctionComponent<{
+  resume: Resume;
+  onPageCountChange?: (pageCount: number) => void;
+  createPreviewer?: () => Previewer;
+}>;
+const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
+  children: ReactNode;
+}>;
+const useResumeStore = modules["resume-store-provider"].useResumeStore as <T>(selector: (state: ResumeState) => T) => T;
+const useResumeStoreHydrated = modules["resume-store-provider"].useResumeStoreHydrated as () => boolean;
+
+const consoleError = mock.method(console, "error");
+const rejections: unknown[] = [];
+const onRejection = (reason: unknown) => void rejections.push(reason);
+
+beforeEach(() => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  consoleError.mock.resetCalls();
+  rejections.length = 0;
+  process.on("unhandledRejection", onRejection);
+});
+
+afterEach(() => {
+  process.off("unhandledRejection", onRejection);
+  mock.timers.reset();
+  localStorage.clear();
+});
+
+after(closeDom);
+
+/** Asserts that no split logged an error or rejected. */
+function assertNoErrors() {
+  assert.deepEqual(rejections, []);
+  assert.deepEqual(
+    consoleError.mock.calls.map((call) => call.arguments),
+    [],
+  );
+}
+
+// Lets the pagination's promises settle.
+const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
+/**
+ * Renders the preview of the store's resume with real Paged.js. Every section starts a new
+ * page, so the resume splits into several. `sabotage` can break a split's paginator.
+ */
+async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
+  const counts: number[] = [];
+  let created = 0;
+  let running = 0;
+  const createPreviewer = () => {
+    const previewer = new Previewer();
+    created += 1;
+    sabotage?.(previewer);
+    const preview = previewer.preview.bind(previewer);
+    previewer.preview = async (content, sheets, renderTo) => {
+      running += 1;
+      try {
+        return await preview(content, [...sheets, { [window.location.href]: "section { break-before: page; }" }], renderTo);
+      } finally {
+        running -= 1;
+      }
+    };
+    return previewer;
+  };
+  const onPageCountChange = (count: number) => void counts.push(count);
+  let updateHeader: ResumeState["updateHeader"] | undefined;
+  const Harness = () => {
+    const resume = useResumeStore((state) => state.resume);
+    updateHeader = useResumeStore((state) => state.updateHeader);
+    const hydrated = useResumeStoreHydrated();
+    return hydrated ? createElement(BuilderPagedPreview, { resume, createPreviewer, onPageCountChange }) : null;
+  };
+  const rendered = await render(createElement(ResumeStoreProvider, null, createElement(Harness)));
+
+  /** Waits until no split is running, including one that follows an outdated split. */
+  const finish = async () => {
+    await settle();
+    for (let turns = 0; running > 0; turns += 1) {
+      assert.ok(turns < 10000, "the split never ended");
+      await settle();
+    }
+    await settle();
+  };
+  /** Edits the resume and lets the re-split start, without waiting for it to end. */
+  const edit = async (fullName: string) => {
+    const update = updateHeader;
+    assert.ok(update, "the store is not ready");
+    await act(async () => update({ fullName }));
+    await act(async () => mock.timers.tick(300));
+  };
+  await finish();
+  return { ...rendered, counts, edit, finish, createdCount: () => created };
+}
+
+const headStyles = () => document.head.querySelectorAll("style").length;
+const documentNodes = () => document.getElementsByTagName("*").length;
+
+/** Asserts that one area of `pageCount` pages shows `name`, each with one observer and listener. */
+function assertOnlyPagesOf(container: HTMLElement, pageCount: number, name: string) {
+  assert.equal(container.querySelectorAll(".pagedjs_pages").length, 1, "not one pages area");
+  assert.equal(container.querySelectorAll(".pagedjs_page").length, pageCount, "the sheets aren't the page count");
+  assert.equal(activeObservers.size, pageCount, "resize observers outlived their pages");
+  assert.equal(scrollListeners.size, pageCount, "scroll listeners outlived their pages");
+  assert.equal(textOf(container.querySelector(".pagedjs_page header h1")), name);
+}
+
+/** Asserts that no pages, styles, observers or listeners are left of the preview. */
+function assertNothingLeft(styles: number) {
+  assert.equal(headStyles(), styles, "styles stayed in the head");
+  assert.equal(document.querySelectorAll(".pagedjs_pages").length, 0, "a pages area stayed");
+  assert.equal(activeObservers.size, 0, "resize observers stayed");
+  assert.equal(scrollListeners.size, 0, "scroll listeners stayed");
+}
+
+test("after 50 re-splits only the last pages remain, and nothing else has grown", async () => {
+  const handlers = registeredHandlers.length;
+  const { container, counts, edit, finish, unmount } = await renderRealPreview();
+  const pageCount = counts.at(-1);
+  assert.ok(pageCount && pageCount > 1, "the resume didn't split into several pages");
+
+  await edit("Run 1");
+  await finish();
+  const styles = headStyles();
+  const nodes = documentNodes();
+  assert.ok(styles > 0, "Paged.js inserted no styles");
+
+  for (let run = 2; run <= 50; run += 1) {
+    await edit(`Run ${run}`);
+    await finish();
+    assert.equal(counts.at(-1), pageCount);
+    assert.equal(headStyles(), styles, `the head's styles grew on run ${run}`);
+    assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
+    assertOnlyPagesOf(container, pageCount, `Run ${run}`);
+  }
+
+  assert.equal(counts.length, 51, "not every re-split reported its pages");
+  assert.equal(registeredHandlers.length, handlers, "a split registered handlers");
+  assertNoErrors();
+  await unmount();
+});
+
+test("splits overtaken by edits leave nothing behind", async () => {
+  const { container, counts, createdCount, edit, finish, unmount } = await renderRealPreview();
+  const pageCount = counts.at(-1);
+  assert.ok(pageCount);
+  const styles = headStyles();
+  const nodes = documentNodes();
+
+  for (let run = 1; run <= 20; run += 1) {
+    await edit(`Run ${run}`);
+    await settle();
+  }
+  await finish();
+
+  assert.ok(createdCount() > counts.length, "no split was overtaken");
+  assert.equal(headStyles(), styles, "the head's styles grew");
+  assert.equal(documentNodes(), nodes, "the document grew");
+  assertOnlyPagesOf(container, pageCount, "Run 20");
+  assertNoErrors();
+  await unmount();
+});
+
+// Where a split can fail: before it has a pages area, and once it has one.
+const failures: { when: string; sabotage: (previewer: Previewer) => void }[] = [
+  {
+    when: "while reading its styles",
+    sabotage: (previewer) => Object.assign(previewer.polisher, { add: () => Promise.reject(new Error("bad styles")) }),
+  },
+  {
+    when: "while laying out its pages",
+    sabotage: (previewer) =>
+      Object.assign(previewer.chunker, { loadFonts: () => Promise.reject(new Error("bad layout")) }),
+  },
+];
+
+for (const { when, sabotage } of failures) {
+  test(`50 splits failing ${when} leave only the last good pages`, async () => {
+    let failing = false;
+    const { container, counts, edit, finish, unmount } = await renderRealPreview((previewer) => {
+      if (failing) sabotage(previewer);
+    });
+    const pageCount = counts.at(-1);
+    assert.ok(pageCount);
+    const styles = headStyles();
+    const nodes = documentNodes();
+    const reported = counts.length;
+
+    failing = true;
+    for (let run = 1; run <= 50; run += 1) {
+      await edit(`Run ${run}`);
+      await finish();
+      assert.equal(headStyles(), styles, `the head's styles grew on run ${run}`);
+      assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
+    }
+
+    assert.equal(counts.length, reported, "a failed split reported a page count");
+    assertOnlyPagesOf(container, pageCount, "Alex Rivera");
+    assertNoErrors();
+    await unmount();
+  });
+
+  test(`a first split failing ${when} leaves nothing behind`, async () => {
+    const styles = headStyles();
+    const { unmount } = await renderRealPreview(sabotage);
+
+    assertNothingLeft(styles);
+    assertNoErrors();
+    await unmount();
+  });
+}
+
+test("unmounting removes the pages, their observers and listeners, and the styles", async () => {
+  const styles = headStyles();
+  const { container, unmount } = await renderRealPreview();
+  assert.ok(container.querySelectorAll(".pagedjs_page").length > 0);
+  assert.ok(headStyles() > styles);
+
+  await unmount();
+
+  assertNothingLeft(styles);
+  assertNoErrors();
+});
+
+test("unmounting during a split removes its pages and styles once it ends", async () => {
+  const styles = headStyles();
+  const { edit, finish, unmount } = await renderRealPreview();
+
+  await edit("Ada");
+  await unmount();
+  await finish();
+
+  assertNothingLeft(styles);
+  assertNoErrors();
+});

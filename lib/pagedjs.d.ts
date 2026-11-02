@@ -17,15 +17,19 @@ declare module "pagedjs" {
     pages: Page[];
     /** How many pages were rendered. */
     total: number;
+    /** The `div.pagedjs_pages`, once a split has got as far as making it. */
+    pagesArea?: HTMLElement;
     /** Removes the pages and their resize observers and listeners. */
     removePages(fromIndex?: number): void;
-    /** Removes the pages area; call `removePages()` first. */
+    /** Removes the pages area; call `removePages()` first. Throws if there is no `pagesArea`. */
     destroy(): void;
   }
 
   /** Parses the stylesheets and inserts the page styles into `document.head`. */
   export class Polisher {
-    /** Removes the inserted page styles. */
+    /** Its first inserted `<style>`, once a split has got as far as inserting them. */
+    styleEl?: HTMLStyleElement;
+    /** Removes the inserted page styles. Throws if there is no `styleEl`. */
     destroy(): void;
   }
 
