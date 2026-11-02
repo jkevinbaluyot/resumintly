@@ -139,6 +139,7 @@ function createPaginator(
   /** Splits the current content once; resolves with the paginator, or undefined if it failed. */
   async function split(): Promise<Previewer | undefined> {
     await document.fonts.ready;
+    if (disposed) return undefined;
     const template = source.firstElementChild;
     if (!template) return undefined;
     let previewer: Previewer | undefined;

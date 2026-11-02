@@ -301,6 +301,29 @@ test("a failure while measuring rejects nothing, leaves no measuring node and ke
   assert.deepEqual(rejections, []);
 });
 
+test("unmounting while the fonts load runs no split", async () => {
+  let fontsReady = () => {};
+  const { ready } = document.fonts;
+  Object.assign(document.fonts, { ready: new Promise<void>((resolve) => (fontsReady = resolve)) });
+  let created = 0;
+  const paginator = createFakePaginator();
+  const createPreviewer = () => {
+    created += 1;
+    return paginator.createPreviewer();
+  };
+  try {
+    const { container, unmount } = await renderPagedPreview(createPreviewer);
+    assert.equal(created, 0, "a split ran before the fonts were ready");
+    await unmount();
+    fontsReady();
+    await settle();
+    assert.equal(created, 0, "a split ran after unmounting");
+    assert.equal(container.querySelector("[style*='visibility: hidden']"), null);
+  } finally {
+    Object.assign(document.fonts, { ready });
+  }
+});
+
 test("the page count is reported after each split that shows, not after an outdated one", async () => {
   const counts: number[] = [];
   const paginator = createFakePaginator({ hold: true, pageCount: 2 });
