@@ -105,9 +105,11 @@ test("the header shows the contact line, then the links line", async () => {
   await unmount();
 });
 
-test("the summary shows as typed", async () => {
+test("the summary shows its Markdown as formatting, with the markers gone", async () => {
   const { container, unmount } = await renderTemplate(exampleResume);
-  assert.deepEqual(entriesOf(sectionOf(container, "Summary")).map(textOf), [exampleResume.summary.text]);
+  const entries = entriesOf(sectionOf(container, "Summary"));
+  assert.deepEqual(entries.map(textOf), [exampleResume.summary.text.replace("*mentoring*", "mentoring")]);
+  assert.deepEqual([...entries[0].querySelectorAll("em")].map(textOf), ["mentoring"]);
   await unmount();
 });
 
@@ -133,7 +135,7 @@ test("education and experience entries show bold heading, right-aligned location
   await unmount();
 });
 
-test("experience bullets show as typed in a disc list", async () => {
+test("experience bullets show their Markdown as formatting in a disc list, with the markers gone", async () => {
   const { container, unmount } = await renderTemplate(exampleResume);
   const entries = entriesOf(sectionOf(container, "Experience"));
   entries.forEach((entry, index) => {
@@ -141,8 +143,119 @@ test("experience bullets show as typed in a disc list", async () => {
     const list = entry.querySelector("ul");
     assert.ok(list, `${company} has no bullet list`);
     assert.match(list.className, /\blist-disc\b/, `${company} bullets have no disc markers`);
-    assert.deepEqual([...list.querySelectorAll("li")].map(textOf), bullets);
+    assert.deepEqual(
+      [...list.querySelectorAll("li")].map(textOf),
+      bullets.map((bullet) => bullet.replace("**38%**", "38%")),
+    );
   });
+  const bold = sectionOf(container, "Experience").querySelectorAll("li strong");
+  assert.deepEqual([...bold].map(textOf), ["38%"]);
+  await unmount();
+});
+
+// The example resume with `text` as its summary and as the first job's only bullet.
+const withFreeText = (text: string) => {
+  const [job] = exampleResume.experience.items;
+  return {
+    ...exampleResume,
+    summary: { ...exampleResume.summary, text },
+    experience: { ...exampleResume.experience, items: [{ ...job, bullets: [text] }] },
+  };
+};
+
+// The two elements that show the free text of a resume from withFreeText.
+const freeTextOf = (container: HTMLElement) => {
+  const summary = entriesOf(sectionOf(container, "Summary"))[0];
+  const bullet = sectionOf(container, "Experience").querySelector("li");
+  assert.ok(bullet, "the bullet does not show");
+  return [summary, bullet];
+};
+
+test("a plain-text summary and bullet keep the markup they had before Markdown", async () => {
+  const text = "Shipped a design system to four teams";
+  const { container, unmount } = await renderTemplate(withFreeText(text));
+  const [summary, bullet] = freeTextOf(container);
+  assert.equal(summary.outerHTML, `<p>${text}</p>`);
+  assert.equal(bullet.outerHTML, `<li class="pl-[0.5mm]">${text}</li>`);
+  await unmount();
+});
+
+test("Markdown adds only strong, em and a inside a summary or bullet", async () => {
+  const { container, unmount } = await renderTemplate(
+    withFreeText("**Led** a *team* on [site](https://a.com) and ***both*** **[bold link](https://b.com)**"),
+  );
+  for (const element of freeTextOf(container)) {
+    const tags = new Set([...element.querySelectorAll("*")].map((child) => child.tagName));
+    assert.deepEqual([...tags].sort(), ["A", "EM", "STRONG"]);
+    assert.equal(textOf(element), "Led a team on site and both bold link");
+  }
+  await unmount();
+});
+
+test("a link in the summary or a bullet goes to its URL", async () => {
+  const { container, unmount } = await renderTemplate(withFreeText("See [site](https://a.com) for more"));
+  for (const element of freeTextOf(container)) {
+    const links = [...element.querySelectorAll("a")];
+    assert.deepEqual(links.map((link) => [textOf(link), link.getAttribute("href")]), [["site", "https://a.com"]]);
+    assert.equal(textOf(element), "See site for more");
+  }
+  await unmount();
+});
+
+test("unsafe input in the summary or a bullet shows as typed, with no link or script", async () => {
+  for (const text of [
+    "<script>alert(1)</script>",
+    "[x](javascript:alert(1))",
+    "[x](data:text/html,hello) and <img src=x onerror=alert(1)>",
+  ]) {
+    const { container, unmount } = await renderTemplate(withFreeText(text));
+    for (const element of freeTextOf(container)) {
+      assert.equal(element.textContent, text);
+      assert.equal(element.children.length, 0, `${text} created an element`);
+    }
+    assert.equal(container.querySelector("script"), null, `${text} created a script`);
+    await unmount();
+  }
+});
+
+test("Markdown markers in other fields still show as typed", async () => {
+  const [school] = exampleResume.education.items;
+  const [job] = exampleResume.experience.items;
+  const [group] = exampleResume.skills.items;
+  const [reference] = exampleResume.references.items;
+  const resume = {
+    ...exampleResume,
+    header: { ...exampleResume.header, fullName: "**Alex** Rivera" },
+    education: {
+      ...exampleResume.education,
+      items: [{ ...school, school: "**State** University", degree: "*B.S.* Physics" }],
+    },
+    experience: {
+      ...exampleResume.experience,
+      items: [{ ...job, company: "**Acme**", title: "[Lead](https://a.com)" }],
+    },
+    skills: {
+      ...exampleResume.skills,
+      items: [{ ...group, label: "*Tools*", items: ["**Git**", "[Docker](https://a.com)"] }],
+    },
+    references: {
+      ...exampleResume.references,
+      items: [{ ...reference, name: "**Maria** Santos", title: "*Manager*", company: "Northwind" }],
+    },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  assert.equal(textOf(container.querySelector("header h1")), "**Alex** Rivera");
+  const [schoolName, , degree] = entriesOf(sectionOf(container, "Education"))[0].querySelectorAll("p");
+  assert.deepEqual([schoolName, degree].map(textOf), ["**State** University", "*B.S.* Physics"]);
+  const [company, , jobTitle] = entriesOf(sectionOf(container, "Experience"))[0].querySelectorAll("p");
+  assert.deepEqual([company, jobTitle].map(textOf), ["**Acme**", "[Lead](https://a.com)"]);
+  assert.deepEqual(entriesOf(sectionOf(container, "Skills")).map(textOf), ["*Tools*: **Git**, [Docker](https://a.com)"]);
+  const [name, role] = entriesOf(sectionOf(container, "References"))[0].querySelectorAll("p");
+  assert.deepEqual([name, role].map(textOf), ["**Maria** Santos", "*Manager*, Northwind"]);
+  for (const title of ["Education", "Skills", "References"]) {
+    assert.equal(sectionOf(container, title).querySelector("em, a"), null, `${title} parsed Markdown`);
+  }
+  assert.equal(container.querySelector("header h1 strong"), null, "the name parsed Markdown");
   await unmount();
 });
 
