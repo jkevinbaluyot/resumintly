@@ -16,6 +16,7 @@ let mostWatched = 0;
 Object.assign(globalThis, {
   Node: window.Node,
   NodeFilter: window.NodeFilter,
+  getComputedStyle: window.getComputedStyle.bind(window),
   // Paged.js's queue waits for a frame between pages; setImmediate isn't mocked.
   requestAnimationFrame: (callback: () => void) => setImmediate(callback),
   // Stands in for jsdom's missing one, to count what each page leaves observed.
@@ -288,6 +289,59 @@ test("splits overtaken by edits leave nothing behind", async () => {
   assertNoErrors();
   await unmount();
 });
+
+// Paged.js's layout, which its package doesn't export, by file.
+const { default: PagedLayout } = (await import(join(import.meta.dirname, "../../node_modules/pagedjs/src/chunker/layout.js"))) as {
+  default: { prototype: { findOverflow(rendered: Element): Range | undefined } };
+};
+
+// How many of the name's characters fit a page in the tests below.
+const NAME_CHARS_PER_PAGE = 10;
+
+// Splits `name` in the store's resume with real Paged.js, and returns each page's part of it. jsdom
+// lays nothing out, so this stands in for Paged.js's overflow search alone: what is past
+// NAME_CHARS_PER_PAGE in the name's text is past the page. Without the hyphens of a broken word.
+async function namePartsOnPages(name: string) {
+  const { findOverflow } = PagedLayout.prototype;
+  PagedLayout.prototype.findOverflow = (rendered) => {
+    const text = rendered.querySelector("h1")?.firstChild;
+    if (!text?.textContent || text.textContent.length <= NAME_CHARS_PER_PAGE) return undefined;
+    const overflow = document.createRange();
+    overflow.setStart(text, NAME_CHARS_PER_PAGE);
+    overflow.setEndAfter(rendered.lastChild ?? rendered);
+    return overflow;
+  };
+  try {
+    const { container, edit, finish, unmount } = await renderRealPreview();
+    await edit(name);
+    await finish();
+    const parts = [...container.querySelectorAll(".pagedjs_page h1")].map((h1) => textOf(h1).replaceAll("‑", ""));
+    await unmount();
+    return parts;
+  } finally {
+    PagedLayout.prototype.findOverflow = findOverflow;
+  }
+}
+
+const inPageParts = (text: string) => text.match(new RegExp(`.{1,${NAME_CHARS_PER_PAGE}}`, "g"));
+
+// As seen in Chrome: from the second page on, Paged.js looks for what is left of a text in the whole
+// text to tell where the page broke, and in repeating text finds it too early. So a later page
+// started before where the last one ended, repeating text, and it could come back to a place it
+// had already started from, which it logs as "Layout repeated" before ending the split.
+const nameTexts = [
+  { kind: "repeating text that comes back to a place a page started from", name: "abc".repeat(16) },
+  { kind: "repeating text after a different start", name: `e.com/${"x".repeat(42)}` },
+  { kind: "text of a single repeated character", name: "漢".repeat(48) },
+  { kind: "text that doesn't repeat", name: Array.from({ length: 48 }, (_, i) => String.fromCharCode(0x4e00 + i)).join("") },
+];
+
+for (const { kind, name } of nameTexts) {
+  test(`pages resume where the last one ended in ${kind}`, async () => {
+    assert.deepEqual(await namePartsOnPages(name), inPageParts(name));
+    assertNoErrors();
+  });
+}
 
 // Where a split can fail: before it has a pages area, and once it has one.
 // Changes the text of a split's last page as its layout ends, as a page that can't advance does:

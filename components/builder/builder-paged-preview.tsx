@@ -1,10 +1,11 @@
 "use client";
 
-import { Handler, Previewer, registerHandlers, type Layout, type Page } from "pagedjs";
+import { Handler, Previewer, registerHandlers, type BreakToken, type Layout, type Page } from "pagedjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
+import { correctBreakToken } from "@/lib/correct-break-token";
 import { debounce } from "@/lib/debounce";
 import { hasSameText } from "@/lib/has-same-text";
 import { hasTextOutOfSight } from "@/lib/has-text-out-of-sight";
@@ -68,8 +69,21 @@ class CheckText extends Handler {
   }
 }
 
+/** Has each page resume where the last one ended, in repeating text too; see `correctBreakToken`. */
+class ResumeAtBreak extends Handler {
+  private previous?: BreakToken;
+
+  onPageLayout(_wrapper: Element, breakToken: BreakToken) {
+    this.previous = breakToken;
+  }
+
+  onBreakToken(breakToken: BreakToken | undefined, overflow: Range | undefined) {
+    correctBreakToken(breakToken, overflow, this.previous);
+  }
+}
+
 // Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
-registerHandlers(KeepTogether, StopResizeHandling, CheckText);
+registerHandlers(KeepTogether, StopResizeHandling, CheckText, ResumeAtBreak);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
