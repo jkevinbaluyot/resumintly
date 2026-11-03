@@ -44,7 +44,13 @@ test("the Harvard template is presentational: no store, client code or hooks", (
 });
 
 // The test loader resolves every @/lib import, so only these pure helpers may be imported.
-const allowedLibImports = ["@/lib/header-links", "@/lib/join-present", "@/lib/resume-schema", "@/lib/resume-sections"];
+const allowedLibImports = [
+  "@/lib/header-links",
+  "@/lib/inline-markdown",
+  "@/lib/join-present",
+  "@/lib/resume-schema",
+  "@/lib/resume-sections",
+];
 
 test("the Harvard template imports only pure lib helpers", () => {
   for (const [file, source] of Object.entries(templateSources)) {
