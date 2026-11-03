@@ -24,8 +24,8 @@ const libDir = join(rootDir, "lib");
  * Loads `.tsx` components, which Node can't run, by compiling each to a module under
  * node_modules/.cache, where their package imports resolve. `@/components/*` imports are
  * pointed at the compiled copies (by file name, so every imported component must be in
- * `files`) and `@/lib/*` imports at the lib sources. Returns each module by file name
- * without `.tsx`.
+ * `files`, lazily imported ones too) and `@/lib/*` imports at the lib sources. Returns
+ * each module by file name without `.tsx`.
  */
 export const loadComponents = async (files: readonly string[]): Promise<Record<string, Record<string, unknown>>> => {
   const dir = join(rootDir, "node_modules", ".cache", `component-tests-${process.pid}`);
@@ -37,15 +37,18 @@ export const loadComponents = async (files: readonly string[]): Promise<Record<s
     });
     const rewritten = outputText
       .replace(/from "@\/components\/(?:[\w-]+\/)*([\w-]+)"/g, 'from "./$1.mjs"')
+      .replace(/import\("@\/components\/(?:[\w-]+\/)*([\w-]+)"\)/g, 'import("./$1.mjs")')
+      // The App Router bundles next/dynamic as app-dynamic (next/dist/build/create-compiler-aliases.js).
+      .replace(/from "next\/dynamic"/g, 'from "next/dist/shared/lib/app-dynamic.js"')
+      // Outside a router, the Pages Router link renders a plain <a>; the App Router one needs Next.js's RSC client.
+      .replace(/from "next\/link"/g, 'from "next/link.js"')
       .replace(/from "@\/lib\/([\w/-]+)"/g, (_, name) => `from ${JSON.stringify(join(libDir, `${name}.ts`))}`);
     writeFileSync(join(dir, `${names[index]}.mjs`), rewritten);
   });
-  try {
-    const modules = await Promise.all(names.map((name) => import(join(dir, `${name}.mjs`))));
-    return Object.fromEntries(names.map((name, index) => [name, modules[index]]));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // Kept until the tests end, for the import() of a lazily loaded component.
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  const modules = await Promise.all(names.map((name) => import(join(dir, `${name}.mjs`))));
+  return Object.fromEntries(names.map((name, index) => [name, modules[index]]));
 };
 
 /** Renders `element` into a fresh container. */

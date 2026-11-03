@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function Builder() {
   return (
     <ResumeStoreProvider>
-      <div className="flex h-dvh flex-col">
+      <div className="flex h-dvh flex-col print:block print:h-auto print:[body:has(&)]:bg-paper!">
         <StorageNotice />
         <BuilderFrame />
       </div>

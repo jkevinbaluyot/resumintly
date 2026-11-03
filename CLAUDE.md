@@ -14,8 +14,9 @@ Installed (`package.json`):
 - ESLint 9 with `eslint-config-next` 16.4.3 (`eslint.config.mjs`)
 - Zod 4 (validation at boundaries; the resume schema is `lib/resume-schema.ts`)
 - Zustand 5 (the resume store, `lib/resume-store.ts`, autosaved to localStorage by `lib/resume-storage.ts`)
+- Paged.js 0.4.3, pinned (`pagedjs`; splits the builder preview into A4 sheets in `components/builder/builder-paged-preview.tsx`)
 
-`next.config.ts` sets `output: 'export'`, `experimental.agentFeedback` and a Turbopack CSS rule for Tailwind. `cacheComponents` and `partialPrefetching` are off: static export refuses them.
+`next.config.ts` sets `output: 'export'`, `experimental.agentFeedback`, a Turbopack CSS rule for Tailwind and a Turbopack `resolveAlias` pointing `pagedjs` at its prebuilt ES module build. `cacheComponents` and `partialPrefetching` are off: static export refuses them.
 
 Tests use Node's built-in runner (`node:test`); component tests render into `jsdom` (dev dependency). CI (`.github/workflows/ci.yml`) runs lint, type-check, build and tests on every PR; Netlify deploys `out/` using `netlify.toml`.
 
