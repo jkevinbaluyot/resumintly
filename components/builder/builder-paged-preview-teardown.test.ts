@@ -38,6 +38,15 @@ Object.defineProperty(window.HTMLElement.prototype, "offsetParent", {
   },
 });
 
+// jsdom's ranges have no boxes. A text inside data-text-spot has one there, "left,top": a stand-in
+// for where a split left it, as jsdom lays nothing out and every content box is empty, at 0,0.
+window.Range.prototype.getClientRects = function (this: Range) {
+  const spot = this.startContainer.parentElement?.closest<HTMLElement>("[data-text-spot]")?.dataset.textSpot;
+  if (!spot) return [] as unknown as DOMRectList;
+  const [left, top] = spot.split(",").map(Number);
+  return [{ left, top, width: 10, height: 10, right: left + 10, bottom: top + 10 }] as unknown as DOMRectList;
+};
+
 // Keeps the scroll listeners Paged.js puts on each page, by listener, as it removes some
 // twice. React listens for scroll on its root, which doesn't count.
 const scrollListeners = new Set<unknown>();
@@ -312,6 +321,16 @@ const failures: { when: string; sabotage: (previewer: Previewer) => void }[] = [
     when: "by repeating text",
     sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => wrapper.append(wrapper.textContent)),
   },
+  // As seen in Chrome: all the text is on the pages, but some of it in a page's next column,
+  // past the right edge, where it doesn't show. Past the foot it wouldn't show properly either.
+  {
+    when: "by leaving text in a page's next column",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => (wrapper.dataset.textSpot = "5000,0")),
+  },
+  {
+    when: "by leaving text past a page's foot",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => (wrapper.dataset.textSpot = "0,5000")),
+  },
 ];
 
 for (const { when, sabotage } of failures) {
@@ -337,7 +356,7 @@ for (const { when, sabotage } of failures) {
       assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
     }
 
-    assert.equal(counts.length, reported, "a failed split reported a page count");
+    assert.deepEqual(counts.slice(reported), Array(51).fill(1), "a failed split didn't report the one sheet showing");
     failing = false;
     await edit("Back");
     await finish();

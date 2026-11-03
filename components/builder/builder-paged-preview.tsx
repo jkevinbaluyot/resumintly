@@ -7,6 +7,7 @@ import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
 import { debounce } from "@/lib/debounce";
 import { hasSameText } from "@/lib/has-same-text";
+import { hasTextOutOfSight } from "@/lib/has-text-out-of-sight";
 import { keepTogether } from "@/lib/keep-together";
 import { PAGE_MARGIN_MM as margin, releaseTallBlocks } from "@/lib/release-tall-blocks";
 import type { Resume } from "@/lib/resume-schema";
@@ -50,7 +51,8 @@ class StopResizeHandling extends Handler {
 /**
  * Fails a split whose pages don't hold the text they were split from. When a page can't advance,
  * Paged.js logs it and ends the split normally, or skips ahead, so `preview()` resolves with text
- * missing or repeated (chunker/layout.js, chunker/chunker.js). Throwing here makes it reject.
+ * missing or repeated (chunker/layout.js, chunker/chunker.js), or with a page's text in its next
+ * column or past its foot, where it doesn't show. Throwing here makes it reject.
  */
 class CheckText extends Handler {
   private sourceText = "";
@@ -62,6 +64,7 @@ class CheckText extends Handler {
   afterRendered(pages: Page[]) {
     const pagesText = pages.map((page) => page.wrapper?.textContent ?? "").join("");
     if (!hasSameText(this.sourceText, pagesText)) throw new Error("The pages don't match the resume");
+    if (pages.some((page) => page.area && hasTextOutOfSight(page.area))) throw new Error("The pages hide some of their text");
   }
 }
 
@@ -70,7 +73,10 @@ registerHandlers(KeepTogether, StopResizeHandling, CheckText);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
-  /** Called with the number of pages after each split that shows; not after a failed or outdated one. */
+  /**
+   * Called with the number of pages after each split that shows, and with 1 after a split of the
+   * latest edit fails, as the unsplit resume then shows on one sheet; not after an outdated split.
+   */
   onPageCountChange?: (pageCount: number) => void;
   /** Makes the paginator for each split; tests pass a stand-in, as jsdom can't lay out pages. */
   createPreviewer?: () => Previewer;
@@ -253,7 +259,10 @@ export function BuilderPagedPreview({
     onPageCountChange?.(pageCount);
   });
   // Right away, as the pages are already gone: the preview mustn't paint empty.
-  const handleFailed = useEffectEvent(() => flushSync(() => setPaginated(false)));
+  const handleFailed = useEffectEvent(() => {
+    flushSync(() => setPaginated(false));
+    onPageCountChange?.(1);
+  });
 
   useEffect(() => {
     const root = rootRef.current;

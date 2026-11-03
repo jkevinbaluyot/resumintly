@@ -426,6 +426,23 @@ test("the page count is reported after each split that shows, not after an outda
   await unmount();
 });
 
+test("a failed split of the latest edit reports one page, for the unsplit resume; an outdated one reports nothing", async () => {
+  const counts: number[] = [];
+  const paginator = createFakePaginator({ hold: true, fail: true, pageCount: 2 });
+  const { type, unmount } = await renderPagedPreview(paginator.createPreviewer, (count) => counts.push(count));
+
+  await type("Ada");
+  await wait(300);
+  // The first split fails after the edit, so it is outdated.
+  paginator.release();
+  await settle();
+  assert.deepEqual(counts, []);
+  paginator.release();
+  await settle();
+  assert.deepEqual(counts, [1]);
+  await unmount();
+});
+
 // Checked as the count is reported, with no settling first: a resume hidden only by a later
 // render would paint beside the pages that already show.
 test("the resume is already hidden when the page count is reported", async () => {

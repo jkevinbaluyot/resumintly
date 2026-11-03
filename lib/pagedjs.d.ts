@@ -9,6 +9,8 @@ declare module "pagedjs" {
   export type Page = {
     /** The page's `div.pagedjs_page`. */
     element: HTMLElement;
+    /** The page's `div.pagedjs_page_content`: its content box, with overflow in columns to its right. */
+    area?: HTMLElement;
     /** Holds the page's content; a blank page Paged.js adds has none. */
     wrapper?: HTMLElement;
     /** Stops the page's resize observer and scroll listener. */
