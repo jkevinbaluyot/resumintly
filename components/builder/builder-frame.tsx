@@ -26,6 +26,11 @@ export function BuilderFrame() {
     }
   }
 
+  /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
+  function handleExportPdf() {
+    window.print();
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
@@ -34,7 +39,7 @@ export function BuilderFrame() {
         onDelete={handleDelete}
         onImportJson={noop}
         onExportJson={noop}
-        onExportPdf={noop}
+        onExportPdf={handleExportPdf}
         onStartBlank={noop}
       />
       <div className="flex min-h-0 flex-1 print:block">

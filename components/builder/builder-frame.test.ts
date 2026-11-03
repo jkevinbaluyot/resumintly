@@ -144,3 +144,16 @@ test("until the first split ends, the toolbar shows Page 1 of 1", async () => {
   assert.equal(counter(container), "Page 1 of 1");
   await unmount();
 });
+
+test("clicking Export PDF opens the browser's print dialog", async () => {
+  // jsdom has no print dialog.
+  const print = mock.method(window, "print", () => {});
+  const { container, unmount } = await renderFrame();
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Export PDF");
+  assert.ok(button, "the frame has no Export PDF button");
+  assert.equal(print.mock.callCount(), 0);
+
+  await act(async () => button.click());
+  assert.equal(print.mock.callCount(), 1);
+  await unmount();
+});
