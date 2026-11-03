@@ -127,6 +127,76 @@ for (const input of ['[x](https://a.com "title")', "[](https://a.com)", "[x]()",
   });
 }
 
+for (const input of [
+  "<script>",
+  "<script>alert(1)</script>",
+  "<img src=x onerror=alert(1)>",
+  "<b>x</b>",
+  "&lt;b&gt;",
+  "[x](javascript:alert(1))",
+  "[x](JaVaScRiPt:alert(1))",
+  "[x]( javascript:alert(1))",
+  "[x](java\tscript:alert(1))",
+  "[x](java\nscript:alert(1))",
+  "[x](\u0001javascript:alert(1))",
+  "[x](data:text/html,x)",
+  "[x](data:text/html,<script>alert(1)</script>)",
+  "[x](vbscript:x)",
+  "[x](vbscript:msgbox(1))",
+  "[x](file:///etc/passwd)",
+  "[x](//evil.com)",
+  "[x](/relative)",
+  "[x](#a)",
+  "[x](github.com)",
+  "[x](javascript&colon;alert(1))",
+  "[x](javascript:*a*)",
+  "[**x**](javascript:y)",
+  "[*x*](github.com)",
+  "[**x**](https://)",
+  '[**x**](https://a.com "title")',
+]) {
+  test(`${JSON.stringify(input)} shows as typed, with no script, link or other element`, async () => {
+    const { container, unmount } = await renderInlineMarkdown(input);
+    assert.equal(container.textContent, input);
+    assert.equal(container.querySelector("script"), null);
+    assert.equal(container.querySelector("a"), null);
+    assert.equal(container.children.length, 0);
+    await unmount();
+  });
+}
+
+test("**<script>** is bold around the text of the tag, with no script element", async () => {
+  const { container, unmount } = await renderInlineMarkdown("**<script>**");
+  assert.equal(container.textContent, "<script>");
+  assert.equal(container.querySelector("strong")?.textContent, "<script>");
+  assert.equal(container.querySelector("script"), null);
+  await unmount();
+});
+
+test("**[x](javascript:y)** is bold around the source of the link, with no link", async () => {
+  const { container, unmount } = await renderInlineMarkdown("**[x](javascript:y)**");
+  assert.equal(container.textContent, "[x](javascript:y)");
+  assert.equal(container.querySelector("strong")?.textContent, "[x](javascript:y)");
+  assert.equal(container.querySelector("a"), null);
+  await unmount();
+});
+
+test("text around a rejected link still shows bold and italic", async () => {
+  const { container, unmount } = await renderInlineMarkdown("**a** [x](javascript:y) *b*");
+  assert.equal(container.textContent, "a [x](javascript:y) b");
+  assert.equal(container.querySelector("strong")?.textContent, "a");
+  assert.equal(container.querySelector("em")?.textContent, "b");
+  assert.equal(container.querySelector("a"), null);
+  await unmount();
+});
+
+test("[<script>](https://a.com) links the text of the tag, with no script element", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[<script>](https://a.com)");
+  assert.equal(container.querySelector("a")?.textContent, "<script>");
+  assert.equal(container.querySelector("script"), null);
+  await unmount();
+});
+
 test("the rendered elements have no style attribute", async () => {
   const { container, unmount } = await renderInlineMarkdown("**Led** a *team* and [site](https://a.com)");
   assert.equal(container.querySelector("[style]"), null);

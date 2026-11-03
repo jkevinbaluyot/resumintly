@@ -9,9 +9,9 @@ export type InlineToken =
 // The longest run of asterisks that can be a marker: `***` is bold and italic.
 const MAX_MARKER_RUN = 3;
 
-// `[text](url)`. The text has no brackets, so a link can't hold another link. The url has no
-// whitespace, and its parentheses come in pairs, so `/a_(b)` keeps its closing one.
-const LINK = /^\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)/;
+// `[text](url)`. The text has no brackets, so a link can't hold another link. The parentheses in
+// the url come in pairs, so `/a_(b)` keeps its closing one.
+const LINK_SOURCE = /^\[([^[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/;
 
 // A scheme with something after it, so `https://` alone doesn't count.
 const SCHEME_AND_TARGET = /^[a-z][a-z0-9+.-]*:\/*[^/]/i;
@@ -29,25 +29,29 @@ function findConstructStart(text: string, from: number): number {
   return offset === -1 ? -1 : from + offset;
 }
 
-// The link at `start`, if there is one: non-blank text and a url with an http, https or mailto
-// scheme. `isSafeLinkUrl` also allows no scheme at all, so the scheme is checked here too.
-function matchLink(text: string, start: number): { label: string; href: string; end: number } | undefined {
-  const match = LINK.exec(text.slice(start));
+// The `[text](url)` source at `start`, if there is one, and where it ends. `isLink` says whether it
+// makes a link: non-blank text and a url with no whitespace and an http, https or mailto scheme.
+// `isSafeLinkUrl` also allows no scheme at all, so the scheme is checked here too.
+function matchLinkSource(
+  text: string,
+  start: number,
+): { label: string; href: string; end: number; isLink: boolean } | undefined {
+  const match = LINK_SOURCE.exec(text.slice(start));
   if (!match) return undefined;
   const [whole, label, href] = match;
-  if (label.trim() === "" || !SCHEME_AND_TARGET.test(href) || !isSafeLinkUrl(href)) return undefined;
-  return { label, href, end: start + whole.length };
+  const isLink = label.trim() !== "" && !/\s/.test(href) && SCHEME_AND_TARGET.test(href) && isSafeLinkUrl(href);
+  return { label, href, end: start + whole.length, isLink };
 }
 
 // The end of the first run at or after `from` that closes a marker of `size` asterisks: it follows
 // non-space text and is that long, or `***`, which closes either marker. -1 if there is none.
-// A link is skipped whole, so the asterisks in its text or url close nothing outside it.
+// Link source is skipped whole, so the asterisks in its text or url close nothing outside it.
 function findCloserEnd(text: string, from: number, size: number): number {
   let index = findConstructStart(text, from);
   while (index !== -1) {
     const length = runLength(text, index);
     if (length === 0) {
-      index = findConstructStart(text, matchLink(text, index)?.end ?? index + 1);
+      index = findConstructStart(text, matchLinkSource(text, index)?.end ?? index + 1);
     } else {
       if (/\S/.test(text.charAt(index - 1)) && (length === size || length === MAX_MARKER_RUN)) return index + length;
       index = findConstructStart(text, index + length);
@@ -56,11 +60,13 @@ function findCloserEnd(text: string, from: number, size: number): number {
   return -1;
 }
 
-// The link at `start` as a token, and where it ends. Its text can hold bold and italic.
-function parseLink(text: string, start: number): { token: InlineToken; end: number } | undefined {
-  const link = matchLink(text, start);
-  if (!link) return undefined;
-  return { token: { type: "link", href: link.href, children: parseInlineMarkdown(link.label) }, end: link.end };
+// The link source at `start`, and where it ends. A link's text can hold bold and italic. Source that
+// makes no link has no token: it stays text, with nothing parsed inside it.
+function parseLink(text: string, start: number): { token?: InlineToken; end: number } | undefined {
+  const source = matchLinkSource(text, start);
+  if (!source) return undefined;
+  if (!source.isLink) return { end: source.end };
+  return { token: { type: "link", href: source.href, children: parseInlineMarkdown(source.label) }, end: source.end };
 }
 
 // The bold or italic span opened by the run of `length` asterisks at `start`, and where it ends.
@@ -89,7 +95,7 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
   while (index !== -1) {
     const length = runLength(text, index);
     const construct = length === 0 ? parseLink(text, index) : parseSpan(text, index, length);
-    if (construct) {
+    if (construct?.token) {
       if (index > textStart) tokens.push({ type: "text", text: text.slice(textStart, index) });
       tokens.push(construct.token);
       textStart = construct.end;

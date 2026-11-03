@@ -142,8 +142,67 @@ for (const [input, tokens] of [
   // A literal link keeps the Markdown around it
   ["**[x](github.com)**", [strong(text("[x](github.com)"))]],
   ["[x] **b**", [text("[x] "), strong(text("b"))]],
+  ["**a** [x](javascript:y) *b*", [strong(text("a")), text(" [x](javascript:y) "), em(text("b"))]],
+  ["**[x](javascript:y)**", [strong(text("[x](javascript:y)"))]],
+  ["*[x](javascript:y)*", [em(text("[x](javascript:y)"))]],
+  ['**[x](https://a.com "title")**', [strong(text('[x](https://a.com "title")'))]],
+  ["[x](javascript:y) [z](https://a.com)", [text("[x](javascript:y) "), link("https://a.com", text("z"))]],
+  // A marker can't close across the edge of a literal link
+  ["*[a*](javascript:y)", [text("*[a*](javascript:y)")]],
+  ["[*a](javascript:y)*", [text("[*a](javascript:y)*")]],
+  ["*[a*](javascript:y)*", [em(text("[a*](javascript:y)"))]],
+  // HTML is text, and so are its entities
+  ["**<script>**", [strong(text("<script>"))]],
+  ["[<script>](https://a.com)", [link("https://a.com", text("<script>"))]],
 ] as const) {
   test(`parseInlineMarkdown(${JSON.stringify(input)})`, () => {
     assert.deepEqual(parseInlineMarkdown(input), tokens);
+  });
+}
+
+// None of these makes a link or any other element: the whole source stays one text token.
+for (const input of [
+  // HTML
+  "<script>",
+  "<script>alert(1)</script>",
+  "<img src=x onerror=alert(1)>",
+  "<b>x</b>",
+  "&lt;b&gt;",
+  // Urls that aren't http, https or mailto
+  "[x](javascript:alert(1))",
+  "[x](JaVaScRiPt:alert(1))",
+  "[x]( javascript:alert(1))",
+  "[x](java\tscript:alert(1))",
+  "[x](java\nscript:alert(1))",
+  "[x](\u0001javascript:alert(1))",
+  "[x](data:text/html,x)",
+  "[x](data:text/html,<script>alert(1)</script>)",
+  "[x](vbscript:x)",
+  "[x](vbscript:msgbox(1))",
+  "[x](file:///etc/passwd)",
+  "[x](//evil.com)",
+  "[x](/relative)",
+  "[x](#a)",
+  "[x](github.com)",
+  "[x](javascript&colon;alert(1))",
+  // No Markdown is parsed inside a link whose url is rejected
+  "[x](javascript:*a*)",
+  "[x](javascript:**a**)",
+  "[**x**](javascript:y)",
+  "[*x*](javascript:y)",
+  "[***x***](javascript:y)",
+  "[**x**](github.com)",
+  "[*x*](/relative)",
+  "[**x**](https://)",
+  "[**x**]()",
+  '[**x**](https://a.com "title")',
+  '[x](https://a.com "*title*")',
+  "[x](java\tscript:*a*)",
+  "[x](\u0001javascript:*a*)",
+  // Or inside one with blank text
+  "[ ](https://a.com/*a*)",
+]) {
+  test(`parseInlineMarkdown(${JSON.stringify(input)}) stays literal`, () => {
+    assert.deepEqual(parseInlineMarkdown(input), [text(input)]);
   });
 }

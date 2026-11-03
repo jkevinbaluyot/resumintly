@@ -43,6 +43,13 @@ test("the Harvard template is presentational: no store, client code or hooks", (
   }
 });
 
+test("the Harvard template never injects HTML", () => {
+  assert.ok("harvard-inline-markdown.tsx" in templateSources, "the inline Markdown component is not checked");
+  for (const [file, source] of Object.entries(templateSources)) {
+    assert.doesNotMatch(source, /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML/i, `${file} injects HTML`);
+  }
+});
+
 // The test loader resolves every @/lib import, so only these pure helpers may be imported.
 const allowedLibImports = [
   "@/lib/header-links",
