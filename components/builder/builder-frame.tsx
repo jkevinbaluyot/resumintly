@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
+import { BuilderPrintTitle } from "@/components/builder/builder-print-title";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useResumeStore } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
@@ -33,6 +34,7 @@ export function BuilderFrame() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col print:block">
+      <BuilderPrintTitle />
       <BuilderHeader
         appName={data.appName}
         saveStatus={data.saveStatus}
