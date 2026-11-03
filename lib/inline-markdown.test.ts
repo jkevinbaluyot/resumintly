@@ -5,6 +5,7 @@ import { parseInlineMarkdown, type InlineToken } from "./inline-markdown.ts";
 const text = (value: string): InlineToken => ({ type: "text", text: value });
 const strong = (...children: InlineToken[]): InlineToken => ({ type: "strong", children });
 const em = (...children: InlineToken[]): InlineToken => ({ type: "em", children });
+const link = (href: string, ...children: InlineToken[]): InlineToken => ({ type: "link", href, children });
 
 for (const [input, tokens] of [
   ["", []],
@@ -66,6 +67,81 @@ for (const [input, tokens] of [
   ["*a **b** c", [text("*a "), strong(text("b")), text(" c")]],
   ["*a*b*", [em(text("a")), text("b*")]],
   ["**a**b**", [strong(text("a")), text("b**")]],
+  // Links
+  ["[site](https://a.com)", [link("https://a.com", text("site"))]],
+  ["[site](http://a.com)", [link("http://a.com", text("site"))]],
+  ["[mail](mailto:a@b.com)", [link("mailto:a@b.com", text("mail"))]],
+  ["[site](HTTPS://a.com)", [link("HTTPS://a.com", text("site"))]],
+  ["[two words](https://a.com/b?c=d#e)", [link("https://a.com/b?c=d#e", text("two words"))]],
+  ["[wiki](https://a.com/b_(c))", [link("https://a.com/b_(c)", text("wiki"))]],
+  ["see [a](https://a.com) and [b](https://b.com).", [
+    text("see "),
+    link("https://a.com", text("a")),
+    text(" and "),
+    link("https://b.com", text("b")),
+    text("."),
+  ]],
+  // Links and bold or italic nest both ways
+  ["**[x](https://a.com)**", [strong(link("https://a.com", text("x")))]],
+  ["*[x](https://a.com)*", [em(link("https://a.com", text("x")))]],
+  ["[**x**](https://a.com)", [link("https://a.com", strong(text("x")))]],
+  ["[*x*](https://a.com)", [link("https://a.com", em(text("x")))]],
+  ["[a ***b*** c](https://a.com)", [link("https://a.com", text("a "), strong(em(text("b"))), text(" c"))]],
+  // A link is never inside another link
+  ["[a [b](https://b.com) c](https://a.com)", [
+    text("[a "),
+    link("https://b.com", text("b")),
+    text(" c](https://a.com)"),
+  ]],
+  ["[*[b](https://b.com)*](https://a.com)", [
+    text("["),
+    em(link("https://b.com", text("b"))),
+    text("](https://a.com)"),
+  ]],
+  // Markers inside a url are not parsed
+  ["[x](https://a.com/*a*)", [link("https://a.com/*a*", text("x"))]],
+  ["[x](https://a.com/**a**)", [link("https://a.com/**a**", text("x"))]],
+  ["*[x](https://a.com/*a)*", [em(link("https://a.com/*a", text("x")))]],
+  ["**[x](https://a.com/**a)**", [strong(link("https://a.com/**a", text("x")))]],
+  ["*a [x](https://a.com/*b*) c*", [em(text("a "), link("https://a.com/*b*", text("x")), text(" c"))]],
+  // A marker can't close across the edge of a link
+  ["*[a*](https://a.com)", [text("*"), link("https://a.com", text("a*"))]],
+  ["[*a](https://a.com)*", [link("https://a.com", text("*a")), text("*")]],
+  ["*[a*](https://a.com)*", [em(link("https://a.com", text("a*")))]],
+  // Whitespace in the url makes the link literal
+  ['[x](https://a.com "title")', [text('[x](https://a.com "title")')]],
+  ["[x](https://a.com b)", [text("[x](https://a.com b)")]],
+  ["[x]( https://a.com)", [text("[x]( https://a.com)")]],
+  ["[x](https://a.com )", [text("[x](https://a.com )")]],
+  // Empty link text or an empty url
+  ["[](https://a.com)", [text("[](https://a.com)")]],
+  ["[ ](https://a.com)", [text("[ ](https://a.com)")]],
+  ["[x]()", [text("[x]()")]],
+  ["[x]( )", [text("[x]( )")]],
+  ["[]()", [text("[]()")]],
+  ["[x](https://)", [text("[x](https://)")]],
+  ["[x](http:)", [text("[x](http:)")]],
+  ["[x](mailto:)", [text("[x](mailto:)")]],
+  // A url needs an explicit scheme
+  ["[x](github.com)", [text("[x](github.com)")]],
+  ["[x](github.com:8080)", [text("[x](github.com:8080)")]],
+  ["[x](//github.com)", [text("[x](//github.com)")]],
+  ["[x](/about)", [text("[x](/about)")]],
+  ["[x](#top)", [text("[x](#top)")]],
+  // Malformed links
+  ["[x]", [text("[x]")]],
+  ["[x](", [text("[x](")]],
+  ["[x](https://a.com", [text("[x](https://a.com")]],
+  ["[x](https://a.com/(b)", [text("[x](https://a.com/(b)")]],
+  ["[x] (https://a.com)", [text("[x] (https://a.com)")]],
+  ["[x", [text("[x")]],
+  ["x](https://a.com)", [text("x](https://a.com)")]],
+  ["(https://a.com)", [text("(https://a.com)")]],
+  ["[", [text("[")]],
+  ["a [b] c", [text("a [b] c")]],
+  // A literal link keeps the Markdown around it
+  ["**[x](github.com)**", [strong(text("[x](github.com)"))]],
+  ["[x] **b**", [text("[x] "), strong(text("b"))]],
 ] as const) {
   test(`parseInlineMarkdown(${JSON.stringify(input)})`, () => {
     assert.deepEqual(parseInlineMarkdown(input), tokens);

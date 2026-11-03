@@ -69,8 +69,66 @@ test("markup inside a marker is shown as text", async () => {
   await unmount();
 });
 
+test("[site](https://a.com) shows site as a link to https://a.com in a new tab", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[site](https://a.com)");
+  assert.equal(textOf(container), "site");
+  const links = [...container.querySelectorAll("a")];
+  assert.equal(links.length, 1);
+  assert.equal(textOf(links[0]), "site");
+  assert.equal(links[0].getAttribute("href"), "https://a.com");
+  assert.equal(links[0].getAttribute("target"), "_blank");
+  assert.equal(links[0].getAttribute("rel"), "noopener noreferrer");
+  assert.match(links[0].className, /(^|\s)underline(\s|$)/, "the link has no underline");
+  await unmount();
+});
+
+test("a link keeps the text around it", async () => {
+  const { container, unmount } = await renderInlineMarkdown("see [site](https://a.com) now");
+  assert.equal(textOf(container), "see site now");
+  assert.equal(textOf(container.querySelector("a")), "site");
+  await unmount();
+});
+
+test("a link inside bold or italic stays inside it", async () => {
+  const { container, unmount } = await renderInlineMarkdown("**[a](https://a.com)** *[b](https://b.com)*");
+  assert.equal(textOf(container.querySelector("strong a")), "a");
+  assert.equal(textOf(container.querySelector("em a")), "b");
+  await unmount();
+});
+
+test("bold or italic inside a link stays inside it", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[**a**](https://a.com) [*b*](https://b.com)");
+  assert.equal(textOf(container.querySelector("a strong")), "a");
+  assert.equal(textOf(container.querySelector("a em")), "b");
+  await unmount();
+});
+
+test("a link inside a link makes no nested link", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[a [b](https://b.com) c](https://a.com)");
+  assert.equal(container.querySelector("a a"), null);
+  assert.deepEqual([...container.querySelectorAll("a")].map(textOf), ["b"]);
+  assert.equal(container.textContent, "[a b c](https://a.com)");
+  await unmount();
+});
+
+test("markers inside a url stay in the href", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[x](https://a.com/*a*)");
+  assert.equal(container.querySelector("a")?.getAttribute("href"), "https://a.com/*a*");
+  assert.equal(container.querySelector("em"), null);
+  await unmount();
+});
+
+for (const input of ['[x](https://a.com "title")', "[](https://a.com)", "[x]()", "[x](https://)", "[x](github.com)", "[x](https://a.com", "[x]"]) {
+  test(`${JSON.stringify(input)} stays as typed and adds no elements`, async () => {
+    const { container, unmount } = await renderInlineMarkdown(input);
+    assert.equal(container.textContent, input);
+    assert.equal(container.children.length, 0);
+    await unmount();
+  });
+}
+
 test("the rendered elements have no style attribute", async () => {
-  const { container, unmount } = await renderInlineMarkdown("**Led** a *team*");
+  const { container, unmount } = await renderInlineMarkdown("**Led** a *team* and [site](https://a.com)");
   assert.equal(container.querySelector("[style]"), null);
   await unmount();
 });

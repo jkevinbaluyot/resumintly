@@ -18,10 +18,16 @@ const renderTokens = (tokens: InlineToken[]): ReactNode =>
         );
       case "em":
         return <em key={index}>{renderTokens(token.children)}</em>;
+      case "link":
+        return (
+          <a key={index} className="underline" href={token.href} target="_blank" rel="noopener noreferrer">
+            {renderTokens(token.children)}
+          </a>
+        );
     }
   });
 
-/** Free text with its limited Markdown shown as bold and italic. Everything else shows as typed, as text. */
+/** Free text with its limited Markdown shown as bold, italic and links that open in a new tab. Everything else shows as typed, as text. */
 export function HarvardInlineMarkdown({ text }: HarvardInlineMarkdownProps) {
   return renderTokens(parseInlineMarkdown(text));
 }
