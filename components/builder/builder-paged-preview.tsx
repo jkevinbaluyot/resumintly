@@ -11,6 +11,7 @@ import { hasSameText } from "@/lib/has-same-text";
 import { hasTextOutOfSight } from "@/lib/has-text-out-of-sight";
 import { keepTogether } from "@/lib/keep-together";
 import { PAGE_MARGIN_MM as margin, releaseTallBlocks } from "@/lib/release-tall-blocks";
+import { removeBreakHyphen } from "@/lib/remove-break-hyphen";
 import type { Resume } from "@/lib/resume-schema";
 
 /** How far past the content box's right edge content counts as overflowing, in px. */
@@ -82,8 +83,15 @@ class ResumeAtBreak extends Handler {
   }
 }
 
+/** Keeps a page broken inside a word on its measured lines; see `removeBreakHyphen`. */
+class NoBreakHyphen extends Handler {
+  afterOverflowRemoved(_removed: DocumentFragment, rendered: Element) {
+    removeBreakHyphen(rendered);
+  }
+}
+
 // Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
-registerHandlers(KeepTogether, StopResizeHandling, CheckText, ResumeAtBreak);
+registerHandlers(KeepTogether, StopResizeHandling, CheckText, ResumeAtBreak, NoBreakHyphen);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;

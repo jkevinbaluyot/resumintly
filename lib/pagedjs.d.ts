@@ -77,6 +77,8 @@ declare module "pagedjs" {
      * tell one, and `overflow` when the page breaks before a node instead of overflowing.
      */
     onBreakToken?(breakToken: BreakToken | undefined, overflow: Range | undefined): void;
+    /** Runs once a page's overflow is cut from `rendered`, into `removed`, and a broken word's hyphen is added. */
+    afterOverflowRemoved?(removed: DocumentFragment, rendered: Element, layout: Layout): void;
     /** Runs as a page's layout starts, into `wrapper`, from the break `breakToken`. */
     onPageLayout?(wrapper: Element, breakToken: BreakToken, layout: Layout): void;
     /** Runs once a page is laid out and is listening for resizes. */

@@ -300,7 +300,7 @@ const NAME_CHARS_PER_PAGE = 10;
 
 // Splits `name` in the store's resume with real Paged.js, and returns each page's part of it. jsdom
 // lays nothing out, so this stands in for Paged.js's overflow search alone: what is past
-// NAME_CHARS_PER_PAGE in the name's text is past the page. Without the hyphens of a broken word.
+// NAME_CHARS_PER_PAGE in the name's text is past the page.
 async function namePartsOnPages(name: string) {
   const { findOverflow } = PagedLayout.prototype;
   PagedLayout.prototype.findOverflow = (rendered) => {
@@ -315,7 +315,7 @@ async function namePartsOnPages(name: string) {
     const { container, edit, finish, unmount } = await renderRealPreview();
     await edit(name);
     await finish();
-    const parts = [...container.querySelectorAll(".pagedjs_page h1")].map((h1) => textOf(h1).replaceAll("‑", ""));
+    const parts = [...container.querySelectorAll(".pagedjs_page h1")].map((h1) => textOf(h1));
     await unmount();
     return parts;
   } finally {
@@ -342,6 +342,14 @@ for (const { kind, name } of nameTexts) {
     assertNoErrors();
   });
 }
+
+// As seen in Chrome: Paged.js adds a hyphen to a page's last line once it has measured the page. On
+// a full line it wraps, with the line's last letter, past the page's foot, so the page hid text.
+test("a page broken inside a word keeps its text as it is, with no hyphen added", async () => {
+  const name = "abcdefghijklmnopqrstuvwxyz";
+  assert.deepEqual(await namePartsOnPages(name), ["abcdefghij", "klmnopqrst", "uvwxyz"]);
+  assertNoErrors();
+});
 
 // Where a split can fail: before it has a pages area, and once it has one.
 // Changes the text of a split's last page as its layout ends, as a page that can't advance does:
