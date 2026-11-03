@@ -36,6 +36,36 @@ for (const [input, tokens] of [
   ["***a** b*", [em(strong(text("a")), text(" b"))]],
   // Longer runs are not markers
   ["****x****", [text("****x****")]],
+  // Unclosed markers stay as typed
+  ["**Led", [text("**Led")]],
+  ["Led**", [text("Led**")]],
+  ["*team", [text("*team")]],
+  ["team*", [text("team*")]],
+  ["***x", [text("***x")]],
+  ["x***", [text("x***")]],
+  // Markers of different sizes don't close each other
+  ["**a*", [text("**a*")]],
+  ["*a**", [text("*a**")]],
+  // Markers with nothing to wrap
+  ["*", [text("*")]],
+  ["**", [text("**")]],
+  ["***", [text("***")]],
+  ["****", [text("****")]],
+  ["* *", [text("* *")]],
+  ["** **", [text("** **")]],
+  // An unclosed marker inside a closed one
+  ["**a *b**", [strong(text("a *b"))]],
+  ["*a **b*", [em(text("a **b"))]],
+  // The part of `***` that doesn't close
+  ["***a*", [em(text("**a"))]],
+  ["***a**", [strong(text("*a"))]],
+  // A closed construct beside an unclosed one
+  ["**a** *b", [strong(text("a")), text(" *b")]],
+  ["*a* **b", [em(text("a")), text(" **b")]],
+  ["**a *b* c", [text("**a "), em(text("b")), text(" c")]],
+  ["*a **b** c", [text("*a "), strong(text("b")), text(" c")]],
+  ["*a*b*", [em(text("a")), text("b*")]],
+  ["**a**b**", [strong(text("a")), text("b**")]],
 ] as const) {
   test(`parseInlineMarkdown(${JSON.stringify(input)})`, () => {
     assert.deepEqual(parseInlineMarkdown(input), tokens);

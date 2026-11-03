@@ -36,6 +36,32 @@ test("spaced asterisks stay as typed and add no elements", async () => {
   await unmount();
 });
 
+for (const input of ["", "**Led", "Led**", "*team", "team*", "**a*", "*a**", "*", "**", "***", "****", "* *", "** **"]) {
+  test(`${JSON.stringify(input)} stays as typed and adds no elements`, async () => {
+    const { container, unmount } = await renderInlineMarkdown(input);
+    assert.equal(container.textContent, input);
+    assert.equal(container.children.length, 0);
+    await unmount();
+  });
+}
+
+for (const [input, shown, bold, italic] of [
+  ["**a *b**", "a *b", ["a *b"], []],
+  ["*a **b*", "a **b", [], ["a **b"]],
+  ["**a** *b", "a *b", ["a"], []],
+  ["*a* **b", "a **b", [], ["a"]],
+  ["**a *b* c", "**a b c", [], ["b"]],
+  ["*a **b** c", "*a b c", ["b"], []],
+] as const) {
+  test(`${JSON.stringify(input)} keeps its unclosed marker as text`, async () => {
+    const { container, unmount } = await renderInlineMarkdown(input);
+    assert.equal(container.textContent, shown);
+    assert.deepEqual([...container.querySelectorAll("strong")].map((element) => element.textContent), bold);
+    assert.deepEqual([...container.querySelectorAll("em")].map((element) => element.textContent), italic);
+    await unmount();
+  });
+}
+
 test("markup inside a marker is shown as text", async () => {
   const { container, unmount } = await renderInlineMarkdown("**<img src=x>**");
   assert.equal(textOf(container.querySelector("strong")), "<img src=x>");
