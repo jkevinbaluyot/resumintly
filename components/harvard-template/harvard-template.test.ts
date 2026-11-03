@@ -147,6 +147,16 @@ test("skills show a bold label and comma-separated items", async () => {
   await unmount();
 });
 
+test("a skill group with a blank label shows only its skills, with no colon or empty bold", async () => {
+  const [group] = exampleResume.skills.items;
+  const resume = { ...exampleResume, skills: { visible: true, items: [{ ...group, label: "", items: ["Git"] }] } };
+  const { container, unmount } = await renderTemplate(resume);
+  const [line] = entriesOf(sectionOf(container, "Skills"));
+  assert.equal(line.textContent, "Git");
+  assert.equal(line.querySelector("strong"), null);
+  await unmount();
+});
+
 test("references show a bold name, italic title and company, and email · phone", async () => {
   const { container, unmount } = await renderTemplate(exampleResume);
   const entries = entriesOf(sectionOf(container, "References"));

@@ -1,7 +1,7 @@
 import type { EducationItem, ExperienceItem, ReferenceItem, Resume, SectionKey, SkillCategory } from "./resume-schema.ts";
 
 // Whether `value` has non-whitespace text.
-const isText = (value: string) => value.trim() !== "";
+export const isText = (value: string) => value.trim() !== "";
 
 // Whether any field of `item` but its `id` has text, including the strings in a list field,
 // so a field added to the schema counts without being listed here.
