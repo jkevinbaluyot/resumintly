@@ -102,6 +102,44 @@ test("the fixtures don't change the example resume they come from", () => {
   assert.ok(headerEditorLongUrlFixture.links[0].url.length > 100, "the long URL fixture isn't long");
 });
 
+test("the title row shows the lock and person icons, the Header heading and the Fixed at top badge, in order", async () => {
+  const { container, unmount } = await renderCard();
+  const heading = container.querySelector("h2");
+  assert.ok(heading, "the card has no heading");
+  assert.equal(textOf(heading), "Header");
+  const row = heading.parentElement;
+  assert.ok(row, "the heading has no title row");
+  assert.equal(textOf(row), "HeaderFixed at top");
+  const icons = [...row.querySelectorAll("svg")];
+  assert.equal(icons.length, 2);
+  assert.ok(icons[0].classList.contains("lucide-lock"), "the first icon is not the lock");
+  assert.ok(icons[1].classList.contains("lucide-user"), "the second icon is not the person");
+  assert.ok(icons[1].compareDocumentPosition(heading) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the icons are not before the heading");
+  for (const icon of icons) assert.equal(icon.getAttribute("aria-hidden"), "true");
+  await unmount();
+});
+
+test("the title row has no drag handle or visibility switch", async () => {
+  const { container, unmount } = await renderCard();
+  const row = container.querySelector("h2")?.parentElement;
+  assert.ok(row, "the heading has no title row");
+  assert.equal(row.querySelector("svg.lucide-grip-vertical"), null, "the title row has a drag handle");
+  assert.equal(row.querySelector("button, input"), null, "the title row has a control");
+  assert.equal(row.querySelector('[role="switch"]'), null, "the title row has a switch");
+  await unmount();
+});
+
+test("the card is a section named by its heading, with the fields under the title row", async () => {
+  const { container, unmount } = await renderCard();
+  const section = container.querySelector("section");
+  assert.ok(section, "the card is not a section");
+  const heading = document.getElementById(section.getAttribute("aria-labelledby") ?? "");
+  assert.equal(textOf(heading), "Header");
+  assert.equal(container.querySelector("header"), null, "the card has a <header>, which the app bar's tests look for");
+  assert.equal(heading?.parentElement?.querySelector("input"), null, "an input sits in the title row");
+  await unmount();
+});
+
 test("every input in the card has a name", async () => {
   const { container, unmount } = await renderCard();
   const inputs = [...container.querySelectorAll("input")];

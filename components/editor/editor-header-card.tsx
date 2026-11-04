@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { Lock, User } from "lucide-react";
+import { SectionCard } from "@/components/editor/editor-section-card";
 import { editorInput, TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps } from "@/lib/editor-fixture";
 
@@ -6,7 +8,16 @@ import type { HeaderEditorProps } from "@/lib/editor-fixture";
 export function HeaderEditorCard({ header }: HeaderEditorProps) {
   const linksHeadingId = useId();
   return (
-    <div className="flex flex-col gap-2">
+    <SectionCard
+      title="Header"
+      badge="Fixed at top"
+      icons={
+        <>
+          <Lock aria-hidden="true" className="size-3.5 text-subtle" />
+          <User aria-hidden="true" className="size-4.5 text-accent" />
+        </>
+      }
+    >
       <TextField label="Full name" value={header.fullName} />
       <TextField label="Email" type="email" value={header.email} />
       <TextField label="Contact number" type="tel" value={header.phone} />
@@ -25,6 +36,6 @@ export function HeaderEditorCard({ header }: HeaderEditorProps) {
           </ul>
         )}
       </div>
-    </div>
+    </SectionCard>
   );
 }
