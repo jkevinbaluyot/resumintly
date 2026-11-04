@@ -16,7 +16,8 @@ The builder's Export PDF button now calls `window.print()`. While printing, from
 - The title follows `beforeprint`/`afterprint` rather than the click handler, so Ctrl+P gets it too.
 - `useBuilderPrintTitle` reads the name from the store when printing starts instead of subscribing to it, so name edits don't re-render the frame.
 - While the paginator loads, the preview shows the unsplit resume, not a blank sheet, so Export PDF and Ctrl+P both print the resume. The button stays enabled, as the ticket keeps its markup unchanged.
-- `pdfTitle` treats control characters, filename-unsafe characters and dashes of any kind as separators, so a title never has doubled, leading or trailing hyphens. Unicode letters are kept.
+- `pdfTitle` treats control characters, filename-unsafe characters, dashes of any kind and the minus sign as separators, so a title never has doubled, leading or trailing hyphens. It removes invisible format characters (`\p{Cf}`) rather than separating on them, as they sit inside words, and removes dots starting a word, so the file isn't hidden on macOS or Linux. Unicode letters are kept.
+- The title is only restored if it is still the print title, so one set since printing began, such as by the next route, stays.
 
 ## Key files
 
