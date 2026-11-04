@@ -122,6 +122,14 @@ for (const [input, tokens] of [
   ["[x](https://)", [text("[x](https://)")]],
   ["[x](http:)", [text("[x](http:)")]],
   ["[x](mailto:)", [text("[x](mailto:)")]],
+  // A url has to parse and have something to go to
+  ["[x](https://?)", [text("[x](https://?)")]],
+  ["[x](https://#)", [text("[x](https://#)")]],
+  ["[x](https://:)", [text("[x](https://:)")]],
+  ["[x](http://?a)", [text("[x](http://?a)")]],
+  ["[x](mailto:?)", [text("[x](mailto:?)")]],
+  ["[x](https://\u0001)", [text("[x](https://\u0001)")]],
+  ["[x](https://a.com\u0001)", [text("[x](https://a.com\u0001)")]],
   // A url needs an explicit scheme
   ["[x](github.com)", [text("[x](github.com)")]],
   ["[x](github.com:8080)", [text("[x](github.com:8080)")]],

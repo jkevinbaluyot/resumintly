@@ -13,8 +13,8 @@ const MAX_MARKER_RUN = 3;
 // the url come in pairs, so `/a_(b)` keeps its closing one.
 const LINK_SOURCE = /^\[([^[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/;
 
-// A scheme with something after it, so `https://` alone doesn't count.
-const SCHEME_AND_TARGET = /^[a-z][a-z0-9+.-]*:\/*[^/]/i;
+// Whitespace and control characters, which a url can't hold. `new URL` would drop some of them.
+const URL_BREAKING_CHARACTER = /[\s\u0000-\u001f\u007f]/;
 
 // The length of the run of asterisks at `index`.
 function runLength(text: string, index: number): number {
@@ -29,18 +29,24 @@ function findConstructStart(text: string, from: number): number {
   return offset === -1 ? -1 : from + offset;
 }
 
-// The `[text](url)` source at `start`, if there is one, and where it ends. `isLink` says whether it
-// makes a link: non-blank text and a url with no whitespace and an http, https or mailto scheme.
-// `isSafeLinkUrl` also allows no scheme at all, so the scheme is checked here too.
-function matchLinkSource(
-  text: string,
-  start: number,
-): { label: string; href: string; end: number; isLink: boolean } | undefined {
+// The `[text](url)` source at `start`, if there is one, and where it ends.
+function matchLinkSource(text: string, start: number): { label: string; href: string; end: number } | undefined {
   const match = LINK_SOURCE.exec(text.slice(start));
   if (!match) return undefined;
   const [whole, label, href] = match;
-  const isLink = label.trim() !== "" && !/\s/.test(href) && SCHEME_AND_TARGET.test(href) && isSafeLinkUrl(href);
-  return { label, href, end: start + whole.length, isLink };
+  return { label, href, end: start + whole.length };
+}
+
+// Whether a url can be a link: it parses as absolute, so it has a scheme, that scheme is http, https
+// or mailto, and it goes somewhere, so `mailto:?` doesn't count.
+function isLinkUrl(href: string): boolean {
+  if (URL_BREAKING_CHARACTER.test(href) || !isSafeLinkUrl(href)) return false;
+  try {
+    const url = new URL(href);
+    return url.hostname !== "" || url.pathname !== "";
+  } catch {
+    return false;
+  }
 }
 
 // The end of the first run at or after `from` that closes a marker of `size` asterisks: it follows
@@ -61,11 +67,12 @@ function findCloserEnd(text: string, from: number, size: number): number {
 }
 
 // The link source at `start`, and where it ends. A link's text can hold bold and italic. Source that
-// makes no link has no token: it stays text, with nothing parsed inside it.
+// makes no link, for blank text or a url that can't be one, has no token: it stays text, with nothing
+// parsed inside it.
 function parseLink(text: string, start: number): { token?: InlineToken; end: number } | undefined {
   const source = matchLinkSource(text, start);
   if (!source) return undefined;
-  if (!source.isLink) return { end: source.end };
+  if (source.label.trim() === "" || !isLinkUrl(source.href)) return { end: source.end };
   return { token: { type: "link", href: source.href, children: parseInlineMarkdown(source.label) }, end: source.end };
 }
 
