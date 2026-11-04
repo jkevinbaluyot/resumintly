@@ -224,3 +224,17 @@ for (const input of [
     assert.deepEqual(parseInlineMarkdown(input), [text(input)]);
   });
 }
+
+// Quadratic parsing takes about a minute on these, so the limit leaves room for a slow machine.
+for (const [name, unit] of [
+  ["unclosed markers", "*a "],
+  ["unclosed markers of two sizes", "*a **b "],
+  ["unclosed markers between links", "*a [b](https://a.com) "],
+] as const) {
+  test(`parseInlineMarkdown stays fast on 112 KB of ${name}`, () => {
+    const input = unit.repeat(Math.ceil((112 * 1024) / unit.length));
+    const start = performance.now();
+    parseInlineMarkdown(input);
+    assert.ok(performance.now() - start < 5000);
+  });
+}

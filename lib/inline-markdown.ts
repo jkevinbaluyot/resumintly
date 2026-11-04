@@ -61,9 +61,12 @@ function flanks(inner: string, outer: string): boolean {
 }
 
 // The end of the first run at or after `from` that closes a marker of `size` asterisks: it flanks the
-// text before it and is that long, or `***`, which closes either marker. -1 if there is none.
+// text before it and is that long, or `***`, which closes either marker. -1 if there is none, which
+// `noCloser` remembers: a later scan of the same text can't find one either, so unclosed markers
+// don't each rescan the rest of it.
 // Link source is skipped whole, so the asterisks in its text or url close nothing outside it.
-function findCloserEnd(text: string, from: number, size: number): number {
+function findCloserEnd(text: string, from: number, size: number, noCloser: Set<number>): number {
+  if (noCloser.has(size)) return -1;
   let index = findConstructStart(text, from);
   while (index !== -1) {
     const length = runLength(text, index);
@@ -75,6 +78,7 @@ function findCloserEnd(text: string, from: number, size: number): number {
       index = findConstructStart(text, index + length);
     }
   }
+  noCloser.add(size);
   return -1;
 }
 
@@ -90,11 +94,16 @@ function parseLink(text: string, start: number): { token?: InlineToken; end: num
 
 // The bold or italic span opened by the run of `length` asterisks at `start`, and where it ends.
 // A marker has to flank the text it wraps, so a run before a space opens nothing.
-function parseSpan(text: string, start: number, length: number): { token: InlineToken; end: number } | undefined {
+function parseSpan(
+  text: string,
+  start: number,
+  length: number,
+  noCloser: Set<number>,
+): { token: InlineToken; end: number } | undefined {
   const contentStart = start + length;
   if (length > MAX_MARKER_RUN || !flanks(text.charAt(contentStart), text.charAt(start - 1))) return undefined;
-  const strongEnd = length === 1 ? -1 : findCloserEnd(text, contentStart, 2);
-  const emEnd = length === 2 ? -1 : findCloserEnd(text, contentStart, 1);
+  const strongEnd = length === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser);
+  const emEnd = length === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser);
   if (strongEnd === -1 && emEnd === -1) return undefined;
   // In `***`, the marker that closes last wraps the other: `***a** b*` is italic around the bold.
   if (strongEnd >= emEnd) {
@@ -109,11 +118,12 @@ function parseSpan(text: string, start: number, length: number): { token: Inline
 // HTML included, stays in text tokens as typed.
 export function parseInlineMarkdown(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
+  const noCloser = new Set<number>();
   let textStart = 0;
   let index = findConstructStart(text, 0);
   while (index !== -1) {
     const length = runLength(text, index);
-    const construct = length === 0 ? parseLink(text, index) : parseSpan(text, index, length);
+    const construct = length === 0 ? parseLink(text, index) : parseSpan(text, index, length, noCloser);
     if (construct?.token) {
       if (index > textStart) tokens.push({ type: "text", text: text.slice(textStart, index) });
       tokens.push(construct.token);
