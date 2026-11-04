@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
+import { ResumeSchema } from "../../lib/resume-schema.ts";
 import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
@@ -247,6 +248,135 @@ test("clicking Export PDF opens the browser's print dialog", async () => {
 
   await act(async () => button.click());
   assert.equal(print.mock.callCount(), 1);
+  await unmount();
+});
+
+// Captures what Export JSON hands to the browser: the file's blob, name and URL. The link's click is
+// replaced, as jsdom would try to navigate.
+function captureDownloads() {
+  const blobs: Blob[] = [];
+  const names: string[] = [];
+  const hrefs: string[] = [];
+  const createObjectURL = mock.method(URL, "createObjectURL", (blob: Blob) => {
+    blobs.push(blob);
+    return `blob:resume-${blobs.length}`;
+  });
+  const revokeObjectURL = mock.method(URL, "revokeObjectURL", () => {});
+  const click = mock.method(window.HTMLAnchorElement.prototype, "click", function (this: HTMLAnchorElement) {
+    names.push(this.download);
+    hrefs.push(this.href);
+  });
+  return { blobs, names, hrefs, createObjectURL, revokeObjectURL, click };
+}
+
+const clickExportJson = async (container: HTMLElement) => {
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Export JSON");
+  assert.ok(button, "the frame has no Export JSON button");
+  await act(async () => button.click());
+};
+
+test("clicking Export JSON downloads one .json file named after the full name, passing the schema", async () => {
+  const { blobs, names, hrefs } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(500);
+  assert.equal(names.length, 0, "a download started before the click");
+
+  await clickExportJson(container);
+  assert.equal(names.length, 1);
+  assert.deepEqual(hrefs, ["blob:resume-1"], "the link doesn't point at the file");
+  assert.match(names[0], /^resume-Ada-Lovelace-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(blobs.length, 1);
+  assert.equal(blobs[0].type, "application/json");
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.header.fullName, "Ada Lovelace");
+  await unmount();
+});
+
+test("Export JSON includes an edit made just before the click, with no wait for the autosave", async () => {
+  const { blobs, names } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Grace Hopper");
+
+  await clickExportJson(container);
+  assert.match(names[0], /^resume-Grace-Hopper-/);
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.header.fullName, "Grace Hopper");
+  await unmount();
+});
+
+test("Export JSON downloads the edited resume when localStorage is blocked", async () => {
+  const { blobs, names } = captureDownloads();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  assert.ok(original, "the test DOM has no localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("access denied");
+    },
+  });
+  try {
+    const { container, type, unmount } = await renderFrame();
+    await type("Ada Lovelace");
+
+    await clickExportJson(container);
+    assert.equal(names.length, 1);
+    const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+    assert.ok(result.success, "the file doesn't pass the schema");
+    assert.equal(result.data.header.fullName, "Ada Lovelace");
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", original);
+  }
+});
+
+test("Export JSON removes its link and revokes the file's URL once the download has started", async () => {
+  const { createObjectURL, revokeObjectURL, click } = captureDownloads();
+  const { container, unmount } = await renderFrame();
+
+  await clickExportJson(container);
+  assert.equal(click.mock.callCount(), 1);
+  assert.equal(document.querySelectorAll("a[download]").length, 0, "the link stayed in the document");
+  assert.equal(revokeObjectURL.mock.callCount(), 0, "the URL was revoked before the download could start");
+
+  await wait(60_000);
+  assert.equal(createObjectURL.mock.callCount(), 1);
+  assert.equal(revokeObjectURL.mock.callCount(), 1);
+  assert.deepEqual(revokeObjectURL.mock.calls[0].arguments, ["blob:resume-1"]);
+  await unmount();
+});
+
+test("Export JSON does nothing until the saved resume is read back, then downloads it", async () => {
+  const { blobs, names } = captureDownloads();
+  const resume = createExampleResume();
+  resume.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // clicks while the store still holds the example resume.
+  const ClickWhileLoading = () => {
+    useLayoutEffect(() => {
+      const button = [...document.querySelectorAll("button")].find((b) => textOf(b) === "Export JSON");
+      assert.ok(button, "the frame has no Export JSON button");
+      button.click();
+    }, []);
+    return null;
+  };
+  const { container, unmount } = await render(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(ClickWhileLoading)),
+  );
+  await settle();
+  assert.equal(names.length, 0, "the example resume was downloaded in place of the saved one");
+
+  await clickExportJson(container);
+  assert.equal(names.length, 1);
+  assert.match(names[0], /^resume-Saved-Name-/);
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.header.fullName, "Saved Name");
   await unmount();
 });
 
