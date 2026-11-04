@@ -1,9 +1,10 @@
 import { useId } from "react";
 import { Lock, User } from "lucide-react";
 import { AddButton } from "@/components/editor/editor-add-button";
+import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
 import { SectionCard } from "@/components/editor/editor-section-card";
-import { editorInput, TextField } from "@/components/editor/editor-text-field";
+import { TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps } from "@/lib/editor-fixture";
 
 /** The Header card of the editor: the contact fields and the links shown at the top of the resume. */
@@ -52,12 +53,11 @@ export function HeaderEditorCard({
                   onRemove={() => onRemoveLink(link.id)}
                 >
                   {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
-                  <input
+                  <EditorInput
                     type="text"
                     aria-label={`Link ${index + 1} URL`}
                     value={link.url}
                     onChange={(event) => onLinkChange(link.id, event.target.value)}
-                    className={editorInput}
                   />
                 </ListRow>
               ))}

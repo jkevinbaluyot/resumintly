@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { EditorInput } from "@/components/editor/editor-input";
 
 export type TextFieldProps = {
   label: string;
@@ -8,10 +9,6 @@ export type TextFieldProps = {
   hint?: string;
   onChange: (value: string) => void;
 };
-
-/** Text input styles shared by every editor input, labelled by a field or named by its list row. */
-export const editorInput =
-  "h-9 w-full min-w-0 rounded-xl border border-subtle/40 bg-background px-3 text-sm text-ellipsis text-foreground focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-accent";
 
 /** An editor input with its visible label above it. */
 export function TextField({ label, value, type = "text", hint, onChange }: TextFieldProps) {
@@ -29,13 +26,12 @@ export function TextField({ label, value, type = "text", hint, onChange }: TextF
           </span>
         )}
       </div>
-      <input
+      <EditorInput
         id={inputId}
         type={type}
         value={value}
         aria-describedby={hint ? hintId : undefined}
         onChange={(event) => onChange(event.target.value)}
-        className={editorInput}
       />
     </div>
   );
