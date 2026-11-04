@@ -239,3 +239,15 @@ test("leaving the builder mid-print restores the title, and later prints leave i
   await printEvent("beforeprint");
   assert.equal(document.title, "Resumaker", "an unmounted builder still handled printing");
 });
+
+test("leaving the builder mid-print leaves a title set since printing began", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await printEvent("beforeprint");
+
+  // As the next route's title, set when it commits, before the builder's effects clean up.
+  document.title = "Next route";
+  await unmount();
+  assert.equal(document.title, "Next route");
+});

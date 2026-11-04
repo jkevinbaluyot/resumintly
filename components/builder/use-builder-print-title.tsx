@@ -12,17 +12,18 @@ export function useBuilderPrintTitle() {
   const store = useResumeStoreApi();
 
   useEffect(() => {
-    // The title to go back to, while the print title is set.
-    let original: string | null = null;
+    // The print title and the title to go back to, while the print title is set.
+    let swapped: { printed: string; original: string } | null = null;
     const applyTitle = () => {
+      const printed = pdfTitle(store.getState().resume.header.fullName);
       // A second beforeprint with no afterprint would otherwise keep the print title as the original.
-      original ??= document.title;
-      document.title = pdfTitle(store.getState().resume.header.fullName);
+      swapped = { printed, original: swapped?.original ?? document.title };
+      document.title = printed;
     };
     const restoreTitle = () => {
-      if (original === null) return;
-      document.title = original;
-      original = null;
+      // Any other title was set since printing began, such as by the next route, and stays.
+      if (swapped?.printed === document.title) document.title = swapped.original;
+      swapped = null;
     };
     window.addEventListener("beforeprint", applyTitle);
     window.addEventListener("afterprint", restoreTitle);
