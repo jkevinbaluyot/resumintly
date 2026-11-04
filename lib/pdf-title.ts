@@ -1,8 +1,9 @@
+import { joinPresent } from "./join-present.ts";
+
 // The document title while printing, which Save as PDF suggests as the file
-// name. Whitespace and filename-unsafe characters separate the name's words;
-// hyphens count too, so typed ones can't double up or dangle next to them.
+// name. Whitespace, control characters and filename-unsafe characters separate
+// the name's words; dashes of any kind count too, so typed ones can't double up
+// or dangle next to them.
 export function pdfTitle(fullName: string): string {
-  return [...fullName.split(/[\s/\\:*?"<>|-]+/), "Resume"]
-    .filter((word) => word !== "")
-    .join("-");
+  return joinPresent([...fullName.split(/[\s\p{Cc}\p{Pd}/\\:*?"<>|]+/u), "Resume"], "-");
 }
