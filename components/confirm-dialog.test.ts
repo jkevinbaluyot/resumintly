@@ -79,3 +79,18 @@ test("the open prop opens the dialog as a modal and closes it again", async () =
   container.remove();
 });
 
+test("the heading is the dialog's accessible name", async () => {
+  const { container, unmount } = await render(dialogElement());
+  const dialog = container.querySelector("dialog");
+  const heading = container.querySelector("h2");
+  assert.ok(dialog && heading, "no dialog or heading");
+  assert.ok(heading.id, "the heading has no id");
+  assert.equal(dialog.getAttribute("aria-labelledby"), heading.id);
+  await unmount();
+});
+
+test("the dialog is hidden in print", async () => {
+  const { container, unmount } = await render(dialogElement());
+  assert.ok(container.querySelector("dialog")?.classList.contains("print:hidden"), "the dialog would print");
+  await unmount();
+});
