@@ -160,7 +160,7 @@ test("clicking Export PDF opens the browser's print dialog", async () => {
   await unmount();
 });
 
-const print = (event: "beforeprint" | "afterprint") => act(async () => void window.dispatchEvent(new window.Event(event)));
+const printEvent = (event: "beforeprint" | "afterprint") => act(async () => void window.dispatchEvent(new window.Event(event)));
 
 test("while printing, the title is built from the full name, and it is restored afterwards", async () => {
   document.title = "Resumaker";
@@ -168,9 +168,9 @@ test("while printing, the title is built from the full name, and it is restored 
   await type("Jane Doe");
   assert.equal(document.title, "Resumaker", "the title changed before printing");
 
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Jane-Doe-Resume");
-  await print("afterprint");
+  await printEvent("afterprint");
   assert.equal(document.title, "Resumaker");
   await unmount();
 });
@@ -179,18 +179,18 @@ test("printing uses the name as last edited, and a blank name gives Resume", asy
   document.title = "Resumaker";
   const { type, unmount } = await renderFrame();
   await type("Jane Doe");
-  await print("beforeprint");
-  await print("afterprint");
+  await printEvent("beforeprint");
+  await printEvent("afterprint");
 
   await type("Ada Lovelace");
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Ada-Lovelace-Resume");
-  await print("afterprint");
+  await printEvent("afterprint");
 
   await type("   ");
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Resume");
-  await print("afterprint");
+  await printEvent("afterprint");
   assert.equal(document.title, "Resumaker");
   await unmount();
 });
@@ -202,9 +202,9 @@ test("printing uses the saved name once it is read back", async () => {
   localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
   const { unmount } = await renderFrame();
 
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Saved-Name-Resume");
-  await print("afterprint");
+  await printEvent("afterprint");
   await unmount();
 });
 
@@ -213,16 +213,16 @@ test("a second beforeprint with no afterprint doesn't lose the original title", 
   const { type, unmount } = await renderFrame();
   await type("Jane Doe");
 
-  await print("beforeprint");
+  await printEvent("beforeprint");
   await type("Ada Lovelace");
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Ada-Lovelace-Resume");
-  await print("afterprint");
+  await printEvent("afterprint");
   assert.equal(document.title, "Resumaker");
 
   // Nothing to restore: a title set since then stays.
   document.title = "Changed";
-  await print("afterprint");
+  await printEvent("afterprint");
   assert.equal(document.title, "Changed");
   await unmount();
 });
@@ -231,11 +231,11 @@ test("leaving the builder mid-print restores the title, and later prints leave i
   document.title = "Resumaker";
   const { type, unmount } = await renderFrame();
   await type("Jane Doe");
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Jane-Doe-Resume");
 
   await unmount();
   assert.equal(document.title, "Resumaker");
-  await print("beforeprint");
+  await printEvent("beforeprint");
   assert.equal(document.title, "Resumaker", "an unmounted builder still handled printing");
 });
