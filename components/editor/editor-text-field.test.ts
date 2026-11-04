@@ -3,14 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
-
-type TextFieldProps = {
-  label: string;
-  value: string;
-  type?: "text" | "email" | "tel";
-  hint?: string;
-  onChange: (value: string) => void;
-};
+import type { TextFieldProps } from "./editor-text-field.tsx";
 
 const modules = await loadComponents([join(import.meta.dirname, "editor-text-field.tsx")]);
 const TextField = modules["editor-text-field"].TextField as FunctionComponent<TextFieldProps>;

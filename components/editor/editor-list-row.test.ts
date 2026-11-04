@@ -1,16 +1,9 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render } from "../test-dom.ts";
-
-type ListRowProps = {
-  itemName: string;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  onRemove: () => void;
-  children?: ReactNode;
-};
+import type { ListRowProps } from "./editor-list-row.tsx";
 
 const modules = await loadComponents([join(import.meta.dirname, "editor-list-row.tsx")]);
 const ListRow = modules["editor-list-row"].ListRow as FunctionComponent<ListRowProps>;
@@ -24,11 +17,14 @@ const renderRow = (events: Partial<ListRowProps> = {}) =>
     createElement(
       "ul",
       null,
-      createElement(
-        ListRow,
-        { itemName: "link 2", onMoveUp: noop, onMoveDown: noop, onRemove: noop, ...events },
-        createElement("input", { "aria-label": "Content" }),
-      ),
+      createElement(ListRow, {
+        itemName: "link 2",
+        onMoveUp: noop,
+        onMoveDown: noop,
+        onRemove: noop,
+        children: createElement("input", { "aria-label": "Content" }),
+        ...events,
+      }),
     ),
   );
 

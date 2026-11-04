@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
-
-type AddButtonProps = { label: string; onClick: () => void };
+import type { AddButtonProps } from "./editor-add-button.tsx";
 
 const modules = await loadComponents([join(import.meta.dirname, "editor-add-button.tsx")]);
 const AddButton = modules["editor-add-button"].AddButton as FunctionComponent<AddButtonProps>;
