@@ -92,6 +92,7 @@ test("the buttons read Cancel, Export & delete and Delete, in that order", async
   assert.equal(exportAndDelete.parentElement, remove.parentElement, "Export & delete and Delete aren't side by side");
   assert.notEqual(cancel.parentElement, remove.parentElement, "Cancel is grouped with the actions on the right");
   assert.ok(remove.classList.contains("bg-danger-strong"), "Delete isn't red");
+  assert.equal(exportAndDelete.className, cancel.className, "Export & delete isn't styled like Cancel");
   await unmount();
 });
 

@@ -12,6 +12,12 @@ export type ConfirmDialogProps = {
   actions: ReactNode;
 };
 
+const action = "inline-flex items-center gap-2 rounded-xl px-3.75 text-dialog-action";
+/** For a ghost button in `actions`, styled like the cancel button. */
+export const dialogSecondaryAction = `${action} h-9 border border-border font-semibold hover:border-subtle`;
+/** For the button in `actions` that does the destructive thing. */
+export const dialogDangerAction = `${action} h-8.5 bg-danger-strong font-bold text-paper hover:bg-danger`;
+
 /**
  * A modal question on a native <dialog>: an icon tile, a title, a body, the cancel button on the
  * left and `actions` on the right. Closed unless `open`.
@@ -43,11 +49,7 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
       </h2>
       <p className="mt-2 text-dialog-body leading-[1.55] text-muted">{children}</p>
       <div className="mt-6.5 flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="inline-flex h-9 items-center rounded-xl border border-border px-3.75 text-dialog-action font-semibold hover:border-subtle"
-        >
+        <button type="button" onClick={onCancel} className={dialogSecondaryAction}>
           {cancelLabel}
         </button>
         <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
