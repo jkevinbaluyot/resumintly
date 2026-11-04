@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import {
   deleteDialogEmptyNameFixture,
   deleteDialogFixture,
@@ -76,6 +76,40 @@ for (const [label, fixture] of [
     await unmount();
   });
 }
+
+test("the buttons read Cancel, Export & delete and Delete, in that order", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  const buttons = [...container.querySelectorAll("button")];
+  assert.deepEqual(buttons.map(textOf), ["Cancel", "Export & delete", "Delete"]);
+  for (const button of buttons) {
+    assert.equal(button.type, "button", `${textOf(button)} is not type="button"`);
+  }
+  const [cancel, exportAndDelete, remove] = buttons;
+  assert.ok(exportAndDelete.querySelector("svg.lucide-arrow-down-to-line"), "Export & delete has no download icon");
+  assert.equal(cancel.querySelector("svg"), null);
+  assert.equal(remove.querySelector("svg"), null);
+  assert.equal(exportAndDelete.parentElement, remove.parentElement, "Export & delete and Delete aren't side by side");
+  assert.notEqual(cancel.parentElement, remove.parentElement, "Cancel is grouped with the actions on the right");
+  assert.ok(remove.classList.contains("bg-danger-strong"), "Delete isn't red");
+  await unmount();
+});
+
+test("each button calls its own handler prop", async () => {
+  const calls: string[] = [];
+  const { container, unmount } = await renderDialog(deleteDialogFixture, {
+    onCancel: () => calls.push("cancel"),
+    onExportAndDelete: () => calls.push("export"),
+    onDelete: () => calls.push("delete"),
+  });
+  const [cancel, exportAndDelete, remove] = container.querySelectorAll("button");
+  await act(async () => cancel.click());
+  assert.deepEqual(calls, ["cancel"]);
+  await act(async () => exportAndDelete.click());
+  assert.deepEqual(calls, ["cancel", "export"]);
+  await act(async () => remove.click());
+  assert.deepEqual(calls, ["cancel", "export", "delete"]);
+  await unmount();
+});
 
 test("a long name is shown whole, and may wrap anywhere", async () => {
   const { container, unmount } = await renderDialog(deleteDialogLongNameFixture);

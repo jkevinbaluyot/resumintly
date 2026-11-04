@@ -7,12 +7,16 @@ export type ConfirmDialogProps = {
   icon: ReactNode;
   title: string;
   children: ReactNode;
+  cancelLabel: string;
+  onCancel: () => void;
+  actions: ReactNode;
 };
 
 /**
- * A modal question on a native <dialog>: an icon tile, a title and a body. Closed unless `open`.
+ * A modal question on a native <dialog>: an icon tile, a title, a body, the cancel button on the
+ * left and `actions` on the right. Closed unless `open`.
  */
-export function ConfirmDialog({ open = false, icon, title, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open = false, icon, title, children, cancelLabel, onCancel, actions }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -38,6 +42,16 @@ export function ConfirmDialog({ open = false, icon, title, children }: ConfirmDi
         {title}
       </h2>
       <p className="mt-2 text-[14.5px] leading-[1.55] text-muted">{children}</p>
+      <div className="mt-6.5 flex flex-wrap items-center justify-between gap-2.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex h-9 items-center rounded-xl border border-border px-3.75 text-[13.5px] font-semibold hover:border-subtle"
+        >
+          {cancelLabel}
+        </button>
+        <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
+      </div>
     </dialog>
   );
 }

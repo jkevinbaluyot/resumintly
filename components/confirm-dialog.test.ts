@@ -12,6 +12,9 @@ type ConfirmDialogProps = {
   icon: ReactNode;
   title: string;
   children: ReactNode;
+  cancelLabel: string;
+  onCancel: () => void;
+  actions: ReactNode;
 };
 
 const modules = await loadComponents([join(import.meta.dirname, "confirm-dialog.tsx")]);
@@ -30,11 +33,16 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.removeAttribute("open");
 };
 
+const noop = () => {};
+
 const dialogElement = (props: Partial<ConfirmDialogProps> = {}) =>
   createElement(ConfirmDialog, {
     icon: createElement("svg", { className: "test-icon" }),
     title: "Start over?",
     children: "The body.",
+    cancelLabel: "Keep it",
+    onCancel: noop,
+    actions: createElement("button", { type: "button" }, "Go on"),
     ...props,
   });
 
@@ -77,6 +85,22 @@ test("the open prop opens the dialog as a modal and closes it again", async () =
   assert.equal(container.querySelector("dialog")?.hasAttribute("open"), false);
   await act(async () => root.unmount());
   container.remove();
+});
+
+test("the cancel button is on the left, the actions together on the right, and cancel calls onCancel", async () => {
+  let cancels = 0;
+  const { container, unmount } = await render(dialogElement({ onCancel: () => (cancels += 1) }));
+  const [cancel, action, ...others] = [...container.querySelectorAll("button")];
+  assert.deepEqual(others, []);
+  assert.equal(textOf(cancel), "Keep it");
+  assert.equal(cancel.type, "button");
+  assert.equal(textOf(action), "Go on");
+  const row = cancel.parentElement;
+  assert.ok(row?.classList.contains("justify-between"), "the buttons aren't pushed to the two sides");
+  assert.equal(action.parentElement?.parentElement, row, "the actions aren't grouped in the row");
+  await act(async () => cancel.click());
+  assert.equal(cancels, 1);
+  await unmount();
 });
 
 test("the heading is the dialog's accessible name", async () => {
