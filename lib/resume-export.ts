@@ -33,11 +33,11 @@ export function resumeJson(resume: Resume): string {
 
 // Downloads the resume as a JSON file. Browsers may read the file's URL some time
 // after the click, so it is only revoked once the download has had time to start.
-export function downloadResume(resume: Resume, date: Date = new Date()): void {
+export function downloadResume(resume: Resume): void {
   const url = URL.createObjectURL(new Blob([resumeJson(resume)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = resumeFileName(resume.header.fullName, date);
+  link.download = resumeFileName(resume.header.fullName, new Date());
   document.body.append(link);
   link.click();
   link.remove();
