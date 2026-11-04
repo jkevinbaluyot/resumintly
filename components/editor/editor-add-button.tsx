@@ -11,7 +11,7 @@ export function AddButton({ label, onClick }: AddButtonProps) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-subtle/40 text-sm font-medium text-accent hover:border-subtle"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-subtle/40 text-sm font-semibold text-accent hover:border-subtle"
     >
       <Plus aria-hidden="true" className="size-3.5" />
       {label}
