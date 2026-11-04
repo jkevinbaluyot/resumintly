@@ -7,6 +7,8 @@ import type { Resume } from "./resume-schema.ts";
 // download.
 const MAX_NAME_CODE_POINTS = 50;
 
+const REVOKE_URL_DELAY_MS = 40_000;
+
 // The file name of an exported resume. Only letters, marks and numbers of the name
 // are kept, with dashes between them, so the result is safe on any OS. Invisible
 // format characters (bidi marks, soft hyphens) are removed, as they sit inside
@@ -27,6 +29,19 @@ export function resumeFileName(fullName: string, date: Date): string {
 // around it in localStorage. Indented, as people may read the file.
 export function resumeJson(resume: Resume): string {
   return `${JSON.stringify(resume, null, 2)}\n`;
+}
+
+// Downloads the resume as a JSON file. Browsers may read the file's URL some time
+// after the click, so it is only revoked once the download has had time to start.
+export function downloadResume(resume: Resume, date: Date = new Date()): void {
+  const url = URL.createObjectURL(new Blob([resumeJson(resume)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = resumeFileName(resume.header.fullName, date);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
 }
 
 function localDate(date: Date): string {

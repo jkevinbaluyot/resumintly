@@ -6,8 +6,9 @@ import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { useResumeStore, useStorageStatus } from "@/components/resume-store-provider";
+import { useResumeStore, useResumeStoreApi, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
 
 // No-op until later tickets wire each action.
@@ -17,6 +18,7 @@ const noop = () => {};
 export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
+  const store = useResumeStoreApi();
   const clearResume = useResumeStore((state) => state.clearResume);
   const storageStatus = useStorageStatus();
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
@@ -31,6 +33,11 @@ export function BuilderFrame() {
     }
   }
 
+  /** Downloads the resume as last edited, whether or not the autosave has run. */
+  function handleExportJson() {
+    downloadResume(store.getState().resume);
+  }
+
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
   function handleExportPdf() {
     window.print();
@@ -43,7 +50,7 @@ export function BuilderFrame() {
         saveStatus={saveStatus(storageStatus)}
         onDelete={handleDelete}
         onImportJson={noop}
-        onExportJson={noop}
+        onExportJson={handleExportJson}
         onExportPdf={handleExportPdf}
         onStartBlank={noop}
       />
