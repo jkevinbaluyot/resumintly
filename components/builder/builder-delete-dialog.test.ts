@@ -1,5 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import {
@@ -110,6 +111,16 @@ test("each button calls its own handler prop", async () => {
   assert.deepEqual(calls, ["cancel", "export", "delete"]);
   await unmount();
 });
+
+for (const file of ["builder-delete-dialog.tsx", join("..", "confirm-dialog.tsx")]) {
+  test(`${file} imports no store or navigation and touches no storage`, () => {
+    const source = readFileSync(join(import.meta.dirname, file), "utf8");
+    const imports = [...source.matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
+    const allowed = ["react", "lucide-react", "@/components/confirm-dialog", "@/lib/builder-fixture", "@/lib/delete-dialog-body"];
+    assert.deepEqual(imports.filter((name) => !allowed.includes(name)), []);
+    assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|document\.cookie|window\.location|history\.|fetch\(/);
+  });
+}
 
 test("a long name is shown whole, and may wrap anywhere", async () => {
   const { container, unmount } = await renderDialog(deleteDialogLongNameFixture);
