@@ -1,4 +1,5 @@
 import { joinPresent } from "./join-present.ts";
+import type { Resume } from "./resume-schema.ts";
 
 // A name this long takes at most 200 bytes, as a code point is at most 4 bytes in
 // UTF-8. With the 23 bytes around it the file name stays under the 255 byte limit
@@ -20,6 +21,12 @@ export function resumeFileName(fullName: string, date: Date): string {
     .join("")
     .replace(/-$/, "");
   return `${joinPresent(["resume", name, localDate(date)], "-")}.json`;
+}
+
+// The contents of an exported resume: the resume itself, not the persist envelope
+// around it in localStorage. Indented, as people may read the file.
+export function resumeJson(resume: Resume): string {
+  return `${JSON.stringify(resume, null, 2)}\n`;
 }
 
 function localDate(date: Date): string {

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resumeFileName } from "./resume-export.ts";
+import { createExampleResume } from "./example-resume.ts";
+import { resumeFileName, resumeJson } from "./resume-export.ts";
+import { createEmptyResume, ResumeSchema } from "./resume-schema.ts";
 
 const date = new Date(2026, 10, 4);
 
@@ -96,4 +98,42 @@ test("resumeFileName trims a dash left at the end of the cut", () => {
     resumeFileName(`${"a".repeat(49)} bbbb`, date),
     `resume-${"a".repeat(49)}-2026-11-04.json`,
   );
+});
+
+for (const [label, createResume] of [
+  ["example", createExampleResume],
+  ["empty", createEmptyResume],
+] as const) {
+  test(`resumeJson of the ${label} resume passes the schema and round-trips`, () => {
+    const resume = createResume();
+    const result = ResumeSchema.safeParse(JSON.parse(resumeJson(resume)));
+    assert.ok(result.success);
+    assert.deepEqual(result.data, resume);
+  });
+
+  test(`resumeJson of the ${label} resume has schemaVersion 1 at the top level`, () => {
+    const parsed: unknown = JSON.parse(resumeJson(createResume()));
+    assert.ok(typeof parsed === "object" && parsed !== null);
+    assert.ok("schemaVersion" in parsed);
+    assert.equal(parsed.schemaVersion, 1);
+  });
+
+  test(`resumeJson of the ${label} resume has no persist envelope`, () => {
+    const parsed: unknown = JSON.parse(resumeJson(createResume()));
+    assert.ok(typeof parsed === "object" && parsed !== null);
+    assert.ok(!("state" in parsed));
+    assert.ok(!("version" in parsed));
+  });
+}
+
+test("resumeJson indents with 2 spaces and ends with a newline", () => {
+  const json = resumeJson(createEmptyResume());
+  assert.match(json, /^\{\n {2}"/);
+  assert.ok(json.endsWith("}\n"));
+});
+
+test("resumeJson still serialises a resume that fails the schema", () => {
+  const invalid = { ...createEmptyResume(), schemaVersion: 2 as unknown as 1 };
+  assert.ok(!ResumeSchema.safeParse(invalid).success);
+  assert.deepEqual(JSON.parse(resumeJson(invalid)), invalid);
 });
