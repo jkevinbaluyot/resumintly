@@ -210,6 +210,7 @@ for (const input of [
   "[*x*](javascript:y)",
   "[***x***](javascript:y)",
   "[**x**](github.com)",
+  "[*x*](github.com)",
   "[*x*](/relative)",
   "[**x**](https://)",
   "[**x**]()",

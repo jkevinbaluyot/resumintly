@@ -6,6 +6,9 @@ export type InlineToken =
   | { type: "em"; children: InlineToken[] }
   | { type: "link"; href: string; children: InlineToken[] };
 
+// What parsing a construct gives: where to carry on from, and a token if the source made one.
+type ParsedConstruct = { token?: InlineToken; end: number };
+
 // The longest run of asterisks that can be a marker: `***` is bold and italic.
 const MAX_MARKER_RUN = 3;
 
@@ -18,17 +21,18 @@ const URL_BREAKING_CHARACTER = /[\s\u0000-\u001f\u007f]/;
 
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 
-// The length of the run of asterisks at `index`.
-function runLength(text: string, index: number): number {
-  let end = index;
-  while (text.charAt(end) === "*") end += 1;
-  return end - index;
-}
+// One character next to a marker that is whitespace, or "", the edge of the text, which counts as space.
+const SPACE_OR_EDGE = /^\s*$/;
 
-// The index of the first character at or after `from` that can start a construct. -1 if there is none.
-function findConstructStart(text: string, from: number): number {
-  const offset = text.slice(from).search(/[*[]/);
-  return offset === -1 ? -1 : from + offset;
+// A run of asterisks or the `[` of a link. `nextConstruct` sets `lastIndex` before every use.
+const CONSTRUCT = /\*+|\[/g;
+
+// The first construct at or after `from`, if there is one: its index and its run of asterisks, which
+// is 0 for a `[`.
+function nextConstruct(text: string, from: number): { index: number; run: number } | null {
+  CONSTRUCT.lastIndex = from;
+  const match = CONSTRUCT.exec(text);
+  return match && { index: match.index, run: match[0] === "[" ? 0 : match[0].length };
 }
 
 // The `[text](url)` source at `start`, if there is one, and where it ends.
@@ -40,12 +44,12 @@ function matchLinkSource(text: string, start: number): { label: string; href: st
 }
 
 // Whether a url can be a link: it parses as absolute, so it has a scheme, that scheme is http, https
-// or mailto, and it goes somewhere, so `mailto:?` doesn't count.
+// or mailto, and it goes somewhere. An http or https url always has a path of at least `/`, so only
+// `mailto:?` and the like have an empty one.
 function isLinkUrl(href: string): boolean {
   if (URL_BREAKING_CHARACTER.test(href) || !isSafeLinkUrl(href)) return false;
   try {
-    const url = new URL(href);
-    return url.hostname !== "" || url.pathname !== "";
+    return new URL(href).pathname !== "";
   } catch {
     return false;
   }
@@ -53,11 +57,10 @@ function isLinkUrl(href: string): boolean {
 
 // Whether a run of asterisks wraps the character on its `inner` side, given the one on its `outer`
 // side: CommonMark's flanking rule. Before punctuation, the run also needs space or punctuation
-// outside it, so the asterisks in `A*, D*` stay as typed. "" is the edge of the text, which counts
-// as space.
+// outside it, so the asterisks in `A*, D*` stay as typed.
 function flanks(inner: string, outer: string): boolean {
-  if (inner === "" || /\s/.test(inner)) return false;
-  return !PUNCTUATION.test(inner) || outer === "" || /\s/.test(outer) || PUNCTUATION.test(outer);
+  if (SPACE_OR_EDGE.test(inner)) return false;
+  return !PUNCTUATION.test(inner) || SPACE_OR_EDGE.test(outer) || PUNCTUATION.test(outer);
 }
 
 // The end of the first run at or after `from` that closes a marker of `size` asterisks: it flanks the
@@ -67,44 +70,34 @@ function flanks(inner: string, outer: string): boolean {
 // Link source is skipped whole, so the asterisks in its text or url close nothing outside it.
 function findCloserEnd(text: string, from: number, size: number, noCloser: Set<number>): number {
   if (noCloser.has(size)) return -1;
-  let index = findConstructStart(text, from);
-  while (index !== -1) {
-    const length = runLength(text, index);
-    if (length === 0) {
-      index = findConstructStart(text, matchLinkSource(text, index)?.end ?? index + 1);
-    } else {
-      const closes = length === size || length === MAX_MARKER_RUN;
-      if (closes && flanks(text.charAt(index - 1), text.charAt(index + length))) return index + length;
-      index = findConstructStart(text, index + length);
-    }
+  let next = nextConstruct(text, from);
+  while (next) {
+    const { index, run } = next;
+    const closes = run === size || run === MAX_MARKER_RUN;
+    if (closes && flanks(text.charAt(index - 1), text.charAt(index + run))) return index + run;
+    next = nextConstruct(text, run === 0 ? (matchLinkSource(text, index)?.end ?? index + 1) : index + run);
   }
   noCloser.add(size);
   return -1;
 }
 
-// The link source at `start`, and where it ends. A link's text can hold bold and italic. Source that
-// makes no link, for blank text or a url that can't be one, has no token: it stays text, with nothing
-// parsed inside it.
-function parseLink(text: string, start: number): { token?: InlineToken; end: number } | undefined {
+// The link source at `start`. A link's text can hold bold and italic. Source that makes no link, for
+// blank text or a url that can't be one, has no token: it stays text, with nothing parsed inside it.
+function parseLink(text: string, start: number): ParsedConstruct {
   const source = matchLinkSource(text, start);
-  if (!source) return undefined;
+  if (!source) return { end: start + 1 };
   if (source.label.trim() === "" || !isLinkUrl(source.href)) return { end: source.end };
   return { token: { type: "link", href: source.href, children: parseInlineMarkdown(source.label) }, end: source.end };
 }
 
-// The bold or italic span opened by the run of `length` asterisks at `start`, and where it ends.
-// A marker has to flank the text it wraps, so a run before a space opens nothing.
-function parseSpan(
-  text: string,
-  start: number,
-  length: number,
-  noCloser: Set<number>,
-): { token: InlineToken; end: number } | undefined {
-  const contentStart = start + length;
-  if (length > MAX_MARKER_RUN || !flanks(text.charAt(contentStart), text.charAt(start - 1))) return undefined;
-  const strongEnd = length === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser);
-  const emEnd = length === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser);
-  if (strongEnd === -1 && emEnd === -1) return undefined;
+// The bold or italic span opened by the run of asterisks at `start`. A marker has to flank the text
+// it wraps, so a run before a space opens nothing.
+function parseSpan(text: string, start: number, run: number, noCloser: Set<number>): ParsedConstruct {
+  const contentStart = start + run;
+  if (run > MAX_MARKER_RUN || !flanks(text.charAt(contentStart), text.charAt(start - 1))) return { end: contentStart };
+  const strongEnd = run === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser);
+  const emEnd = run === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser);
+  if (strongEnd === -1 && emEnd === -1) return { end: contentStart };
   // In `***`, the marker that closes last wraps the other: `***a** b*` is italic around the bold.
   if (strongEnd >= emEnd) {
     const children = parseInlineMarkdown(text.slice(start + 2, strongEnd - 2));
@@ -120,16 +113,16 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   const noCloser = new Set<number>();
   let textStart = 0;
-  let index = findConstructStart(text, 0);
-  while (index !== -1) {
-    const length = runLength(text, index);
-    const construct = length === 0 ? parseLink(text, index) : parseSpan(text, index, length, noCloser);
-    if (construct?.token) {
+  let next = nextConstruct(text, 0);
+  while (next) {
+    const { index, run } = next;
+    const { token, end } = run === 0 ? parseLink(text, index) : parseSpan(text, index, run, noCloser);
+    if (token) {
       if (index > textStart) tokens.push({ type: "text", text: text.slice(textStart, index) });
-      tokens.push(construct.token);
-      textStart = construct.end;
+      tokens.push(token);
+      textStart = end;
     }
-    index = findConstructStart(text, construct ? construct.end : index + Math.max(length, 1));
+    next = nextConstruct(text, end);
   }
   if (textStart < text.length) tokens.push({ type: "text", text: text.slice(textStart) });
   return tokens;
