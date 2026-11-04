@@ -95,6 +95,15 @@ test("the buttons read Cancel, Export & delete and Delete, in that order", async
   await unmount();
 });
 
+test("Delete reads in white on red, and the export icon is sized and spaced as in the design", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  const [, exportAndDelete, remove] = container.querySelectorAll("button");
+  assert.ok(remove.classList.contains("text-paper"), "Delete's label isn't pure white");
+  assert.ok(exportAndDelete.classList.contains("gap-2"), "the export icon is too close to its label");
+  assert.ok(exportAndDelete.querySelector("svg")?.classList.contains("size-3.5"), "the export icon is too big");
+  await unmount();
+});
+
 test("each button calls its own handler prop", async () => {
   const calls: string[] = [];
   const { container, unmount } = await renderDialog(deleteDialogFixture, {
