@@ -41,6 +41,23 @@ test("the input is a text input unless a type is given", async () => {
   }
 });
 
+test("a hint shows next to the label, outside it, and describes the input", async () => {
+  const { container, unmount } = await renderField({ label: "Location", hint: "City-level" });
+  const label = container.querySelector("label");
+  assert.equal(textOf(label), "Location", "the hint is part of the label");
+  const input = container.querySelector("input");
+  assert.ok(input, "the field has no input");
+  const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.equal(textOf(hint), "City-level");
+  await unmount();
+});
+
+test("with no hint, the input has no description", async () => {
+  const { container, unmount } = await renderField();
+  assert.equal(container.querySelector("input")?.getAttribute("aria-describedby"), null);
+  await unmount();
+});
+
 test("two fields never share an input id", async () => {
   const first = await renderField();
   const second = await renderField();

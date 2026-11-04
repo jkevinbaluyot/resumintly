@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type FunctionComponent } from "react";
-import { headerEditorFixture, type HeaderEditorProps } from "../../lib/editor-fixture.ts";
+import { exampleResume } from "../../lib/example-resume.ts";
+import {
+  headerEditorFixture,
+  headerEditorLongUrlFixture,
+  headerEditorNoLinksFixture,
+  type HeaderEditorProps,
+} from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const modules = await loadComponents(
@@ -26,6 +32,9 @@ const fieldInput = (container: HTMLElement, name: string) => {
   return input;
 };
 
+// The inputs of the link rows, which have no <label> of their own.
+const linkInputs = (container: HTMLElement) => [...container.querySelectorAll("li input")].filter((input) => input instanceof window.HTMLInputElement);
+
 test("the card's four fields have visible labels tied to their inputs, with email and tel types", async () => {
   const { container, unmount } = await renderCard();
   assert.equal(fieldInput(container, "Full name").type, "text");
@@ -33,6 +42,64 @@ test("the card's four fields have visible labels tied to their inputs, with emai
   assert.equal(fieldInput(container, "Contact number").type, "tel");
   assert.equal(fieldInput(container, "Location").type, "text");
   await unmount();
+});
+
+test("the card shows the design's values, the City-level hint and the link rows, in order", async () => {
+  const { container, unmount } = await renderCard();
+  assert.equal(fieldInput(container, "Full name").value, "Alex Rivera");
+  assert.equal(fieldInput(container, "Email").value, "alex.rivera@email.com");
+  assert.equal(fieldInput(container, "Contact number").value, "+63 912 345 6789");
+  assert.equal(fieldInput(container, "Location").value, "Manila, Philippines");
+  assert.deepEqual(
+    [...container.querySelectorAll("label")].map((label) => textOf(label)),
+    ["Full name", "Email", "Contact number", "Location"],
+  );
+  assert.ok(textOf(container).includes("City-level"), `no "City-level" in: ${textOf(container)}`);
+  assert.deepEqual(
+    linkInputs(container).map((input) => input.value),
+    ["linkedin.com/in/alexrivera", "github.com/arivera"],
+  );
+  await unmount();
+});
+
+test("the link inputs sit in a group labelled by the visible Links heading, named by their position", async () => {
+  const { container, unmount } = await renderCard();
+  const group = container.querySelector('[role="group"]');
+  assert.ok(group, "the links have no group");
+  const heading = document.getElementById(group.getAttribute("aria-labelledby") ?? "");
+  assert.equal(textOf(heading), "Links");
+  assert.deepEqual(
+    [...group.querySelectorAll("input")].map((input) => input.getAttribute("aria-label")),
+    ["Link 1 URL", "Link 2 URL"],
+  );
+  for (const input of linkInputs(container)) assert.equal(input.type, "text");
+  await unmount();
+});
+
+test("with no links, the card has no link rows", async () => {
+  const { container, unmount } = await renderCard(headerEditorNoLinksFixture);
+  assert.equal(linkInputs(container).length, 0);
+  assert.equal(container.querySelector("li"), null);
+  assert.equal(container.querySelector("ul"), null);
+  assert.ok(textOf(container).includes("Links"), "the Links heading went away with the links");
+  await unmount();
+});
+
+test("a long URL is shown whole in an input that can shrink and truncate", async () => {
+  const { container, unmount } = await renderCard(headerEditorLongUrlFixture);
+  const [input] = linkInputs(container);
+  assert.equal(input.value, headerEditorLongUrlFixture.links[0].url);
+  for (const utility of ["min-w-0", "w-full", "text-ellipsis"]) {
+    assert.ok(input.classList.contains(utility), `the input has no ${utility}`);
+  }
+  await unmount();
+});
+
+test("the fixtures don't change the example resume they come from", () => {
+  assert.equal(exampleResume.header.links.length, 2);
+  assert.equal(headerEditorFixture.links.length, 2);
+  assert.equal(headerEditorNoLinksFixture.fullName, exampleResume.header.fullName);
+  assert.ok(headerEditorLongUrlFixture.links[0].url.length > 100, "the long URL fixture isn't long");
 });
 
 test("every input in the card has a name", async () => {

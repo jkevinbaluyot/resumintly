@@ -1,14 +1,30 @@
-import { TextField } from "@/components/editor/editor-text-field";
+import { useId } from "react";
+import { editorInput, TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps } from "@/lib/editor-fixture";
 
 /** The Header card of the editor: the contact fields and the links shown at the top of the resume. */
 export function HeaderEditorCard({ header }: HeaderEditorProps) {
+  const linksHeadingId = useId();
   return (
     <div className="flex flex-col gap-2">
       <TextField label="Full name" value={header.fullName} />
       <TextField label="Email" type="email" value={header.email} />
       <TextField label="Contact number" type="tel" value={header.phone} />
-      <TextField label="Location" value={header.location} />
+      <TextField label="Location" hint="City-level" value={header.location} />
+      <div role="group" aria-labelledby={linksHeadingId}>
+        <p id={linksHeadingId} className="mb-1 text-xs leading-4 font-medium text-muted">
+          Links
+        </p>
+        {header.links.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {header.links.map((link, index) => (
+              <li key={link.id}>
+                <input type="text" aria-label={`Link ${index + 1} URL`} value={link.url} readOnly className={editorInput} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

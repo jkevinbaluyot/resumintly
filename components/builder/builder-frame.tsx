@@ -6,8 +6,10 @@ import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
+import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreApi, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
 
@@ -65,7 +67,9 @@ export function BuilderFrame() {
           <section
             aria-label="Editor"
             className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
-          />
+          >
+            <HeaderEditorCard header={headerEditorFixture} />
+          </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
             <div
