@@ -30,7 +30,7 @@ Rejected: a schema `max` (saved resumes over it would fail validation and open e
 
 - jsdom has no layout, so these fixes need a real browser for proof. jsdom's `Range` has no `getClientRects`, so tests that reach `hasTextOutOfSight` must stub it.
 - Very large input isn't capped: 500,000 unbroken characters hadn't finished after 30 s, with the previous pages still showing. Whether that split ever ends is unknown.
-- `hasSameText` still ignores U+2011, which is no longer needed, so losing or repeating only typed U+2011 characters would pass it.
+- A break inside a word with a soft hyphen falls one letter past the soft hyphen, and has no hyphen, like any other word broken across pages.
 - `hasTextOutOfSight` tests only where a line starts on the right side, relying on the template's `wrap-anywhere`. Its 3 px foot tolerance is in zoomed pixels; revisit both if wrapping or zoom changes.
 - Adjacent text nodes with no element before them can still get a wrong break from Paged.js, which `CheckText` then fails. No current template renders these.
 - The one failed split found in Chrome, from repeated header separators, is now fixed, so the failure path is proven only by jsdom tests running real Paged.js with broken output.
