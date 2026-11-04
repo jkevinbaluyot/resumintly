@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { HarvardLink } from "@/components/harvard-template/harvard-link";
 import { renderableLinks } from "@/lib/header-links";
 import { joinPresent } from "@/lib/join-present";
 import type { Header } from "@/lib/resume-schema";
@@ -23,9 +24,7 @@ export function HarvardHeader({ header }: HarvardHeaderProps) {
           {links.map((link, index) => (
             <Fragment key={link.id}>
               {index > 0 && " · "}
-              <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">
-                {link.text}
-              </a>
+              <HarvardLink href={link.href}>{link.text}</HarvardLink>
             </Fragment>
           ))}
         </p>

@@ -36,7 +36,36 @@ test("spaced asterisks stay as typed and add no elements", async () => {
   await unmount();
 });
 
-for (const input of ["", "**Led", "Led**", "*team", "team*", "**a*", "*a**", "*", "**", "***", "****", "* *", "** **"]) {
+// The parser's tests hold the full list of rejected urls; these check that what it rejects renders as text.
+for (const input of [
+  "",
+  "**Led",
+  "Led**",
+  "*team",
+  "team*",
+  "**a*",
+  "*a**",
+  "*",
+  "**",
+  "***",
+  "****",
+  "* *",
+  "** **",
+  '[x](https://a.com "title")',
+  "[](https://a.com)",
+  "[x]()",
+  "[x](https://)",
+  "[x](github.com)",
+  "[x](https://a.com",
+  "[x]",
+  "<script>alert(1)</script>",
+  "<img src=x onerror=alert(1)>",
+  "&lt;b&gt;",
+  "[x](javascript:alert(1))",
+  "[x](java\tscript:alert(1))",
+  "[x](data:text/html,<script>alert(1)</script>)",
+  "[**x**](javascript:y)",
+]) {
   test(`${JSON.stringify(input)} stays as typed and adds no elements`, async () => {
     const { container, unmount } = await renderInlineMarkdown(input);
     assert.equal(container.textContent, input);
@@ -117,53 +146,6 @@ test("markers inside a url stay in the href", async () => {
   assert.equal(container.querySelector("em"), null);
   await unmount();
 });
-
-for (const input of ['[x](https://a.com "title")', "[](https://a.com)", "[x]()", "[x](https://)", "[x](github.com)", "[x](https://a.com", "[x]"]) {
-  test(`${JSON.stringify(input)} stays as typed and adds no elements`, async () => {
-    const { container, unmount } = await renderInlineMarkdown(input);
-    assert.equal(container.textContent, input);
-    assert.equal(container.children.length, 0);
-    await unmount();
-  });
-}
-
-for (const input of [
-  "<script>",
-  "<script>alert(1)</script>",
-  "<img src=x onerror=alert(1)>",
-  "<b>x</b>",
-  "&lt;b&gt;",
-  "[x](javascript:alert(1))",
-  "[x](JaVaScRiPt:alert(1))",
-  "[x]( javascript:alert(1))",
-  "[x](java\tscript:alert(1))",
-  "[x](java\nscript:alert(1))",
-  "[x](\u0001javascript:alert(1))",
-  "[x](data:text/html,x)",
-  "[x](data:text/html,<script>alert(1)</script>)",
-  "[x](vbscript:x)",
-  "[x](vbscript:msgbox(1))",
-  "[x](file:///etc/passwd)",
-  "[x](//evil.com)",
-  "[x](/relative)",
-  "[x](#a)",
-  "[x](github.com)",
-  "[x](javascript&colon;alert(1))",
-  "[x](javascript:*a*)",
-  "[**x**](javascript:y)",
-  "[*x*](github.com)",
-  "[**x**](https://)",
-  '[**x**](https://a.com "title")',
-]) {
-  test(`${JSON.stringify(input)} shows as typed, with no script, link or other element`, async () => {
-    const { container, unmount } = await renderInlineMarkdown(input);
-    assert.equal(container.textContent, input);
-    assert.equal(container.querySelector("script"), null);
-    assert.equal(container.querySelector("a"), null);
-    assert.equal(container.children.length, 0);
-    await unmount();
-  });
-}
 
 test("**<script>** is bold around the text of the tag, with no script element", async () => {
   const { container, unmount } = await renderInlineMarkdown("**<script>**");

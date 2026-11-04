@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { HarvardLink } from "@/components/harvard-template/harvard-link";
 import { parseInlineMarkdown, type InlineToken } from "@/lib/inline-markdown";
 
 export type HarvardInlineMarkdownProps = {
@@ -9,7 +10,7 @@ const renderTokens = (tokens: InlineToken[]): ReactNode =>
   tokens.map((token, index) => {
     switch (token.type) {
       case "text":
-        return <Fragment key={index}>{token.text}</Fragment>;
+        return token.text;
       case "strong":
         return (
           <strong key={index} className="font-bold">
@@ -20,9 +21,9 @@ const renderTokens = (tokens: InlineToken[]): ReactNode =>
         return <em key={index}>{renderTokens(token.children)}</em>;
       case "link":
         return (
-          <a key={index} className="underline" href={token.href} target="_blank" rel="noopener noreferrer">
+          <HarvardLink key={index} href={token.href}>
             {renderTokens(token.children)}
-          </a>
+          </HarvardLink>
         );
     }
   });
