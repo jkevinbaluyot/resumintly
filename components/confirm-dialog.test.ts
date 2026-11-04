@@ -1,24 +1,18 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, type FunctionComponent } from "react";
+import type { ConfirmDialogProps } from "./confirm-dialog.tsx";
 import { closeDom, loadComponents, render, textOf } from "./test-dom.ts";
 
 // After test-dom: React DOM needs a document before it loads.
 const { createRoot } = await import("react-dom/client");
 
-type ConfirmDialogProps = {
-  open?: boolean;
-  icon: ReactNode;
-  title: string;
-  children?: ReactNode;
-  cancelLabel: string;
-  onCancel: () => void;
-  actions: ReactNode;
-};
+// The body goes in as createElement's child argument, so not among the props.
+type DialogProps = Omit<ConfirmDialogProps, "children">;
 
 const modules = await loadComponents([join(import.meta.dirname, "confirm-dialog.tsx")]);
-const ConfirmDialog = modules["confirm-dialog"].ConfirmDialog as FunctionComponent<ConfirmDialogProps>;
+const ConfirmDialog = modules["confirm-dialog"].ConfirmDialog as FunctionComponent<DialogProps>;
 
 after(closeDom);
 
@@ -35,7 +29,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 
 const noop = () => {};
 
-const dialogElement = (props: Partial<ConfirmDialogProps> = {}) =>
+const dialogElement = (props: Partial<DialogProps> = {}) =>
   createElement(
     ConfirmDialog,
     {
