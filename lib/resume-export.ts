@@ -9,19 +9,28 @@ const MAX_NAME_CODE_POINTS = 50;
 
 const REVOKE_URL_DELAY_MS = 40_000;
 
-// The file name of an exported resume. Only letters, marks and numbers of the name
-// are kept, with dashes between them, so the result is safe on any OS. Invisible
-// format characters (bidi marks, soft hyphens) are removed, as they sit inside
-// words. The date is the local one, the day the user sees on their calendar.
+// Invisible format characters (bidi marks, soft hyphens), apart from the joiners.
+const INVISIBLE_FORMAT = /(?![‌‍])\p{Cf}/gu;
+// ZWNJ and ZWJ are part of the spelling in scripts such as Persian and Sinhala, but
+// only after a letter or its mark and before another letter.
+const STRAY_JOINER = /(?<![\p{L}\p{M}])[‌‍]|[‌‍](?!\p{L})/gu;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+// The file name of an exported resume. Only letters, marks, numbers and joiners
+// inside a word are kept, with dashes between words, so the result is safe on any
+// OS. A word can't start with a mark, which has no letter to sit on. Other invisible
+// format characters are removed, as they sit inside words. The date is the local one,
+// the day the user sees on their calendar.
 export function resumeFileName(fullName: string, date: Date): string {
   const words = fullName
-    .replace(/\p{Cf}/gu, "")
+    .replace(INVISIBLE_FORMAT, "")
+    .replace(STRAY_JOINER, "")
     .normalize("NFC")
-    .split(/[^\p{L}\p{M}\p{N}]+/u);
-  const name = Array.from(joinPresent(words, "-"))
-    .slice(0, MAX_NAME_CODE_POINTS)
-    .join("")
-    .replace(/-$/, "");
+    .split(/[^\p{L}\p{M}\p{N}‌‍]+/u)
+    .map((word) => word.replace(/^[\p{M}‌‍]+/u, ""));
+  const name = cutToWholeCharacters(joinPresent(words, "-"), MAX_NAME_CODE_POINTS)
+    .replace(/[-‌‍]+$/, "");
   return `${joinPresent(["resume", name, localDate(date)], "-")}.json`;
 }
 
@@ -42,6 +51,18 @@ export function downloadResume(resume: Resume): void {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
+}
+
+// The start of the text, in whole user-perceived characters, within the code point limit.
+function cutToWholeCharacters(text: string, maxCodePoints: number): string {
+  let kept = "";
+  let codePoints = 0;
+  for (const { segment } of graphemes.segment(text)) {
+    codePoints += Array.from(segment).length;
+    if (codePoints > maxCodePoints) break;
+    kept += segment;
+  }
+  return kept;
 }
 
 function localDate(date: Date): string {

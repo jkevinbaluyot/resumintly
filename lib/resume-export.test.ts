@@ -46,6 +46,17 @@ for (const [fullName, fileName] of [
   ["Jane\u00ADDoe", "resume-JaneDoe-2026-11-04.json"],
   ["Jane\u200BDoe", "resume-JaneDoe-2026-11-04.json"],
   ["CON", "resume-CON-2026-11-04.json"],
+  ["\u0301", "resume-2026-11-04.json"],
+  ["\u2764\uFE0F", "resume-2026-11-04.json"],
+  ["a \u0301b", "resume-a-b-2026-11-04.json"],
+  ["\u0639\u0644\u06CC\u200C\u0631\u0636\u0627", "resume-\u0639\u0644\u06CC\u200C\u0631\u0636\u0627-2026-11-04.json"],
+  ["\u0DC1\u0DCA\u200D\u0DBB\u0DD3", "resume-\u0DC1\u0DCA\u200D\u0DBB\u0DD3-2026-11-04.json"],
+  ["\u200CJane\u200D", "resume-Jane-2026-11-04.json"],
+  ["Jane\u200C Doe", "resume-Jane-Doe-2026-11-04.json"],
+  ["Jane \u200DDoe", "resume-Jane-Doe-2026-11-04.json"],
+  ["\u0301\u200CJane", "resume-Jane-2026-11-04.json"],
+  ["\u200C", "resume-2026-11-04.json"],
+  ["\u{1F469}\u200D\u{1F4BB}", "resume-2026-11-04.json"],
 ] as const) {
   test(`resumeFileName(${visible(fullName)}) is ${visible(fileName)}`, () => {
     assert.equal(resumeFileName(fullName, date), fileName);
@@ -77,6 +88,13 @@ for (const [localDate, fileName] of [
   });
 }
 
+test("resumeFileName composes a mark that follows a stray joiner", () => {
+  assert.equal(
+    resumeFileName("Jose\u200D\u0301", date),
+    "resume-Jos\u00E9-2026-11-04.json",
+  );
+});
+
 test("resumeFileName keeps a name up to 50 code points whole", () => {
   const name = "a".repeat(50);
   assert.equal(resumeFileName(name, date), `resume-${name}-2026-11-04.json`);
@@ -106,6 +124,36 @@ test("resumeFileName trims a dash left at the end of the cut", () => {
     resumeFileName(`${"a".repeat(49)} bbbb`, date),
     `resume-${"a".repeat(49)}-2026-11-04.json`,
   );
+});
+
+for (const [script, base, mark] of [
+  ["Thai", "\u0E01", "\u0E34"],
+  ["Devanagari", "\u0915", "\u093F"],
+] as const) {
+  test(`resumeFileName does not cut a ${script} letter from its mark`, () => {
+    assert.equal(
+      resumeFileName(`${base.repeat(50)}${mark}`, date),
+      `resume-${base.repeat(49)}-2026-11-04.json`,
+    );
+  });
+
+  test(`resumeFileName keeps a ${script} letter and its mark that fit`, () => {
+    assert.equal(
+      resumeFileName(`${base.repeat(49)}${mark}${base}`, date),
+      `resume-${base.repeat(49)}${mark}-2026-11-04.json`,
+    );
+  });
+}
+
+test("resumeFileName trims a joiner left at the end of the cut", () => {
+  assert.equal(
+    resumeFileName(`${"a".repeat(49)}\u200Cb`, date),
+    `resume-${"a".repeat(49)}-2026-11-04.json`,
+  );
+});
+
+test("resumeFileName uses the no-name form when the first character alone is over the limit", () => {
+  assert.equal(resumeFileName(`a${"\u0301".repeat(60)}`, date), "resume-2026-11-04.json");
 });
 
 for (const [label, createResume] of [
