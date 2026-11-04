@@ -99,3 +99,71 @@ test("no token, no overflow or no previous token changes nothing", () => {
 
   assert.equal(breakToken.offset, 3);
 });
+
+// A source of links with repeated separators, and a page rendering it in full, as Paged.js does
+// before cutting the overflow: copies with the same `data-ref`s.
+const LINKS = `<a data-ref="a">one</a> · <a data-ref="b">two</a> · <a data-ref="c">three</a>`;
+const linksPage = (html = LINKS) => {
+  const sourceRoot = document.createDocumentFragment();
+  const source = document.createElement("p");
+  source.innerHTML = html;
+  sourceRoot.append(source);
+  const page = document.createElement("p");
+  page.innerHTML = html;
+  return { source, page };
+};
+
+test("a break in a later copy of a repeated text resumes at that copy, on a first page too", () => {
+  const { source, page } = linksPage();
+  // Paged.js takes the second separator for the first.
+  const breakToken = { node: source.childNodes[1], offset: 1 };
+
+  correctBreakToken(breakToken, overflowAt(page, page.childNodes[3], 1), undefined);
+
+  assert.equal(breakToken.node, source.childNodes[3]);
+  assert.equal(breakToken.offset, 1);
+});
+
+test("a break just before a later copy of a repeated text resumes at that copy", () => {
+  const { source, page } = linksPage();
+  const breakToken = { node: source.childNodes[1], offset: 0 };
+  const range = document.createRange();
+  range.selectNode(page.childNodes[3]);
+  range.setEndAfter(page.lastChild ?? page);
+
+  correctBreakToken(breakToken, range, { node: source.childNodes[1] });
+
+  assert.equal(breakToken.node, source.childNodes[3]);
+  assert.equal(breakToken.offset, 0);
+});
+
+test("a later text included in the parent's first text resumes at that text, not at the parent", () => {
+  const { source, page } = linksPage(` · <a data-ref="a">one</a> · `);
+  // Paged.js gives the parent itself when it finds the text first in its parent.
+  const breakToken = { node: source, offset: 0 };
+
+  correctBreakToken(breakToken, overflowAt(page, page.childNodes[2], 1), undefined);
+
+  assert.equal(breakToken.node, source.childNodes[2]);
+  assert.equal(breakToken.offset, 1);
+});
+
+test("texts between the element and the break are counted", () => {
+  const { source, page } = linksPage(`<a data-ref="a">one</a>`);
+  for (const parent of [source, page]) parent.append(document.createTextNode(" · "), document.createTextNode(" · "));
+  const breakToken = { node: source.childNodes[1], offset: 1 };
+
+  correctBreakToken(breakToken, overflowAt(page, page.childNodes[2], 1), undefined);
+
+  assert.equal(breakToken.node, source.childNodes[2]);
+});
+
+test("a source text that doesn't match the rendered one is left alone", () => {
+  const { source, page } = linksPage();
+  source.childNodes[3].textContent = " / ";
+  const breakToken = { node: source.childNodes[1], offset: 1 };
+
+  correctBreakToken(breakToken, overflowAt(page, page.childNodes[3], 1), undefined);
+
+  assert.equal(breakToken.node, source.childNodes[1]);
+});

@@ -14,7 +14,7 @@ Unbroken text now splits across pages correctly: in Chrome, sizes up to 150,000 
 
 There were two causes, both in Paged.js, each fixed by a handler in the preview:
 
-- **Resume offset:** Paged.js finds where a page broke by searching the source for the page's text, which matches too early in repeating text. The next page then restarted too early, and could return to a break it had already seen. `correctBreakToken` works the offset out from the previous break instead.
+- **Resume position:** Paged.js finds where a page broke by searching the source for the page's text, which matches too early in repeating text and among repeated text nodes such as the header's ` · ` separators. The next page then restarted too early, and could return to a break it had already seen. `correctBreakToken` finds the text from the element before it, or else works the offset out from the previous break.
 - **Break hyphen:** Paged.js adds a hyphen after measuring the page. On a full last line, the hyphen and the line's last letter wrap past the foot. `removeBreakHyphen` takes it off. Sweeps of normal resumes found no such hyphens, so they don't change.
 
 `CheckText` stays as the safety net, because Paged.js has other paths that drop or skip content without an error. It can't stop "Layout repeated", which Paged.js logs before any handler runs, so the offset fix has to prevent it.
@@ -32,5 +32,5 @@ Rejected: a schema `max` (saved resumes over it would fail validation and open e
 - Very large input isn't capped: 500,000 unbroken characters hadn't finished after 30 s, with the previous pages still showing. Whether that split ever ends is unknown.
 - `hasSameText` still ignores U+2011, which is no longer needed, so losing or repeating only typed U+2011 characters would pass it.
 - `hasTextOutOfSight` tests only where a line starts on the right side, relying on the template's `wrap-anywhere`. Its 3 px foot tolerance is in zoomed pixels; revisit both if wrapping or zoom changes.
-- A later text in the same parent whose text is contained in an earlier one gets a wrong break from Paged.js. The next page repeats text and `CheckText` fails the split. No current template reaches this.
-- A naturally failed split couldn't be provoked in Chrome, so the failure path is proven only by jsdom tests running real Paged.js with broken output.
+- Adjacent text nodes with no element before them can still get a wrong break from Paged.js, which `CheckText` then fails. No current template renders these.
+- The one failed split found in Chrome, from repeated header separators, is now fixed, so the failure path is proven only by jsdom tests running real Paged.js with broken output.
