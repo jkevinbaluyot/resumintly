@@ -8,7 +8,7 @@ base: main
 
 ## What changed
 
-Unbroken text now splits across pages correctly: in Chrome, sizes up to 150,000 characters kept every character exactly once, with nothing out of sight and no "Layout repeated" error. A split that still leaves text lost, repeated or out of sight fails, so the unsplit resume shows and the toolbar reports one page. A word longer than a line now breaks across pages with no hyphen.
+Unbroken text now splits across pages correctly: in Chrome, sizes up to 150,000 characters kept every character exactly once, with nothing out of sight and no "Layout repeated" error. A split that still leaves text lost, repeated or out of sight fails, so the unsplit resume shows and the toolbar hides its page counter until a later split succeeds. A word longer than a line now breaks across pages with no hyphen.
 
 ## Why it's built this way
 
@@ -23,7 +23,7 @@ Rejected: a schema `max` (saved resumes over it would fail validation and open e
 
 ## Key files
 
-- `components/builder/builder-paged-preview.tsx`: the `ResumeAtBreak` and `CheckText` handlers, and the page count after a failed split.
+- `components/builder/builder-paged-preview.tsx`: the `ResumeAtBreak` and `CheckText` handlers, and clearing the page count after a failed split. `builder-preview-toolbar.tsx` hides the counter with no count.
 - `lib/correct-break-token.ts`, `lib/remove-break-hyphen.ts`, `lib/has-text-out-of-sight.ts`: the three helpers.
 
 ## Watch out for

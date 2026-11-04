@@ -17,8 +17,9 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
   const clearResume = useResumeStore((state) => state.clearResume);
-  // One page until the preview is first split into pages, as in the prerendered HTML.
-  const [pageCount, setPageCount] = useState(1);
+  // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
+  // once a split fails, as the unsplit resume may run to any number of pages.
+  const [pageCount, setPageCount] = useState<number | undefined>(1);
   useBuilderPrintTitle();
 
   /** Deletes the resume from this browser, after the user confirms. */

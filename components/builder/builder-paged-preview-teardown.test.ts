@@ -83,7 +83,7 @@ const modules = await loadComponents([
 ]);
 const BuilderPagedPreview = modules["builder-paged-preview"].BuilderPagedPreview as FunctionComponent<{
   resume: Resume;
-  onPageCountChange?: (pageCount: number) => void;
+  onPageCountChange?: (pageCount: number | undefined) => void;
   createPreviewer?: () => Previewer;
 }>;
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
@@ -128,7 +128,7 @@ const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resol
  * page, so the resume splits into several. `sabotage` can break a split's paginator.
  */
 async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
-  const counts: number[] = [];
+  const counts: (number | undefined)[] = [];
   let created = 0;
   let running = 0;
   const createPreviewer = () => {
@@ -146,7 +146,7 @@ async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
     };
     return previewer;
   };
-  const onPageCountChange = (count: number) => void counts.push(count);
+  const onPageCountChange = (count: number | undefined) => void counts.push(count);
   let updateHeader: ResumeState["updateHeader"] | undefined;
   const Harness = () => {
     const resume = useResumeStore((state) => state.resume);
@@ -418,7 +418,7 @@ for (const { when, sabotage } of failures) {
       assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
     }
 
-    assert.deepEqual(counts.slice(reported), Array(51).fill(1), "a failed split didn't report the one sheet showing");
+    assert.deepEqual(counts.slice(reported), Array(51).fill(undefined), "a failed split reported a page count");
     failing = false;
     await edit("Back");
     await finish();

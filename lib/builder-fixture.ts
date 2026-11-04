@@ -51,10 +51,13 @@ export const builderFrameHeaderSectionFixture: BuilderFrameData = {
   activeSection: "header",
 };
 
-/** The data the preview toolbar shows: the page in view, the page total and the zoom in percent. */
+/**
+ * The data the preview toolbar shows: the page in view, the page total and the zoom in percent.
+ * With no `pageCount`, the toolbar shows no page counter.
+ */
 export type PreviewToolbarData = {
   page: number;
-  pageCount: number;
+  pageCount?: number;
   zoom: number;
 };
 

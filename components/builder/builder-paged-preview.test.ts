@@ -25,7 +25,7 @@ const modules = await loadComponents([
 ]);
 const BuilderPagedPreview = modules["builder-paged-preview"].BuilderPagedPreview as FunctionComponent<{
   resume: Resume;
-  onPageCountChange?: (pageCount: number) => void;
+  onPageCountChange?: (pageCount: number | undefined) => void;
   createPreviewer?: () => Previewer;
 }>;
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
@@ -104,7 +104,7 @@ const wait = async (ms: number) => {
 // with a `type` function that sets the store's full name, as typing in the editor would.
 async function renderPagedPreview(
   createPreviewer: () => Previewer,
-  onPageCountChange?: (pageCount: number) => void,
+  onPageCountChange?: (pageCount: number | undefined) => void,
 ) {
   let updateHeader: ResumeState["updateHeader"] | undefined;
   const Harness = () => {
@@ -410,7 +410,7 @@ test("unmounting while the fonts load runs no split", async () => {
 });
 
 test("the page count is reported after each split that shows, not after an outdated one", async () => {
-  const counts: number[] = [];
+  const counts: (number | undefined)[] = [];
   const paginator = createFakePaginator({ hold: true, pageCount: 2 });
   const { type, unmount } = await renderPagedPreview(paginator.createPreviewer, (count) => counts.push(count));
 
@@ -426,8 +426,8 @@ test("the page count is reported after each split that shows, not after an outda
   await unmount();
 });
 
-test("a failed split of the latest edit reports one page, for the unsplit resume; an outdated one reports nothing", async () => {
-  const counts: number[] = [];
+test("a failed split of the latest edit reports no page count; an outdated one reports nothing", async () => {
+  const counts: (number | undefined)[] = [];
   const paginator = createFakePaginator({ hold: true, fail: true, pageCount: 2 });
   const { type, unmount } = await renderPagedPreview(paginator.createPreviewer, (count) => counts.push(count));
 
@@ -439,7 +439,7 @@ test("a failed split of the latest edit reports one page, for the unsplit resume
   assert.deepEqual(counts, []);
   paginator.release();
   await settle();
-  assert.deepEqual(counts, [1]);
+  assert.deepEqual(counts, [undefined]);
   await unmount();
 });
 

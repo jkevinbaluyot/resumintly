@@ -96,10 +96,11 @@ registerHandlers(KeepTogether, StopResizeHandling, CheckText, ResumeAtBreak, NoB
 export type BuilderPagedPreviewProps = {
   resume: Resume;
   /**
-   * Called with the number of pages after each split that shows, and with 1 after a split of the
-   * latest edit fails, as the unsplit resume then shows on one sheet; not after an outdated split.
+   * Called with the number of pages after each split that shows, and with undefined after a split
+   * of the latest edit fails, as the unsplit resume then has no count of pages; not after an
+   * outdated split.
    */
-  onPageCountChange?: (pageCount: number) => void;
+  onPageCountChange?: (pageCount: number | undefined) => void;
   /** Makes the paginator for each split; tests pass a stand-in, as jsdom can't lay out pages. */
   createPreviewer?: () => Previewer;
 };
@@ -283,7 +284,7 @@ export function BuilderPagedPreview({
   // Right away, as the pages are already gone: the preview mustn't paint empty.
   const handleFailed = useEffectEvent(() => {
     flushSync(() => setPaginated(false));
-    onPageCountChange?.(1);
+    onPageCountChange?.(undefined);
   });
 
   useEffect(() => {

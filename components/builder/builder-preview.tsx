@@ -7,7 +7,7 @@ import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-stor
 
 export type BuilderPreviewProps = {
   /** Called with the number of pages each time the resume is split into pages. */
-  onPageCountChange?: (pageCount: number) => void;
+  onPageCountChange?: (pageCount: number | undefined) => void;
 };
 
 // A blank A4 sheet, shown while the saved resume is read back.

@@ -21,9 +21,11 @@ export function BuilderPreviewToolbar({ page, pageCount, zoom, onZoomIn, onZoomO
         Read-only preview · A4
       </p>
       <div className="ml-auto flex items-center gap-1 whitespace-nowrap">
-        <p className="mr-1.5">
-          Page {page} of {pageCount}
-        </p>
+        {pageCount !== undefined && (
+          <p className="mr-1.5">
+            Page {page} of {pageCount}
+          </p>
+        )}
         <button type="button" aria-label="Zoom out" onClick={onZoomOut} className={zoomButton}>
           <Minus aria-hidden="true" className="size-3.5" />
         </button>
