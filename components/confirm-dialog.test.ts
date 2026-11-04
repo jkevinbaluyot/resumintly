@@ -1,0 +1,81 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { closeDom, loadComponents, render, textOf } from "./test-dom.ts";
+
+// After test-dom: React DOM needs a document before it loads.
+const { createRoot } = await import("react-dom/client");
+
+type ConfirmDialogProps = {
+  open?: boolean;
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+};
+
+const modules = await loadComponents([join(import.meta.dirname, "confirm-dialog.tsx")]);
+const ConfirmDialog = modules["confirm-dialog"].ConfirmDialog as FunctionComponent<ConfirmDialogProps>;
+
+after(closeDom);
+
+// jsdom has no showModal() or close(), so these stand in for the browser's.
+const dialogCalls: string[] = [];
+window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  dialogCalls.push("showModal");
+  this.setAttribute("open", "");
+};
+window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+  dialogCalls.push("close");
+  this.removeAttribute("open");
+};
+
+const dialogElement = (props: Partial<ConfirmDialogProps> = {}) =>
+  createElement(ConfirmDialog, {
+    icon: createElement("svg", { className: "test-icon" }),
+    title: "Start over?",
+    children: "The body.",
+    ...props,
+  });
+
+test("the dialog shows the icon in its tile, then the title as a heading, then the body", async () => {
+  const { container, unmount } = await render(dialogElement());
+  const icon = container.querySelector("svg.test-icon");
+  const heading = container.querySelector("h2");
+  const body = [...container.querySelectorAll("p")].find((p) => textOf(p) === "The body.");
+  assert.ok(icon, "no icon");
+  assert.ok(heading, "no heading");
+  assert.ok(body, "no body");
+  assert.equal(textOf(heading), "Start over?");
+  assert.ok(icon.compareDocumentPosition(heading) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the icon is not first");
+  assert.ok(heading.compareDocumentPosition(body) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the body is above the title");
+  await unmount();
+});
+
+test("the dialog stays closed by default", async () => {
+  dialogCalls.length = 0;
+  const { container, unmount } = await render(dialogElement());
+  const dialog = container.querySelector("dialog");
+  assert.ok(dialog, "not a native dialog");
+  assert.equal(dialog.hasAttribute("open"), false);
+  assert.deepEqual(dialogCalls, []);
+  await unmount();
+});
+
+test("the open prop opens the dialog as a modal and closes it again", async () => {
+  dialogCalls.length = 0;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(dialogElement({ open: true })));
+  assert.deepEqual(dialogCalls, ["showModal"]);
+  // A second render must not open it again: showModal() throws on an open dialog.
+  await act(async () => root.render(dialogElement({ open: true, title: "Changed" })));
+  assert.deepEqual(dialogCalls, ["showModal"]);
+  await act(async () => root.render(dialogElement({ open: false })));
+  assert.deepEqual(dialogCalls, ["showModal", "close"]);
+  assert.equal(container.querySelector("dialog")?.hasAttribute("open"), false);
+  await act(async () => root.unmount());
+  container.remove();
+});
+
