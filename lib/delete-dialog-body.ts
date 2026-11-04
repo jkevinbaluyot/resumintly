@@ -7,10 +7,11 @@ export type DeleteDialogBody = {
 
 const rest = "resume from this browser. It can't be undone. Export it as JSON first if you want to keep a copy.";
 
-// A blank name reads "your resume", so the sentence never shows an empty name.
+// A blank name reads "your resume", so the sentence never shows an empty name. Invisible format
+// characters alone count as blank, but stay in a real name, as some scripts need them to join letters.
 export function deleteDialogBody(fullName: string): DeleteDialogBody {
   const name = fullName.trim();
-  if (name === "") {
+  if (name.replace(/\p{Cf}/gu, "").trim() === "") {
     return { before: `This permanently removes your ${rest}`, name: null, after: "" };
   }
   return { before: "This permanently removes ", name, after: `'s ${rest}` };

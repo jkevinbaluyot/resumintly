@@ -17,7 +17,11 @@ test("the whitespace around a name is left out", () => {
   assert.equal(deleteDialogBody("  Alex Rivera\n").name, "Alex Rivera");
 });
 
-for (const fullName of ["", " ", " \t\n "]) {
+test("invisible format characters inside a name are kept, as some scripts need them", () => {
+  assert.equal(deleteDialogBody("Mina‌ye").name, "Mina‌ye");
+});
+
+for (const fullName of ["", " ", " \t\n ", "​", " ​­ "]) {
   test(`the blank name ${JSON.stringify(fullName)} reads "your resume", with no name`, () => {
     const { before, name, after } = deleteDialogBody(fullName);
     assert.equal(name, null);
