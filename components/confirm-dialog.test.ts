@@ -11,7 +11,7 @@ type ConfirmDialogProps = {
   open?: boolean;
   icon: ReactNode;
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
   cancelLabel: string;
   onCancel: () => void;
   actions: ReactNode;
@@ -36,15 +36,18 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 const noop = () => {};
 
 const dialogElement = (props: Partial<ConfirmDialogProps> = {}) =>
-  createElement(ConfirmDialog, {
-    icon: createElement("svg", { className: "test-icon" }),
-    title: "Start over?",
-    children: "The body.",
-    cancelLabel: "Keep it",
-    onCancel: noop,
-    actions: createElement("button", { type: "button" }, "Go on"),
-    ...props,
-  });
+  createElement(
+    ConfirmDialog,
+    {
+      icon: createElement("svg", { className: "test-icon" }),
+      title: "Start over?",
+      cancelLabel: "Keep it",
+      onCancel: noop,
+      actions: createElement("button", { type: "button" }, "Go on"),
+      ...props,
+    },
+    "The body.",
+  );
 
 test("the dialog shows the icon in its tile, then the title as a heading, then the body", async () => {
   const { container, unmount } = await render(dialogElement());
