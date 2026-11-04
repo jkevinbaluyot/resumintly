@@ -1,8 +1,20 @@
 import { exampleResume } from "./example-resume.ts";
 import type { Resume } from "./resume-schema.ts";
 
-/** The data the Header editor card shows. */
-export type HeaderEditorProps = {
+/** A Header card field that holds plain text. */
+export type HeaderEditorField = "fullName" | "email" | "phone" | "location";
+
+/** What the Header editor card reports. Links are named by id, as their positions change. */
+export type HeaderEditorEvents = {
+  onFieldChange: (field: HeaderEditorField, value: string) => void;
+  onLinkChange: (id: string, url: string) => void;
+  onAddLink: () => void;
+  onRemoveLink: (id: string) => void;
+  onMoveLink: (id: string, direction: "up" | "down") => void;
+};
+
+/** The data the Header editor card shows, and what it reports. */
+export type HeaderEditorProps = HeaderEditorEvents & {
   header: Resume["header"];
 };
 

@@ -68,7 +68,14 @@ export function BuilderFrame() {
             aria-label="Editor"
             className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
           >
-            <HeaderEditorCard header={headerEditorFixture} />
+            <HeaderEditorCard
+              header={headerEditorFixture}
+              onFieldChange={noop}
+              onLinkChange={noop}
+              onAddLink={noop}
+              onRemoveLink={noop}
+              onMoveLink={noop}
+            />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}

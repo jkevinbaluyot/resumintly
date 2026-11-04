@@ -1,13 +1,14 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import { exampleResume } from "../../lib/example-resume.ts";
 import {
   headerEditorFixture,
   headerEditorLongUrlFixture,
   headerEditorNoLinksFixture,
+  type HeaderEditorEvents,
   type HeaderEditorProps,
 } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
@@ -21,7 +22,31 @@ const HeaderEditorCard = modules["editor-header-card"].HeaderEditorCard as Funct
 
 after(closeDom);
 
-const renderCard = (header = headerEditorFixture) => render(createElement(HeaderEditorCard, { header }));
+const noop = () => {};
+
+// Renders the card with `header` and the given handlers (no-ops by default).
+const renderCard = (header = headerEditorFixture, events: Partial<HeaderEditorEvents> = {}) =>
+  render(
+    createElement(HeaderEditorCard, {
+      header,
+      onFieldChange: noop,
+      onLinkChange: noop,
+      onAddLink: noop,
+      onRemoveLink: noop,
+      onMoveLink: noop,
+      ...events,
+    }),
+  );
+
+// Types into a controlled input as a user would: React only sees a value set past its own setter.
+const type = async (input: HTMLInputElement, value: string) => {
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+  assert.ok(setValue, "jsdom inputs have no value setter");
+  await act(async () => {
+    setValue.call(input, value);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+};
 
 // The input the label with this exact text is tied to.
 const fieldInput = (container: HTMLElement, name: string) => {
@@ -178,6 +203,67 @@ test("the Add link button follows the rows, and is all that shows when there are
     ["Add link"],
   );
   await noLinks.unmount();
+});
+
+test("typing in a field calls onFieldChange with its field and the new value", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(headerEditorFixture, {
+    onFieldChange: (field, value) => calls.push([field, value]),
+  });
+  await type(fieldInput(container, "Full name"), "Ada");
+  await type(fieldInput(container, "Email"), "ada@example.com");
+  await type(fieldInput(container, "Contact number"), "+1 555 0100");
+  await type(fieldInput(container, "Location"), "London");
+  assert.deepEqual(calls, [
+    ["fullName", "Ada"],
+    ["email", "ada@example.com"],
+    ["phone", "+1 555 0100"],
+    ["location", "London"],
+  ]);
+  await unmount();
+});
+
+test("typing in a link input calls onLinkChange with the link's id and the new URL", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(headerEditorFixture, {
+    onLinkChange: (id, url) => calls.push([id, url]),
+  });
+  await type(linkInputs(container)[1], "gitlab.com/arivera");
+  assert.deepEqual(calls, [["link-github", "gitlab.com/arivera"]]);
+  await unmount();
+});
+
+test("the link buttons and Add link call their handlers with the link's id", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(headerEditorFixture, {
+    onAddLink: () => calls.push(["add"]),
+    onRemoveLink: (id) => calls.push(["remove", id]),
+    onMoveLink: (id, direction) => calls.push(["move", id, direction]),
+  });
+  const click = async (name: string) => {
+    const button = [...container.querySelectorAll("button")].find(
+      (candidate) => candidate.getAttribute("aria-label") === name || textOf(candidate) === name,
+    );
+    assert.ok(button, `no ${name} button`);
+    await act(async () => button.click());
+  };
+  await click("Move link 1 down");
+  await click("Move link 2 up");
+  await click("Remove link 1");
+  await click("Add link");
+  assert.deepEqual(calls, [["move", "link-linkedin", "down"], ["move", "link-github", "up"], ["remove", "link-linkedin"], ["add"]]);
+  await unmount();
+});
+
+test("the card and its shared components import no store or storage", () => {
+  // Only the presentational pieces: React, the icons, the other editor components and types.
+  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/;
+  for (const file of readdirSync(import.meta.dirname).filter((name) => name.endsWith(".tsx"))) {
+    const source = readFileSync(join(import.meta.dirname, file), "utf8");
+    for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {
+      assert.match(specifier, allowed, `${file} imports ${specifier}`);
+    }
+  }
 });
 
 test("every input in the card has a name", async () => {

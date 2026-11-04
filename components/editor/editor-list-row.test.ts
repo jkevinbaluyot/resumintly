@@ -1,11 +1,14 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, type FunctionComponent, type ReactNode } from "react";
 import { closeDom, loadComponents, render } from "../test-dom.ts";
 
 type ListRowProps = {
   itemName: string;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
   children?: ReactNode;
 };
 
@@ -14,8 +17,34 @@ const ListRow = modules["editor-list-row"].ListRow as FunctionComponent<ListRowP
 
 after(closeDom);
 
-const renderRow = () =>
-  render(createElement("ul", null, createElement(ListRow, { itemName: "link 2" }, createElement("input", { "aria-label": "Content" }))));
+const noop = () => {};
+
+const renderRow = (events: Partial<ListRowProps> = {}) =>
+  render(
+    createElement(
+      "ul",
+      null,
+      createElement(
+        ListRow,
+        { itemName: "link 2", onMoveUp: noop, onMoveDown: noop, onRemove: noop, ...events },
+        createElement("input", { "aria-label": "Content" }),
+      ),
+    ),
+  );
+
+test("the move and remove buttons call their handler props", async () => {
+  const calls: string[] = [];
+  const { container, unmount } = await renderRow({
+    onMoveUp: () => calls.push("up"),
+    onMoveDown: () => calls.push("down"),
+    onRemove: () => calls.push("remove"),
+  });
+  for (const button of container.querySelectorAll("button")) {
+    await act(async () => button.click());
+  }
+  assert.deepEqual(calls, ["up", "down", "remove"]);
+  await unmount();
+});
 
 test("the row shows a decorative drag handle, then its content, then up, down and remove", async () => {
   const { container, unmount } = await renderRow();

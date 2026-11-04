@@ -6,6 +6,7 @@ export type TextFieldProps = {
   type?: "text" | "email" | "tel";
   /** A short note shown at the right, in line with the label. */
   hint?: string;
+  onChange: (value: string) => void;
 };
 
 /** Text input styles shared by every editor input, labelled by a field or named by its list row. */
@@ -13,7 +14,7 @@ export const editorInput =
   "h-9 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-ellipsis text-foreground focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-accent";
 
 /** An editor input with its visible label above it. */
-export function TextField({ label, value, type = "text", hint }: TextFieldProps) {
+export function TextField({ label, value, type = "text", hint, onChange }: TextFieldProps) {
   const inputId = useId();
   const hintId = useId();
   return (
@@ -33,7 +34,7 @@ export function TextField({ label, value, type = "text", hint }: TextFieldProps)
         type={type}
         value={value}
         aria-describedby={hint ? hintId : undefined}
-        readOnly
+        onChange={(event) => onChange(event.target.value)}
         className={editorInput}
       />
     </div>
