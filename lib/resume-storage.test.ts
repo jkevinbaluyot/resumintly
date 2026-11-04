@@ -513,3 +513,26 @@ test("a later successful write sets the status back to ok", () => {
   mock.timers.tick(500);
   assert.deepEqual(statuses, ["unavailable", "ok"]);
 });
+
+test("a failed write is retried by the next flush, with no new edit", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "unavailable");
+
+  local.full = false;
+  storage.flush();
+
+  assert.equal(storage.getStatus(), "ok");
+  assert.deepEqual(storedValue(local), {
+    state: { resume: store.getState().resume },
+    version: 1,
+  });
+  assert.equal(local.writes, 1);
+
+  storage.flush();
+  assert.equal(local.writes, 1, "a written edit was written again");
+});

@@ -137,9 +137,10 @@ export function createResumeStorage(
       return;
     }
     const { name, value } = pending;
-    pending = undefined;
     attempt((storage) => {
       storage.setItem(name, JSON.stringify(value));
+      // Only now: an edit whose write failed stays pending, so the next flush retries it.
+      pending = undefined;
       setStatus("ok");
     });
   }
