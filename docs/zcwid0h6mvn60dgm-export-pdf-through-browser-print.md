@@ -14,13 +14,15 @@ The builder's Export PDF button now calls `window.print()`. While printing, from
 
 - The print CSS was already in place from the builder frame and pagination tickets. Chromium PDFs matched the preview, so this branch adds no CSS.
 - The title follows `beforeprint`/`afterprint` rather than the click handler, so Ctrl+P gets it too.
-- `BuilderPrintTitle` is a separate leaf that renders nothing, so name edits don't re-render the frame and no node can start a blank printed page.
-- `pdfTitle` treats filename-unsafe characters and typed hyphens as separators, so a title never has doubled, leading or trailing hyphens. Unicode letters are kept.
+- `useBuilderPrintTitle` reads the name from the store when printing starts instead of subscribing to it, so name edits don't re-render the frame.
+- While the paginator loads, the preview shows the unsplit resume, not a blank sheet, so Export PDF and Ctrl+P both print the resume. The button stays enabled, as the ticket keeps its markup unchanged.
+- `pdfTitle` treats control characters, filename-unsafe characters and dashes of any kind as separators, so a title never has doubled, leading or trailing hyphens. Unicode letters are kept.
 
 ## Key files
 
 - `lib/pdf-title.ts`: builds the title from the full name.
-- `components/builder/builder-print-title.tsx`: swaps and restores the title around printing.
+- `components/builder/use-builder-print-title.tsx`: swaps and restores the title around printing.
+- `components/builder/builder-unsplit-resume.tsx`: the resume on one sheet, while the paginator loads or if it can't.
 - `components/builder/builder-frame.tsx`: `handleExportPdf`.
 
 ## Watch out for
@@ -29,4 +31,4 @@ The builder's Export PDF button now calls `window.print()`. While printing, from
 - If a browser reads the file name before `beforeprint`, the title must also be set before calling `window.print()`.
 - In extracted PDF text, each page's "n / N" footer comes before the page's content, and pdf.js shows gaps in tracked headings (`S UMMARY`). Neither is fixed.
 - Printing while a re-split is pending prints the unsplit source sheet, so the browser chooses the breaks. They matched the settled preview in the one case tested, but nothing guarantees it.
-- Export PDF works while the Paged.js chunk is still loading, when the blank placeholder would print (from reading the code, not run).
+- The blank placeholder still shows until the saved resume is read back, just after mount, and would print if something printed before then.
