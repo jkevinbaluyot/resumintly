@@ -5,6 +5,7 @@ import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { SectionRail } from "@/components/builder/section-rail";
+import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { useResumeStore } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 
@@ -18,12 +19,18 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   // One page until the preview is first split into pages, as in the prerendered HTML.
   const [pageCount, setPageCount] = useState(1);
+  useBuilderPrintTitle();
 
   /** Deletes the resume from this browser, after the user confirms. */
   function handleDelete() {
     if (window.confirm("Delete your resume from this browser? This can't be undone.")) {
       clearResume();
     }
+  }
+
+  /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
+  function handleExportPdf() {
+    window.print();
   }
 
   return (
@@ -34,7 +41,7 @@ export function BuilderFrame() {
         onDelete={handleDelete}
         onImportJson={noop}
         onExportJson={noop}
-        onExportPdf={noop}
+        onExportPdf={handleExportPdf}
         onStartBlank={noop}
       />
       <div className="flex min-h-0 flex-1 print:block">

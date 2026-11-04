@@ -4,6 +4,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { createExampleResume } from "../../lib/example-resume.ts";
+import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -18,7 +20,7 @@ Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
 
 // The frame, every component it renders, the paginator its preview loads and the store provider.
 const modules = await loadComponents([
-  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "section-rail"].map(
+  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -143,4 +145,109 @@ test("until the first split ends, the toolbar shows Page 1 of 1", async () => {
   const { container, unmount } = await renderFrame();
   assert.equal(counter(container), "Page 1 of 1");
   await unmount();
+});
+
+test("clicking Export PDF opens the browser's print dialog", async () => {
+  // jsdom has no print dialog.
+  const print = mock.method(window, "print", () => {});
+  const { container, unmount } = await renderFrame();
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Export PDF");
+  assert.ok(button, "the frame has no Export PDF button");
+  assert.equal(print.mock.callCount(), 0);
+
+  await act(async () => button.click());
+  assert.equal(print.mock.callCount(), 1);
+  await unmount();
+});
+
+const printEvent = (event: "beforeprint" | "afterprint") => act(async () => void window.dispatchEvent(new window.Event(event)));
+
+test("while printing, the title is built from the full name, and it is restored afterwards", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  assert.equal(document.title, "Resumaker", "the title changed before printing");
+
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Jane-Doe-Resume");
+  await printEvent("afterprint");
+  assert.equal(document.title, "Resumaker");
+  await unmount();
+});
+
+test("printing uses the name as last edited, and a blank name gives Resume", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await printEvent("beforeprint");
+  await printEvent("afterprint");
+
+  await type("Ada Lovelace");
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Ada-Lovelace-Resume");
+  await printEvent("afterprint");
+
+  await type("   ");
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Resume");
+  await printEvent("afterprint");
+  assert.equal(document.title, "Resumaker");
+  await unmount();
+});
+
+test("printing uses the saved name once it is read back", async () => {
+  document.title = "Resumaker";
+  const resume = createExampleResume();
+  resume.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+  const { unmount } = await renderFrame();
+
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Saved-Name-Resume");
+  await printEvent("afterprint");
+  await unmount();
+});
+
+test("a second beforeprint with no afterprint doesn't lose the original title", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+
+  await printEvent("beforeprint");
+  await type("Ada Lovelace");
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Ada-Lovelace-Resume");
+  await printEvent("afterprint");
+  assert.equal(document.title, "Resumaker");
+
+  // Nothing to restore: a title set since then stays.
+  document.title = "Changed";
+  await printEvent("afterprint");
+  assert.equal(document.title, "Changed");
+  await unmount();
+});
+
+test("leaving the builder mid-print restores the title, and later prints leave it alone", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Jane-Doe-Resume");
+
+  await unmount();
+  assert.equal(document.title, "Resumaker");
+  await printEvent("beforeprint");
+  assert.equal(document.title, "Resumaker", "an unmounted builder still handled printing");
+});
+
+test("leaving the builder mid-print leaves a title set since printing began", async () => {
+  document.title = "Resumaker";
+  const { type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await printEvent("beforeprint");
+
+  // As the next route's title, set when it commits, before the builder's effects clean up.
+  document.title = "Next route";
+  await unmount();
+  assert.equal(document.title, "Next route");
 });

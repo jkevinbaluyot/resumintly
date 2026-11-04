@@ -50,7 +50,8 @@ function useResumeStoreContext(): ResumeStoreContextValue {
   return value;
 }
 
-function useResumeStoreApi(): ResumeStore {
+/** The resume store itself, to read its state from an event without subscribing to it. */
+export function useResumeStoreApi(): ResumeStore {
   return useResumeStoreContext().store;
 }
 
