@@ -22,7 +22,7 @@ export function HeaderEditorCard({
       badge="Fixed at top"
       icons={
         <>
-          <Lock aria-hidden="true" className="size-3.5 text-subtle" />
+          <Lock aria-hidden="true" className="size-3 text-subtle" />
           <User aria-hidden="true" className="size-4.5 text-accent" />
         </>
       }
