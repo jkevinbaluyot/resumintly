@@ -15,7 +15,8 @@ The Harvard template's summary and experience bullets now render `**bold**`, `*i
 - The parser returns a token tree and React renders it, so no text ever reaches the page as HTML. This follows the split between `lib/header-links.ts` and `harvard-header.tsx`.
 - Links need an explicit `http`, `https` or `mailto` scheme. Header links accept `github.com`, but here `[x](github.com)` stays literal, because the ticket allows only those three schemes.
 - A well-formed link that is rejected shows its whole source as typed, with no emphasis parsed inside it, so `[x](javascript:*a*)` keeps its asterisks.
-- Markers must touch non-space text, so `2 * 3 * 4` stays literal.
+- Markers follow CommonMark's flanking rule, so `2 * 3 * 4` and `A*, D*` stay literal.
+- A link url has to parse with `new URL` and go somewhere, with no whitespace or control characters, so `[x](https://?)` and `[x](mailto:?)` stay literal.
 - The component adds no wrapper element, so plain text keeps the markup it had.
 
 ## Key files
@@ -25,9 +26,11 @@ The Harvard template's summary and experience bullets now render `**bold**`, `*i
 
 ## Watch out for
 
-- Parsing is about quadratic on many unclosed markers, and the schema has no length cap: `"*a "` repeated took about 1.7 s at 16 KB and 5.3 s at 30 KB. Normal text is fast. Skipping rescans for a marker size known to have no closer, or capping the parsed length, would fix it.
-- Link source with two levels of parentheses isn't link-shaped, so emphasis parses inside it: `[x](javascript:*a*((1)))` loses its asterisks. It still makes no link.
-- `[x](https://a.com\u0001)` and `[x](https:evil)` become links. The scheme stays http or https.
+- There are no escapes, and asterisks between word characters still pair up, so `5*3 and 4*2` gets italics and can only be reworded. CommonMark does the same without an escape. The follow-up ticket adds them.
+- The flanking rule also means `**Bold:**text` stays literal, because the closer sits between punctuation and a word.
+- Parsing remembers, per text, the marker sizes that have no closer, so unclosed markers don't rescan. That only holds for one string, so don't share the set between parses.
+- Link source with two levels of parentheses or brackets in its text isn't link-shaped, so it stays literal and emphasis parses inside it: `[x](javascript:*a*((1)))` loses its asterisks. It still makes no link. The follow-up ticket covers this too.
+- `[x](https:evil)` becomes a link, because `new URL` reads it as `https://evil/`. The scheme stays http or https.
 - `***a*` gives an italic `**a`, and `**a***` gives a bold `a*`. CommonMark would keep the extra asterisks outside the span.
 - Don't put a `style` attribute on the new elements: Paged.js hides styled elements (see `lib/release-tall-blocks.ts`).
 - Links open in a new tab, which hides the builder tab. The preview doesn't re-split while its tab is hidden and catches up on return.
