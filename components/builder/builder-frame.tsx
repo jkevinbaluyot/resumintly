@@ -6,8 +6,9 @@ import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { useResumeStore } from "@/components/resume-store-provider";
+import { useResumeStore, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { saveStatus } from "@/lib/save-status";
 
 // No-op until later tickets wire each action.
 const noop = () => {};
@@ -17,6 +18,7 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
   const clearResume = useResumeStore((state) => state.clearResume);
+  const storageStatus = useStorageStatus();
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
@@ -38,7 +40,7 @@ export function BuilderFrame() {
     <div className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
         appName={data.appName}
-        saveStatus={data.saveStatus}
+        saveStatus={saveStatus(storageStatus)}
         onDelete={handleDelete}
         onImportJson={noop}
         onExportJson={noop}

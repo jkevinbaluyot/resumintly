@@ -513,3 +513,106 @@ test("a later successful write sets the status back to ok", () => {
   mock.timers.tick(500);
   assert.deepEqual(statuses, ["unavailable", "ok"]);
 });
+
+test("a failed write is retried by the next flush, with no new edit", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "unavailable");
+
+  local.full = false;
+  storage.flush();
+
+  assert.equal(storage.getStatus(), "ok");
+  assert.deepEqual(storedValue(local), {
+    state: { resume: store.getState().resume },
+    version: 1,
+  });
+  assert.equal(local.writes, 1);
+
+  storage.flush();
+  assert.equal(local.writes, 1, "a written edit was written again");
+});
+
+/** A localStorage holding a saved value, whose reads throw until `readsFail` is cleared. */
+function createUnreadableStorage(saved: string): Storage & { writes: number; readsFail: boolean } {
+  const local = Object.assign(createFakeStorage(), { readsFail: true });
+  local.setItem(RESUME_STORAGE_KEY, saved);
+  local.writes = 0;
+  const getItem = local.getItem;
+  local.getItem = (key) => {
+    if (local.readsFail) {
+      throw new DOMException("Access denied", "SecurityError");
+    }
+    return getItem(key);
+  };
+  return local;
+}
+
+test("a save after a failed read copies the unread saved resume to recovery before overwriting it", async () => {
+  const local = createUnreadableStorage("saved resume");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "unavailable");
+
+  local.readsFail = false;
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "saved resume");
+  assert.deepEqual(storedValue(local), {
+    state: { resume: store.getState().resume },
+    version: 1,
+  });
+  assert.equal(storage.getStatus(), "ok");
+});
+
+test("while the saved resume can't be read, autosave does not overwrite it", async () => {
+  const local = createUnreadableStorage("saved resume");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(local.writes, 0);
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.equal(store.getState().resume.header.fullName, "Ada");
+});
+
+test("a save after a failed read makes no recovery copy when nothing was saved", async () => {
+  const local = createUnreadableStorage("saved resume");
+  local.removeItem(RESUME_STORAGE_KEY);
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+
+  local.readsFail = false;
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+  assert.equal(storage.getStatus(), "ok");
+});
+
+test("clearResume after a failed read saves the empty resume with no recovery copy", async () => {
+  const local = createUnreadableStorage("saved resume");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+
+  store.getState().clearResume();
+
+  assert.equal(storage.getStatus(), "ok");
+  local.readsFail = false;
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+  assert.deepEqual(storedValue(local), {
+    state: { resume: createEmptyResume() },
+    version: 1,
+  });
+});

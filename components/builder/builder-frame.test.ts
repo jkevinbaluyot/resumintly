@@ -18,12 +18,14 @@ const templateDir = join(componentsDir, "harvard-template");
 Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() } });
 Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
 
-// The frame, every component it renders, the paginator its preview loads and the store provider.
+// The frame, every component it renders, the paginator its preview loads, the store provider and
+// the storage notice shown above the frame.
 const modules = await loadComponents([
   ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
+  join(componentsDir, "storage-notice.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(templateDir, file)),
@@ -33,6 +35,7 @@ const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider
   children: ReactNode;
 }>;
 const useResumeStore = modules["resume-store-provider"].useResumeStore as <T>(selector: (state: ResumeState) => T) => T;
+const StorageNotice = modules["storage-notice"].StorageNotice as FunctionComponent;
 
 // How many pages Paged.js splits the resume into; jsdom can't lay out pages, so it is faked.
 let pageCount = 1;
@@ -85,7 +88,7 @@ const wait = async (ms: number) => {
   await settle();
 };
 
-// Renders the builder frame, with a `type` function that edits the full name as the editor would.
+// Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
   const Probe = () => {
@@ -93,7 +96,7 @@ async function renderFrame() {
     return null;
   };
   const rendered = await render(
-    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(Probe)),
+    createElement(ResumeStoreProvider, null, createElement(StorageNotice), createElement(BuilderFrame), createElement(Probe)),
   );
   await settle();
   const type = async (fullName: string) => {
@@ -110,6 +113,88 @@ const counter = (container: HTMLElement) => {
   assert.ok(toolbar, "the frame has no preview toolbar");
   return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
 };
+
+test("with working storage, the header says the resume is saved to this browser", async () => {
+  const { container, unmount } = await renderFrame();
+  const header = textOf(container.querySelector("header"));
+  assert.match(header, /Saved to this browser/);
+  assert.doesNotMatch(header, /Not saved/);
+  await unmount();
+});
+
+test("when an autosave can't write to storage, the header says so, as the storage notice does", async () => {
+  // Patched on the prototype: assigning to a real Storage's setItem would only store an item.
+  const setItem = mock.method(window.Storage.prototype, "setItem", () => {
+    throw new Error("storage is full");
+  });
+  const notice = "Changes aren't being saved in this browser.";
+  const { container, type, unmount } = await renderFrame();
+  const header = () => container.querySelector("header");
+  assert.match(textOf(header()), /Saved to this browser/);
+  assert.ok(header()?.querySelector(".lucide-check"), "the saved status has no check icon");
+  assert.ok(!textOf(container).includes(notice), "the notice showed before a write failed");
+
+  await type("Ada");
+  await wait(499);
+  assert.match(textOf(header()), /Saved to this browser/, "the status changed before the autosave");
+  assert.ok(!textOf(container).includes(notice), "the notice showed before the autosave");
+  assert.equal(setItem.mock.callCount(), 0);
+
+  await wait(1);
+  assert.equal(setItem.mock.callCount(), 1);
+  assert.match(textOf(header()), /Not saved: storage unavailable/);
+  assert.doesNotMatch(textOf(header()), /Saved to this browser/);
+  assert.equal(header()?.querySelector(".lucide-check"), null, "the unavailable status has a check icon");
+  assert.ok(textOf(container).includes(notice), "the notice didn't show the failed write");
+  await unmount();
+});
+
+test("when a later autosave can write again, the header goes back to saved and the notice goes away", async () => {
+  let full = true;
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (full) throw new Error("storage is full");
+    setItem.call(this, key, value);
+  });
+  const notice = "Changes aren't being saved in this browser.";
+  const { container, type, unmount } = await renderFrame();
+  const header = () => container.querySelector("header");
+
+  await type("Ada");
+  await wait(500);
+  assert.match(textOf(header()), /Not saved: storage unavailable/);
+
+  full = false;
+  await type("Ada Lovelace");
+  await wait(500);
+  assert.match(textOf(header()), /Saved to this browser/);
+  assert.doesNotMatch(textOf(header()), /Not saved/);
+  assert.ok(header()?.querySelector(".lucide-check"), "the saved status has no check icon");
+  assert.ok(!textOf(container).includes(notice), "the notice stayed after a write worked");
+  await unmount();
+});
+
+test("when localStorage is blocked at load, the header and the notice say so without an edit", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  assert.ok(original, "the test DOM has no localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("access denied");
+    },
+  });
+  try {
+    const { container, unmount } = await renderFrame();
+    const header = container.querySelector("header");
+    assert.match(textOf(header), /Not saved: storage unavailable/);
+    assert.doesNotMatch(textOf(header), /Saved to this browser/);
+    assert.equal(header?.querySelector(".lucide-check"), null, "the unavailable status has a check icon");
+    assert.ok(textOf(container).includes("Changes aren't being saved in this browser."), "the notice didn't show");
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", original);
+  }
+});
 
 test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
   pageCount = 3;
