@@ -33,9 +33,14 @@ export function BuilderFrame() {
     }
   }
 
-  /** Downloads the resume as last edited, whether or not the autosave has run. */
+  /**
+   * Downloads the resume as last edited, whether or not the autosave has run. Does nothing until
+   * the saved resume is read back, as the store still holds the example resume until then.
+   */
   function handleExportJson() {
-    downloadResume(store.getState().resume);
+    if (store.persist.hasHydrated()) {
+      downloadResume(store.getState().resume);
+    }
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */

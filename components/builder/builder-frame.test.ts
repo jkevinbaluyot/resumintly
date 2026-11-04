@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { ResumeSchema } from "../../lib/resume-schema.ts";
 import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -346,6 +346,37 @@ test("Export JSON removes its link and revokes the file's URL once the download 
   assert.equal(createObjectURL.mock.callCount(), 1);
   assert.equal(revokeObjectURL.mock.callCount(), 1);
   assert.deepEqual(revokeObjectURL.mock.calls[0].arguments, ["blob:resume-1"]);
+  await unmount();
+});
+
+test("Export JSON does nothing until the saved resume is read back, then downloads it", async () => {
+  const { blobs, names } = captureDownloads();
+  const resume = createExampleResume();
+  resume.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // clicks while the store still holds the example resume.
+  const ClickWhileLoading = () => {
+    useLayoutEffect(() => {
+      const button = [...document.querySelectorAll("button")].find((b) => textOf(b) === "Export JSON");
+      assert.ok(button, "the frame has no Export JSON button");
+      button.click();
+    }, []);
+    return null;
+  };
+  const { container, unmount } = await render(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(ClickWhileLoading)),
+  );
+  await settle();
+  assert.equal(names.length, 0, "the example resume was downloaded in place of the saved one");
+
+  await clickExportJson(container);
+  assert.equal(names.length, 1);
+  assert.match(names[0], /^resume-Saved-Name-/);
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.header.fullName, "Saved Name");
   await unmount();
 });
 
