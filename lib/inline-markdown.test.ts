@@ -26,6 +26,16 @@ for (const [input, tokens] of [
   ["**spaced **", [text("**spaced **")]],
   ["*** spaced ***", [text("*** spaced ***")]],
   ["*a * b*", [em(text("a * b"))]],
+  // A run between a word and punctuation only closes, and one between punctuation and a word only opens
+  ["Implemented A*, D* search", [text("Implemented A*, D* search")]],
+  ["A*. B*.", [text("A*. B*.")]],
+  ["x**, y**", [text("x**, y**")]],
+  ["*a,*b", [text("*a,*b")]],
+  ["**a,**b", [text("**a,**b")]],
+  ["(*a*)", [text("("), em(text("a")), text(")")]],
+  ["**38%**,", [strong(text("38%")), text(",")]],
+  ["**(a)**", [strong(text("(a)"))]],
+  ["*a,* b", [em(text("a,")), text(" b")]],
   // Nesting
   ["***x***", [strong(em(text("x")))]],
   ["a ***x*** b", [text("a "), strong(em(text("x"))), text(" b")]],

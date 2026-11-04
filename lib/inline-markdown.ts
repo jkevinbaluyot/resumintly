@@ -16,6 +16,8 @@ const LINK_SOURCE = /^\[([^[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/;
 // Whitespace and control characters, which a url can't hold. `new URL` would drop some of them.
 const URL_BREAKING_CHARACTER = /[\s\u0000-\u001f\u007f]/;
 
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+
 // The length of the run of asterisks at `index`.
 function runLength(text: string, index: number): number {
   let end = index;
@@ -49,8 +51,17 @@ function isLinkUrl(href: string): boolean {
   }
 }
 
-// The end of the first run at or after `from` that closes a marker of `size` asterisks: it follows
-// non-space text and is that long, or `***`, which closes either marker. -1 if there is none.
+// Whether a run of asterisks wraps the character on its `inner` side, given the one on its `outer`
+// side: CommonMark's flanking rule. Before punctuation, the run also needs space or punctuation
+// outside it, so the asterisks in `A*, D*` stay as typed. "" is the edge of the text, which counts
+// as space.
+function flanks(inner: string, outer: string): boolean {
+  if (inner === "" || /\s/.test(inner)) return false;
+  return !PUNCTUATION.test(inner) || outer === "" || /\s/.test(outer) || PUNCTUATION.test(outer);
+}
+
+// The end of the first run at or after `from` that closes a marker of `size` asterisks: it flanks the
+// text before it and is that long, or `***`, which closes either marker. -1 if there is none.
 // Link source is skipped whole, so the asterisks in its text or url close nothing outside it.
 function findCloserEnd(text: string, from: number, size: number): number {
   let index = findConstructStart(text, from);
@@ -59,7 +70,8 @@ function findCloserEnd(text: string, from: number, size: number): number {
     if (length === 0) {
       index = findConstructStart(text, matchLinkSource(text, index)?.end ?? index + 1);
     } else {
-      if (/\S/.test(text.charAt(index - 1)) && (length === size || length === MAX_MARKER_RUN)) return index + length;
+      const closes = length === size || length === MAX_MARKER_RUN;
+      if (closes && flanks(text.charAt(index - 1), text.charAt(index + length))) return index + length;
       index = findConstructStart(text, index + length);
     }
   }
@@ -77,10 +89,10 @@ function parseLink(text: string, start: number): { token?: InlineToken; end: num
 }
 
 // The bold or italic span opened by the run of `length` asterisks at `start`, and where it ends.
-// A marker has to touch the text it wraps, so a run before a space opens nothing.
+// A marker has to flank the text it wraps, so a run before a space opens nothing.
 function parseSpan(text: string, start: number, length: number): { token: InlineToken; end: number } | undefined {
   const contentStart = start + length;
-  if (length > MAX_MARKER_RUN || !/\S/.test(text.charAt(contentStart))) return undefined;
+  if (length > MAX_MARKER_RUN || !flanks(text.charAt(contentStart), text.charAt(start - 1))) return undefined;
   const strongEnd = length === 1 ? -1 : findCloserEnd(text, contentStart, 2);
   const emEnd = length === 2 ? -1 : findCloserEnd(text, contentStart, 1);
   if (strongEnd === -1 && emEnd === -1) return undefined;
