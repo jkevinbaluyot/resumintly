@@ -16,8 +16,14 @@ export const templateSources = Object.fromEntries(
 // to pure helpers and rejects store imports.
 const modules = await loadComponents(componentFiles.map((file) => join(import.meta.dirname, file)));
 const HarvardTemplate = modules["harvard-template"].HarvardTemplate as FunctionComponent<{ resume: Resume }>;
+const HarvardInlineMarkdown = modules["harvard-inline-markdown"].HarvardInlineMarkdown as FunctionComponent<{
+  text: string;
+}>;
 
 /** Renders the Harvard template for `resume` into a fresh container. */
 export const renderTemplate = (resume: Resume) => render(createElement(HarvardTemplate, { resume }));
+
+/** Renders `text` as inline Markdown into a fresh container. */
+export const renderInlineMarkdown = (text: string) => render(createElement(HarvardInlineMarkdown, { text }));
 
 export { closeDom, textOf };

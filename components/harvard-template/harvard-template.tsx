@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { HarvardEducation } from "@/components/harvard-template/harvard-education";
 import { HarvardExperience } from "@/components/harvard-template/harvard-experience";
 import { HarvardHeader } from "@/components/harvard-template/harvard-header";
+import { HarvardInlineMarkdown } from "@/components/harvard-template/harvard-inline-markdown";
 import { HarvardReferences } from "@/components/harvard-template/harvard-references";
 import { HarvardSection } from "@/components/harvard-template/harvard-section";
 import { HarvardSkills } from "@/components/harvard-template/harvard-skills";
@@ -23,7 +24,9 @@ export type HarvardTemplateProps = {
 const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
   summary: (resume) => (
     <HarvardSection key="summary" title="Summary">
-      <p>{resume.summary.text}</p>
+      <p>
+        <HarvardInlineMarkdown text={resume.summary.text} />
+      </p>
     </HarvardSection>
   ),
   education: (resume) => (

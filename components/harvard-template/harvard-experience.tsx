@@ -1,11 +1,12 @@
 import { HarvardEntry } from "@/components/harvard-template/harvard-entry";
+import { HarvardInlineMarkdown } from "@/components/harvard-template/harvard-inline-markdown";
 import type { ExperienceItem } from "@/lib/resume-schema";
 
 export type HarvardExperienceProps = {
   items: ExperienceItem[];
 };
 
-/** The experience entries: company and location, title and dates, then the bullets as typed. */
+/** The experience entries: company and location, title and dates, then the bullets with their limited Markdown. */
 export function HarvardExperience({ items }: HarvardExperienceProps) {
   return items.map((item) => (
     <HarvardEntry
@@ -20,7 +21,7 @@ export function HarvardExperience({ items }: HarvardExperienceProps) {
           {item.bullets.map((bullet, index) => (
             // Bullets are plain strings with no id; their order is their identity.
             <li key={index} className="pl-[0.5mm]">
-              {bullet}
+              <HarvardInlineMarkdown text={bullet} />
             </li>
           ))}
         </ul>
