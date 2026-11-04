@@ -1,14 +1,17 @@
 "use client";
 
-import { Handler, Previewer, registerHandlers, type Layout, type Page } from "pagedjs";
+import { Handler, Previewer, registerHandlers, type BreakToken, type Layout, type Page } from "pagedjs";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
 import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
+import { correctBreakToken } from "@/lib/correct-break-token";
 import { debounce } from "@/lib/debounce";
 import { hasSameText } from "@/lib/has-same-text";
+import { hasTextOutOfSight } from "@/lib/has-text-out-of-sight";
 import { keepTogether } from "@/lib/keep-together";
 import { PAGE_MARGIN_MM as margin, releaseTallBlocks } from "@/lib/release-tall-blocks";
+import { removeBreakHyphen } from "@/lib/remove-break-hyphen";
 import type { Resume } from "@/lib/resume-schema";
 
 /** How far past the content box's right edge content counts as overflowing, in px. */
@@ -50,7 +53,8 @@ class StopResizeHandling extends Handler {
 /**
  * Fails a split whose pages don't hold the text they were split from. When a page can't advance,
  * Paged.js logs it and ends the split normally, or skips ahead, so `preview()` resolves with text
- * missing or repeated (chunker/layout.js, chunker/chunker.js). Throwing here makes it reject.
+ * missing or repeated (chunker/layout.js, chunker/chunker.js), or with a page's text in its next
+ * column or past its foot, where it doesn't show. Throwing here makes it reject.
  */
 class CheckText extends Handler {
   private sourceText = "";
@@ -62,16 +66,41 @@ class CheckText extends Handler {
   afterRendered(pages: Page[]) {
     const pagesText = pages.map((page) => page.wrapper?.textContent ?? "").join("");
     if (!hasSameText(this.sourceText, pagesText)) throw new Error("The pages don't match the resume");
+    if (pages.some((page) => page.area && hasTextOutOfSight(page.area))) throw new Error("The pages hide some of their text");
+  }
+}
+
+/** Has each page resume where the last one ended, in repeating text too; see `correctBreakToken`. */
+class ResumeAtBreak extends Handler {
+  private previous?: BreakToken;
+
+  onPageLayout(_wrapper: Element, breakToken: BreakToken) {
+    this.previous = breakToken;
+  }
+
+  onBreakToken(breakToken: BreakToken | undefined, overflow: Range | undefined) {
+    correctBreakToken(breakToken, overflow, this.previous);
+  }
+}
+
+/** Keeps a page broken inside a word on its measured lines; see `removeBreakHyphen`. */
+class NoBreakHyphen extends Handler {
+  afterOverflowRemoved(_removed: DocumentFragment, rendered: Element) {
+    removeBreakHyphen(rendered);
   }
 }
 
 // Once, when the module loads: Paged.js keeps its handlers module-wide, for every split.
-registerHandlers(KeepTogether, StopResizeHandling, CheckText);
+registerHandlers(KeepTogether, StopResizeHandling, CheckText, ResumeAtBreak, NoBreakHyphen);
 
 export type BuilderPagedPreviewProps = {
   resume: Resume;
-  /** Called with the number of pages after each split that shows; not after a failed or outdated one. */
-  onPageCountChange?: (pageCount: number) => void;
+  /**
+   * Called with the number of pages after each split that shows, and with undefined after a split
+   * of the latest edit fails, as the unsplit resume then has no count of pages; not after an
+   * outdated split.
+   */
+  onPageCountChange?: (pageCount: number | undefined) => void;
   /** Makes the paginator for each split; tests pass a stand-in, as jsdom can't lay out pages. */
   createPreviewer?: () => Previewer;
 };
@@ -253,7 +282,10 @@ export function BuilderPagedPreview({
     onPageCountChange?.(pageCount);
   });
   // Right away, as the pages are already gone: the preview mustn't paint empty.
-  const handleFailed = useEffectEvent(() => flushSync(() => setPaginated(false)));
+  const handleFailed = useEffectEvent(() => {
+    flushSync(() => setPaginated(false));
+    onPageCountChange?.(undefined);
+  });
 
   useEffect(() => {
     const root = rootRef.current;

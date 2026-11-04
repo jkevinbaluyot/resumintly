@@ -6,8 +6,8 @@ import { BuilderUnsplitResume } from "@/components/builder/builder-unsplit-resum
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 
 export type BuilderPreviewProps = {
-  /** Called with the number of pages each time the resume is split into pages. */
-  onPageCountChange?: (pageCount: number) => void;
+  /** Called with the number of pages each time the resume is split into pages, and with undefined after a split fails, to hide the counter. */
+  onPageCountChange?: (pageCount: number | undefined) => void;
 };
 
 // A blank A4 sheet, shown while the saved resume is read back.

@@ -125,7 +125,7 @@ test("the toolbar counts the pages the preview was split into, and recounts afte
   await unmount();
 });
 
-test("a failed split leaves the page count as it was", async () => {
+test("a failed split shows no page counter, as the unsplit resume has no count of pages", async () => {
   pageCount = 3;
   const { container, type, unmount } = await renderFrame();
   assert.equal(counter(container), "Page 1 of 3");
@@ -134,7 +134,12 @@ test("a failed split leaves the page count as it was", async () => {
   failing = true;
   await type("Ada");
   await wait(300);
-  assert.equal(counter(container), "Page 1 of 3");
+  assert.equal(counter(container), undefined);
+
+  failing = false;
+  await type("Grace");
+  await wait(300);
+  assert.equal(counter(container), "Page 1 of 5", "the counter didn't come back with the pages");
   await unmount();
 });
 

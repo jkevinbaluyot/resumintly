@@ -16,6 +16,7 @@ let mostWatched = 0;
 Object.assign(globalThis, {
   Node: window.Node,
   NodeFilter: window.NodeFilter,
+  getComputedStyle: window.getComputedStyle.bind(window),
   // Paged.js's queue waits for a frame between pages; setImmediate isn't mocked.
   requestAnimationFrame: (callback: () => void) => setImmediate(callback),
   // Stands in for jsdom's missing one, to count what each page leaves observed.
@@ -37,6 +38,15 @@ Object.defineProperty(window.HTMLElement.prototype, "offsetParent", {
     return this.parentElement;
   },
 });
+
+// jsdom's ranges have no boxes. A text inside data-text-spot has one there, "left,top": a stand-in
+// for where a split left it, as jsdom lays nothing out and every content box is empty, at 0,0.
+window.Range.prototype.getClientRects = function (this: Range) {
+  const spot = this.startContainer.parentElement?.closest<HTMLElement>("[data-text-spot]")?.dataset.textSpot;
+  if (!spot) return [] as unknown as DOMRectList;
+  const [left, top] = spot.split(",").map(Number);
+  return [{ left, top, width: 10, height: 10, right: left + 10, bottom: top + 10 }] as unknown as DOMRectList;
+};
 
 // Keeps the scroll listeners Paged.js puts on each page, by listener, as it removes some
 // twice. React listens for scroll on its root, which doesn't count.
@@ -73,7 +83,7 @@ const modules = await loadComponents([
 ]);
 const BuilderPagedPreview = modules["builder-paged-preview"].BuilderPagedPreview as FunctionComponent<{
   resume: Resume;
-  onPageCountChange?: (pageCount: number) => void;
+  onPageCountChange?: (pageCount: number | undefined) => void;
   createPreviewer?: () => Previewer;
 }>;
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
@@ -118,7 +128,7 @@ const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resol
  * page, so the resume splits into several. `sabotage` can break a split's paginator.
  */
 async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
-  const counts: number[] = [];
+  const counts: (number | undefined)[] = [];
   let created = 0;
   let running = 0;
   const createPreviewer = () => {
@@ -136,7 +146,7 @@ async function renderRealPreview(sabotage?: (previewer: Previewer) => void) {
     };
     return previewer;
   };
-  const onPageCountChange = (count: number) => void counts.push(count);
+  const onPageCountChange = (count: number | undefined) => void counts.push(count);
   let updateHeader: ResumeState["updateHeader"] | undefined;
   const Harness = () => {
     const resume = useResumeStore((state) => state.resume);
@@ -280,6 +290,67 @@ test("splits overtaken by edits leave nothing behind", async () => {
   await unmount();
 });
 
+// Paged.js's layout, which its package doesn't export, by file.
+const { default: PagedLayout } = (await import(join(import.meta.dirname, "../../node_modules/pagedjs/src/chunker/layout.js"))) as {
+  default: { prototype: { findOverflow(rendered: Element): Range | undefined } };
+};
+
+// How many of the name's characters fit a page in the tests below.
+const NAME_CHARS_PER_PAGE = 10;
+
+// Splits `name` in the store's resume with real Paged.js, and returns each page's part of it. jsdom
+// lays nothing out, so this stands in for Paged.js's overflow search alone: what is past
+// NAME_CHARS_PER_PAGE in the name's text is past the page.
+async function namePartsOnPages(name: string) {
+  const { findOverflow } = PagedLayout.prototype;
+  PagedLayout.prototype.findOverflow = (rendered) => {
+    const text = rendered.querySelector("h1")?.firstChild;
+    if (!text?.textContent || text.textContent.length <= NAME_CHARS_PER_PAGE) return undefined;
+    const overflow = document.createRange();
+    overflow.setStart(text, NAME_CHARS_PER_PAGE);
+    overflow.setEndAfter(rendered.lastChild ?? rendered);
+    return overflow;
+  };
+  try {
+    const { container, edit, finish, unmount } = await renderRealPreview();
+    await edit(name);
+    await finish();
+    const parts = [...container.querySelectorAll(".pagedjs_page h1")].map((h1) => textOf(h1));
+    await unmount();
+    return parts;
+  } finally {
+    PagedLayout.prototype.findOverflow = findOverflow;
+  }
+}
+
+const inPageParts = (text: string) => text.match(new RegExp(`.{1,${NAME_CHARS_PER_PAGE}}`, "g"));
+
+// As seen in Chrome: from the second page on, Paged.js looks for what is left of a text in the whole
+// text to tell where the page broke, and in repeating text finds it too early. So a later page
+// started before where the last one ended, repeating text, and it could come back to a place it
+// had already started from, which it logs as "Layout repeated" before ending the split.
+const nameTexts = [
+  { kind: "repeating text that comes back to a place a page started from", name: "abc".repeat(16) },
+  { kind: "repeating text after a different start", name: `e.com/${"x".repeat(42)}` },
+  { kind: "text of a single repeated character", name: "漢".repeat(48) },
+  { kind: "text that doesn't repeat", name: Array.from({ length: 48 }, (_, i) => String.fromCharCode(0x4e00 + i)).join("") },
+];
+
+for (const { kind, name } of nameTexts) {
+  test(`pages resume where the last one ended in ${kind}`, async () => {
+    assert.deepEqual(await namePartsOnPages(name), inPageParts(name));
+    assertNoErrors();
+  });
+}
+
+// As seen in Chrome: Paged.js adds a hyphen to a page's last line once it has measured the page. On
+// a full line it wraps, with the line's last letter, past the page's foot, so the page hid text.
+test("a page broken inside a word keeps its text as it is, with no hyphen added", async () => {
+  const name = "abcdefghijklmnopqrstuvwxyz";
+  assert.deepEqual(await namePartsOnPages(name), ["abcdefghij", "klmnopqrst", "uvwxyz"]);
+  assertNoErrors();
+});
+
 // Where a split can fail: before it has a pages area, and once it has one.
 // Changes the text of a split's last page as its layout ends, as a page that can't advance does:
 // Paged.js doesn't reject then, it ends the split or skips ahead.
@@ -312,6 +383,16 @@ const failures: { when: string; sabotage: (previewer: Previewer) => void }[] = [
     when: "by repeating text",
     sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => wrapper.append(wrapper.textContent)),
   },
+  // As seen in Chrome: all the text is on the pages, but some of it in a page's next column,
+  // past the right edge, where it doesn't show. Past the foot it wouldn't show properly either.
+  {
+    when: "by leaving text in a page's next column",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => (wrapper.dataset.textSpot = "5000,0")),
+  },
+  {
+    when: "by leaving text past a page's foot",
+    sabotage: (previewer) => changeLastPageText(previewer, (wrapper) => (wrapper.dataset.textSpot = "0,5000")),
+  },
 ];
 
 for (const { when, sabotage } of failures) {
@@ -337,7 +418,7 @@ for (const { when, sabotage } of failures) {
       assert.equal(documentNodes(), nodes, `the document grew on run ${run}`);
     }
 
-    assert.equal(counts.length, reported, "a failed split reported a page count");
+    assert.deepEqual(counts.slice(reported), Array(51).fill(undefined), "a failed split reported a page count");
     failing = false;
     await edit("Back");
     await finish();

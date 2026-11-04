@@ -9,6 +9,8 @@ declare module "pagedjs" {
   export type Page = {
     /** The page's `div.pagedjs_page`. */
     element: HTMLElement;
+    /** The page's `div.pagedjs_page_content`: its content box, with overflow in columns to its right. */
+    area?: HTMLElement;
     /** Holds the page's content; a blank page Paged.js adds has none. */
     wrapper?: HTMLElement;
     /** Stops the page's resize observer and scroll listener. */
@@ -46,6 +48,15 @@ declare module "pagedjs" {
     gap: number;
   };
 
+  /** Where a page starts: `offset` characters into `node` if it's a text. Source: chunker/breaktoken.js. */
+  export type BreakToken = {
+    node: Node;
+    /** Absent on a page that starts at the start of the content. */
+    offset?: number;
+    /** Whether a page breaking here hasn't moved on from `other`. Skips the offsets if either is 0. */
+    equals(other: BreakToken | undefined): boolean;
+  };
+
   /**
    * A layout hook set: a subclass's methods named after hooks (e.g. `onOverflow`) run on
    * every split. Source: modules/handler.js, chunker/layout.js.
@@ -62,8 +73,16 @@ declare module "pagedjs" {
     beforeParsed?(content: Element): void;
     /** Runs when a split has laid out all its `pages`. Throwing rejects the split's `preview()`. */
     afterRendered?(pages: Page[]): void;
+    /**
+     * Runs once a page's next start is worked out, before Paged.js uses it, so changing
+     * `breakToken` changes where the next page starts. `breakToken` is undefined when it can't
+     * tell one, and `overflow` when the page breaks before a node instead of overflowing.
+     */
+    onBreakToken?(breakToken: BreakToken | undefined, overflow: Range | undefined): void;
+    /** Runs once a page's overflow is cut from `rendered`, into `removed`, and a broken word's hyphen is added. */
+    afterOverflowRemoved?(removed: DocumentFragment, rendered: Element, layout: Layout): void;
     /** Runs as a page's layout starts, into `wrapper`, from the break `breakToken`. */
-    onPageLayout?(wrapper: Element, breakToken: unknown, layout: Layout): void;
+    onPageLayout?(wrapper: Element, breakToken: BreakToken, layout: Layout): void;
     /** Runs once a page is laid out and is listening for resizes. */
     afterPageLayout?(pageElement: Element, page: Page, breakToken: unknown): void;
   }
