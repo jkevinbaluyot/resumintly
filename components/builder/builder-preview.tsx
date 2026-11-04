@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { BuilderPreviewBoundary } from "@/components/builder/builder-preview-boundary";
-import { BuilderResumeSheet } from "@/components/builder/builder-resume-sheet";
-import { HarvardTemplate } from "@/components/harvard-template/harvard-template";
+import { BuilderUnsplitResume } from "@/components/builder/builder-unsplit-resume";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 
 export type BuilderPreviewProps = {
@@ -11,7 +10,7 @@ export type BuilderPreviewProps = {
   onPageCountChange?: (pageCount: number) => void;
 };
 
-// A blank A4 sheet, shown while the saved resume or the paginator is loading.
+// A blank A4 sheet, shown while the saved resume is read back.
 const placeholder = (
   <div
     role="status"
@@ -22,16 +21,18 @@ const placeholder = (
 );
 
 // Paged.js needs the browser, and only the builder needs it, so it loads on the client, in its own chunk.
+// Only rendered once the saved resume is read back, so the resume can show, and print, while it loads.
 const BuilderPagedPreview = dynamic(
   () => import("@/components/builder/builder-paged-preview").then((loaded) => loaded.BuilderPagedPreview),
-  { ssr: false, loading: () => placeholder },
+  { ssr: false, loading: () => <BuilderUnsplitResume /> },
 );
 
 /**
  * The resume preview, drawn from the store's resume. Until the saved resume is read back
  * it shows a blank A4 sheet, which is also the prerendered HTML, so a saved resume never
- * flashes as the empty one. If the paginator can't load (offline, or a tab left open across a
- * deploy) the resume shows unsplit, so the rest of the builder keeps working.
+ * flashes as the empty one. While the paginator loads the resume shows unsplit, and so it does
+ * if the paginator can't load (offline, or a tab left open across a deploy), so the rest of the
+ * builder keeps working.
  */
 export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
   const resume = useResumeStore((state) => state.resume);
@@ -41,13 +42,7 @@ export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
     return placeholder;
   }
   return (
-    <BuilderPreviewBoundary
-      fallback={
-        <BuilderResumeSheet>
-          <HarvardTemplate resume={resume} />
-        </BuilderResumeSheet>
-      }
-    >
+    <BuilderPreviewBoundary fallback={<BuilderUnsplitResume />}>
       <BuilderPagedPreview resume={resume} onPageCountChange={onPageCountChange} />
     </BuilderPreviewBoundary>
   );

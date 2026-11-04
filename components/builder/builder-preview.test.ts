@@ -23,6 +23,7 @@ const modules = await loadComponents([
   join(import.meta.dirname, "builder-paged-preview.tsx"),
   join(import.meta.dirname, "builder-preview-boundary.tsx"),
   join(import.meta.dirname, "builder-resume-sheet.tsx"),
+  join(import.meta.dirname, "builder-unsplit-resume.tsx"),
   join(componentsDir, "resume-store-provider.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
