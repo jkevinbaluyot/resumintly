@@ -59,6 +59,18 @@ function isLinkUrl(href: string): boolean {
   }
 }
 
+// The whole character starting at `index`, or "" past the end of the text. An emoji takes two UTF-16
+// units, and half of one wouldn't match `PUNCTUATION`.
+function characterAt(text: string, index: number): string {
+  const codePoint = text.codePointAt(index);
+  return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+}
+
+// The whole character ending just before `index`, or "" at the start of the text.
+function characterBefore(text: string, index: number): string {
+  return Array.from(text.slice(Math.max(0, index - 2), index)).at(-1) ?? "";
+}
+
 // Whether a run of asterisks wraps the character on its `inner` side, given the one on its `outer`
 // side: CommonMark's flanking rule. Before punctuation, the run also needs space or punctuation
 // outside it, so the asterisks in `A*, D*` stay as typed.
@@ -78,7 +90,7 @@ function findCloserEnd(text: string, from: number, size: number, noCloser: Set<n
   while (next) {
     const { index, run } = next;
     const closes = run === size || run === MAX_MARKER_RUN;
-    if (closes && flanks(text.charAt(index - 1), text.charAt(index + run))) return index + run;
+    if (closes && flanks(characterBefore(text, index), characterAt(text, index + run))) return index + run;
     next = nextConstruct(text, run === 0 ? (matchLinkSource(text, index)?.end ?? index + 1) : index + run);
   }
   noCloser.add(size);
@@ -98,7 +110,9 @@ function parseLink(text: string, start: number): ParsedConstruct {
 // it wraps, so a run before a space opens nothing.
 function parseSpan(text: string, start: number, run: number, noCloser: Set<number>): ParsedConstruct {
   const contentStart = start + run;
-  if (run > MAX_MARKER_RUN || !flanks(text.charAt(contentStart), text.charAt(start - 1))) return { end: contentStart };
+  if (run > MAX_MARKER_RUN || !flanks(characterAt(text, contentStart), characterBefore(text, start))) {
+    return { end: contentStart };
+  }
   const strongEnd = run === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser);
   const emEnd = run === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser);
   if (strongEnd === -1 && emEnd === -1) return { end: contentStart };

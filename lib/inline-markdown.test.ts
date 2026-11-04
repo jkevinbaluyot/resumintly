@@ -36,6 +36,13 @@ for (const [input, tokens] of [
   ["**38%**,", [strong(text("38%")), text(",")]],
   ["**(a)**", [strong(text("(a)"))]],
   ["*a,* b", [em(text("a,")), text(" b")]],
+  // An emoji counts as punctuation, like any symbol, and a letter outside the basic plane as a letter
+  ["a*😀*", [text("a*😀*")]],
+  ["😀*!*", [text("😀"), em(text("!"))]],
+  ["*!*😀", [em(text("!")), text("😀")]],
+  ["*😀*a", [text("*😀*a")]],
+  ["**😀**", [strong(text("😀"))]],
+  ["a*𝐚*", [text("a"), em(text("𝐚"))]],
   // Nesting
   ["***x***", [strong(em(text("x")))]],
   ["a ***x*** b", [text("a "), strong(em(text("x"))), text(" b")]],
