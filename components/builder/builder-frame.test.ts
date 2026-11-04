@@ -251,11 +251,12 @@ test("clicking Export PDF opens the browser's print dialog", async () => {
   await unmount();
 });
 
-// Captures what Export JSON hands to the browser: the file's blob and name. The link's click is
+// Captures what Export JSON hands to the browser: the file's blob, name and URL. The link's click is
 // replaced, as jsdom would try to navigate.
 function captureDownloads() {
   const blobs: Blob[] = [];
   const names: string[] = [];
+  const hrefs: string[] = [];
   const createObjectURL = mock.method(URL, "createObjectURL", (blob: Blob) => {
     blobs.push(blob);
     return `blob:resume-${blobs.length}`;
@@ -263,8 +264,9 @@ function captureDownloads() {
   const revokeObjectURL = mock.method(URL, "revokeObjectURL", () => {});
   const click = mock.method(window.HTMLAnchorElement.prototype, "click", function (this: HTMLAnchorElement) {
     names.push(this.download);
+    hrefs.push(this.href);
   });
-  return { blobs, names, createObjectURL, revokeObjectURL, click };
+  return { blobs, names, hrefs, createObjectURL, revokeObjectURL, click };
 }
 
 const clickExportJson = async (container: HTMLElement) => {
@@ -274,7 +276,7 @@ const clickExportJson = async (container: HTMLElement) => {
 };
 
 test("clicking Export JSON downloads one .json file named after the full name, passing the schema", async () => {
-  const { blobs, names } = captureDownloads();
+  const { blobs, names, hrefs } = captureDownloads();
   const { container, type, unmount } = await renderFrame();
   await type("Ada Lovelace");
   await wait(500);
@@ -282,6 +284,7 @@ test("clicking Export JSON downloads one .json file named after the full name, p
 
   await clickExportJson(container);
   assert.equal(names.length, 1);
+  assert.deepEqual(hrefs, ["blob:resume-1"], "the link doesn't point at the file");
   assert.match(names[0], /^resume-Ada-Lovelace-\d{4}-\d{2}-\d{2}\.json$/);
   assert.equal(blobs.length, 1);
   assert.equal(blobs[0].type, "application/json");
