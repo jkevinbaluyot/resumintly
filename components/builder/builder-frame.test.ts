@@ -111,6 +111,14 @@ const counter = (container: HTMLElement) => {
   return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
 };
 
+test("with working storage, the header says the resume is saved to this browser", async () => {
+  const { container, unmount } = await renderFrame();
+  const header = textOf(container.querySelector("header"));
+  assert.match(header, /Saved to this browser/);
+  assert.doesNotMatch(header, /Not saved/);
+  await unmount();
+});
+
 test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
   pageCount = 3;
   const { container, type, unmount } = await renderFrame();

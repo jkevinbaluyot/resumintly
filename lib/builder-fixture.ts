@@ -32,7 +32,10 @@ export type BuilderFrameEvents = {
   onSelectSection: (section: SectionId) => void;
 };
 
-/** Dummy data for the builder frame until it is wired to the resume store. As in the design. */
+/**
+ * Dummy data for the builder frame until it is wired to the resume store. As in the design.
+ * The frame shows the live save status instead of this one.
+ */
 export const builderFrameFixture: BuilderFrameData = {
   appName: "Resumaker",
   saveStatus: "saved",
