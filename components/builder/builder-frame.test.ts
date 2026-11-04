@@ -20,7 +20,7 @@ Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
 
 // The frame, every component it renders, the paginator its preview loads and the store provider.
 const modules = await loadComponents([
-  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-print-title", "builder-resume-sheet", "builder-unsplit-resume", "section-rail"].map(
+  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),

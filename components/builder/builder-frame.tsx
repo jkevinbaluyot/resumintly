@@ -4,8 +4,8 @@ import { useState, type CSSProperties } from "react";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
-import { BuilderPrintTitle } from "@/components/builder/builder-print-title";
 import { SectionRail } from "@/components/builder/section-rail";
+import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { useResumeStore } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 
@@ -19,6 +19,7 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   // One page until the preview is first split into pages, as in the prerendered HTML.
   const [pageCount, setPageCount] = useState(1);
+  useBuilderPrintTitle();
 
   /** Deletes the resume from this browser, after the user confirms. */
   function handleDelete() {
@@ -34,7 +35,6 @@ export function BuilderFrame() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col print:block">
-      <BuilderPrintTitle />
       <BuilderHeader
         appName={data.appName}
         saveStatus={data.saveStatus}
