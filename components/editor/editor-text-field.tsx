@@ -11,7 +11,7 @@ export type TextFieldProps = {
 
 /** Text input styles shared by every editor input, labelled by a field or named by its list row. */
 export const editorInput =
-  "h-9 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-ellipsis text-foreground focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-accent";
+  "h-9 w-full min-w-0 rounded-xl border border-subtle/40 bg-background px-3 text-sm text-ellipsis text-foreground focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-accent";
 
 /** An editor input with its visible label above it. */
 export function TextField({ label, value, type = "text", hint, onChange }: TextFieldProps) {

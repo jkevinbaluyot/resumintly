@@ -11,7 +11,7 @@ export type ListRowProps = {
 };
 
 const moveButton =
-  "inline-flex size-6 items-center justify-center rounded-lg border border-border text-muted hover:border-subtle hover:text-foreground";
+  "inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground";
 
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
 export function ListRow({ itemName, onMoveUp, onMoveDown, onRemove, children }: ListRowProps) {
