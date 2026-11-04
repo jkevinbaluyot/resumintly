@@ -105,6 +105,13 @@ test("Delete reads in white on red, and the export icon is sized and spaced as i
   await unmount();
 });
 
+test("Delete darkens on hover, so its white label stays readable", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  const [, , remove] = container.querySelectorAll("button");
+  assert.ok(remove.classList.contains("hover:bg-danger-hover"), "Delete doesn't darken on hover");
+  await unmount();
+});
+
 test("each button calls its own handler prop", async () => {
   const calls: string[] = [];
   const { container, unmount } = await renderDialog(deleteDialogFixture, {
