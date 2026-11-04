@@ -23,7 +23,7 @@ export function BuilderDeleteDialog({ fullName, open, onCancel, onExportAndDelet
           <button
             type="button"
             onClick={onExportAndDelete}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3.75 text-[13.5px] font-semibold hover:border-subtle"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3.75 text-dialog-action font-semibold hover:border-subtle"
           >
             <ArrowDownToLine aria-hidden="true" className="size-3.5" />
             Export &amp; delete
@@ -31,7 +31,7 @@ export function BuilderDeleteDialog({ fullName, open, onCancel, onExportAndDelet
           <button
             type="button"
             onClick={onDelete}
-            className="inline-flex h-8.5 items-center rounded-xl bg-danger-strong px-3.75 text-[13.5px] font-bold text-paper hover:bg-danger"
+            className="inline-flex h-8.5 items-center rounded-xl bg-danger-strong px-3.75 text-dialog-action font-bold text-paper hover:bg-danger"
           >
             Delete
           </button>

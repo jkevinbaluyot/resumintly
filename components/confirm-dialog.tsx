@@ -41,12 +41,12 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
       <h2 id={titleId} className="mt-3.5 font-display text-2xl">
         {title}
       </h2>
-      <p className="mt-2 text-[14.5px] leading-[1.55] text-muted">{children}</p>
+      <p className="mt-2 text-dialog-body leading-[1.55] text-muted">{children}</p>
       <div className="mt-6.5 flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex h-9 items-center rounded-xl border border-border px-3.75 text-[13.5px] font-semibold hover:border-subtle"
+          className="inline-flex h-9 items-center rounded-xl border border-border px-3.75 text-dialog-action font-semibold hover:border-subtle"
         >
           {cancelLabel}
         </button>

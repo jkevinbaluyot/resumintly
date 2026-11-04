@@ -39,6 +39,9 @@
   --font-sans: var(--font-roboto);
   --font-display: var(--font-fjalla-one);
   --font-mono: var(--font-geist-mono);
+  /* The confirm dialog's body and buttons, sized to the design's line breaks. */
+  --text-dialog-body: 14.5px;
+  --text-dialog-action: 13.5px;
 }
 
 /* The unsplit resume, when it prints in place of the pages: the margins and footer the pages get
