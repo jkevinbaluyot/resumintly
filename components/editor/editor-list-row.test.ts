@@ -6,25 +6,23 @@ import { closeDom, loadComponents, render } from "../test-dom.ts";
 import type { ListRowProps } from "./editor-list-row.tsx";
 
 const modules = await loadComponents([join(import.meta.dirname, "editor-list-row.tsx")]);
-const ListRow = modules["editor-list-row"].ListRow as FunctionComponent<ListRowProps>;
+// Without children in its props, as createElement takes them as its own argument.
+const ListRow = modules["editor-list-row"].ListRow as FunctionComponent<Omit<ListRowProps, "children">>;
 
 after(closeDom);
 
 const noop = () => {};
 
-const renderRow = (events: Partial<ListRowProps> = {}) =>
+const renderRow = (events: Partial<Omit<ListRowProps, "children">> = {}) =>
   render(
     createElement(
       "ul",
       null,
-      createElement(ListRow, {
-        itemName: "link 2",
-        onMoveUp: noop,
-        onMoveDown: noop,
-        onRemove: noop,
-        children: createElement("input", { "aria-label": "Content" }),
-        ...events,
-      }),
+      createElement(
+        ListRow,
+        { itemName: "link 2", onMoveUp: noop, onMoveDown: noop, onRemove: noop, ...events },
+        createElement("input", { "aria-label": "Content" }),
+      ),
     ),
   );
 
