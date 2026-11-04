@@ -53,11 +53,11 @@ export const builderFrameHeaderSectionFixture: BuilderFrameData = {
 
 /**
  * The data the preview toolbar shows: the page in view, the page total and the zoom in percent.
- * With no `pageCount`, the toolbar shows no page counter.
+ * With an undefined `pageCount`, the toolbar shows no page counter.
  */
 export type PreviewToolbarData = {
   page: number;
-  pageCount?: number;
+  pageCount: number | undefined;
   zoom: number;
 };
 

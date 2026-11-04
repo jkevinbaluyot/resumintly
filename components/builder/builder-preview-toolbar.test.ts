@@ -92,7 +92,7 @@ test("a one-page resume still shows the counter as Page 1 of 1", async () => {
 });
 
 test("with no page count, the toolbar shows no counter, and still shows the zoom", async () => {
-  const { container, unmount } = await renderToolbar({ page: 1, zoom: 76 });
+  const { container, unmount } = await renderToolbar({ page: 1, pageCount: undefined, zoom: 76 });
   const text = textOf(container);
   assert.ok(!text.includes("Page"), `a counter in: ${text}`);
   assert.ok(text.includes("76%"), `no "76%" in: ${text}`);
