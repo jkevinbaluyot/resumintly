@@ -140,6 +140,13 @@ for (const [input, tokens] of [
   ["[x](mailto:?)", [text("[x](mailto:?)")]],
   ["[x](https://\u0001)", [text("[x](https://\u0001)")]],
   ["[x](https://a.com\u0001)", [text("[x](https://a.com\u0001)")]],
+  // A web url without `//` resolves against the page, so it wouldn't leave the app's own site
+  ["[x](https:a.com)", [text("[x](https:a.com)")]],
+  ["[x](https:/a.com)", [text("[x](https:/a.com)")]],
+  ["[x](http:a.com)", [text("[x](http:a.com)")]],
+  ["[x](https:\\a.com)", [text("[x](https:\\a.com)")]],
+  ["[x](HTTPS:a.com)", [text("[x](HTTPS:a.com)")]],
+  ["[x](HTTPS://a.com)", [link("HTTPS://a.com", text("x"))]],
   // A url needs an explicit scheme
   ["[x](github.com)", [text("[x](github.com)")]],
   ["[x](github.com:8080)", [text("[x](github.com:8080)")]],

@@ -19,6 +19,10 @@ const LINK_SOURCE = /^\[([^[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/;
 // Whitespace and control characters, which a url can't hold. `new URL` would drop some of them.
 const URL_BREAKING_CHARACTER = /[\s\u0000-\u001f\u007f]/;
 
+// An http or https url without `//`. `new URL` reads `https:a.com` as `https://a.com/`, but a browser
+// resolves it against the page when the page has the same scheme, so the link stays on the app's site.
+const WEB_URL_WITHOUT_SLASHES = /^https?:(?!\/\/)/i;
+
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 
 // One character next to a marker that is whitespace, or "", the edge of the text, which counts as space.
@@ -47,7 +51,7 @@ function matchLinkSource(text: string, start: number): { label: string; href: st
 // or mailto, and it goes somewhere. An http or https url always has a path of at least `/`, so only
 // `mailto:?` and the like have an empty one.
 function isLinkUrl(href: string): boolean {
-  if (URL_BREAKING_CHARACTER.test(href) || !isSafeLinkUrl(href)) return false;
+  if (URL_BREAKING_CHARACTER.test(href) || !isSafeLinkUrl(href) || WEB_URL_WITHOUT_SLASHES.test(href)) return false;
   try {
     return new URL(href).pathname !== "";
   } catch {
