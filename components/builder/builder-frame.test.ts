@@ -149,6 +149,53 @@ test("when an autosave can't write to storage, the header says so, as the storag
   await unmount();
 });
 
+test("when a later autosave can write again, the header goes back to saved and the notice goes away", async () => {
+  let full = true;
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (full) throw new Error("storage is full");
+    setItem.call(this, key, value);
+  });
+  const notice = "Changes aren't being saved in this browser.";
+  const { container, type, unmount } = await renderFrame();
+  const header = () => container.querySelector("header");
+
+  await type("Ada");
+  await wait(500);
+  assert.match(textOf(header()), /Not saved: storage unavailable/);
+
+  full = false;
+  await type("Ada Lovelace");
+  await wait(500);
+  assert.match(textOf(header()), /Saved to this browser/);
+  assert.doesNotMatch(textOf(header()), /Not saved/);
+  assert.ok(header()?.querySelector(".lucide-check"), "the saved status has no check icon");
+  assert.ok(!textOf(container).includes(notice), "the notice stayed after a write worked");
+  await unmount();
+});
+
+test("when localStorage is blocked at load, the header and the notice say so without an edit", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  assert.ok(original, "the test DOM has no localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("access denied");
+    },
+  });
+  try {
+    const { container, unmount } = await renderFrame();
+    const header = container.querySelector("header");
+    assert.match(textOf(header), /Not saved: storage unavailable/);
+    assert.doesNotMatch(textOf(header), /Saved to this browser/);
+    assert.equal(header?.querySelector(".lucide-check"), null, "the unavailable status has a check icon");
+    assert.ok(textOf(container).includes("Changes aren't being saved in this browser."), "the notice didn't show");
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", original);
+  }
+});
+
 test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
   pageCount = 3;
   const { container, type, unmount } = await renderFrame();
