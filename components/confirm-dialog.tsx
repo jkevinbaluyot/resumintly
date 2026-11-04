@@ -25,6 +25,7 @@ export const dialogDangerAction = `${action} h-8.5 bg-danger-strong font-bold te
 export function ConfirmDialog({ open = false, icon, title, children, cancelLabel, onCancel, actions }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const bodyId = useId();
 
   // Only showModal() puts a dialog in the top layer with a backdrop, so `open` isn't passed as the attribute.
   useEffect(() => {
@@ -39,6 +40,7 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      aria-describedby={bodyId}
       className="m-auto w-120 max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-surface p-7 text-foreground shadow-2xl backdrop:bg-ink/70 backdrop:backdrop-blur-xs print:hidden"
     >
       <span className="flex size-12 items-center justify-center rounded-2xl bg-danger-strong/20 text-danger">
@@ -47,7 +49,9 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
       <h2 id={titleId} className="mt-3.5 font-display text-2xl">
         {title}
       </h2>
-      <p className="mt-2 text-dialog-body leading-[1.55] text-muted">{children}</p>
+      <p id={bodyId} className="mt-2 text-dialog-body leading-[1.55] text-muted">
+        {children}
+      </p>
       <div className="mt-6.5 flex flex-wrap items-center justify-between gap-2.5">
         <button type="button" onClick={onCancel} className={dialogSecondaryAction}>
           {cancelLabel}

@@ -110,6 +110,16 @@ test("the heading is the dialog's accessible name", async () => {
   await unmount();
 });
 
+test("the body is the dialog's accessible description", async () => {
+  const { container, unmount } = await render(dialogElement());
+  const dialog = container.querySelector("dialog");
+  assert.ok(dialog, "no dialog");
+  const describedBy = dialog.getAttribute("aria-describedby");
+  assert.ok(describedBy, "the dialog has no description");
+  assert.equal(textOf(document.getElementById(describedBy)), "The body.");
+  await unmount();
+});
+
 test("the dialog is hidden in print", async () => {
   const { container, unmount } = await render(dialogElement());
   assert.ok(container.querySelector("dialog")?.classList.contains("print:hidden"), "the dialog would print");
