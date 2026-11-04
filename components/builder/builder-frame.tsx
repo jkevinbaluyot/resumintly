@@ -68,6 +68,7 @@ export function BuilderFrame() {
             aria-label="Editor"
             className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
           >
+            <h1 className="sr-only">Resume editor</h1>
             <HeaderEditorCard
               header={headerEditorFixture}
               onFieldChange={noop}

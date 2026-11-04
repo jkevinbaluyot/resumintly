@@ -135,6 +135,16 @@ test("the Editor pane shows the Header card, with the design's values", async ()
   await unmount();
 });
 
+test("the Editor pane opens with a heading only screen readers get", async () => {
+  const { container, unmount } = await renderFrame();
+  const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
+  assert.ok(heading, "the Editor pane is empty");
+  assert.equal(heading.tagName, "H1");
+  assert.equal(textOf(heading), "Resume editor");
+  assert.ok(heading.classList.contains("sr-only"), "the heading shows on screen, which the design doesn't");
+  await unmount();
+});
+
 test("with working storage, the header says the resume is saved to this browser", async () => {
   const { container, unmount } = await renderFrame();
   const header = textOf(container.querySelector("header"));
