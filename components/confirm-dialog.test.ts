@@ -120,6 +120,14 @@ test("the body is the dialog's accessible description", async () => {
   await unmount();
 });
 
+test("the actions stay on the right when the row wraps", async () => {
+  const { container, unmount } = await render(dialogElement());
+  const action = [...container.querySelectorAll("button")].find((button) => textOf(button) === "Go on");
+  // justify-between leaves a lone item on a wrapped line at the left.
+  assert.ok(action?.parentElement?.classList.contains("ml-auto"), "wrapped actions would sit on the left");
+  await unmount();
+});
+
 test("the dialog is hidden in print", async () => {
   const { container, unmount } = await render(dialogElement());
   assert.ok(container.querySelector("dialog")?.classList.contains("print:hidden"), "the dialog would print");

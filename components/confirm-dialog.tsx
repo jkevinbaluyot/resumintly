@@ -56,7 +56,7 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
         <button type="button" onClick={onCancel} className={dialogSecondaryAction}>
           {cancelLabel}
         </button>
-        <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">{actions}</div>
       </div>
     </dialog>
   );
