@@ -140,6 +140,46 @@ test("the card is a section named by its heading, with the fields under the titl
   await unmount();
 });
 
+test("each link row has a drag handle and buttons named after the link's position", async () => {
+  const { container, unmount } = await renderCard();
+  const rows = [...container.querySelectorAll("li")];
+  assert.equal(rows.length, 2);
+  rows.forEach((row, index) => {
+    const link = `link ${index + 1}`;
+    assert.ok(row.querySelector("svg.lucide-grip-vertical"), `${link} has no drag handle`);
+    assert.deepEqual(
+      [...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+      [`Move ${link} up`, `Move ${link} down`, `Remove ${link}`],
+    );
+  });
+  await unmount();
+});
+
+test("up and down stay enabled on the first and last rows", async () => {
+  const { container, unmount } = await renderCard();
+  for (const button of container.querySelectorAll("li button")) {
+    assert.ok(button instanceof window.HTMLButtonElement);
+    assert.equal(button.disabled, false, `${button.getAttribute("aria-label")} is disabled`);
+  }
+  await unmount();
+});
+
+test("the Add link button follows the rows, and is all that shows when there are no links", async () => {
+  const withLinks = await renderCard();
+  const button = [...withLinks.container.querySelectorAll("button")].at(-1);
+  assert.equal(textOf(button ?? null), "Add link");
+  await withLinks.unmount();
+
+  const noLinks = await renderCard(headerEditorNoLinksFixture);
+  const group = noLinks.container.querySelector('[role="group"]');
+  assert.ok(group, "the links have no group");
+  assert.deepEqual(
+    [...group.querySelectorAll("button")].map((candidate) => textOf(candidate)),
+    ["Add link"],
+  );
+  await noLinks.unmount();
+});
+
 test("every input in the card has a name", async () => {
   const { container, unmount } = await renderCard();
   const inputs = [...container.querySelectorAll("input")];

@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { Lock, User } from "lucide-react";
+import { AddButton } from "@/components/editor/editor-add-button";
+import { ListRow } from "@/components/editor/editor-list-row";
 import { SectionCard } from "@/components/editor/editor-section-card";
 import { editorInput, TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps } from "@/lib/editor-fixture";
@@ -26,15 +28,18 @@ export function HeaderEditorCard({ header }: HeaderEditorProps) {
         <p id={linksHeadingId} className="mb-1 text-xs leading-4 font-medium text-muted">
           Links
         </p>
-        {header.links.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {header.links.map((link, index) => (
-              <li key={link.id}>
-                <input type="text" aria-label={`Link ${index + 1} URL`} value={link.url} readOnly className={editorInput} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="flex flex-col gap-2">
+          {header.links.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {header.links.map((link, index) => (
+                <ListRow key={link.id} itemName={`link ${index + 1}`}>
+                  <input type="text" aria-label={`Link ${index + 1} URL`} value={link.url} readOnly className={editorInput} />
+                </ListRow>
+              ))}
+            </ul>
+          )}
+          <AddButton label="Add link" />
+        </div>
       </div>
     </SectionCard>
   );
