@@ -4,7 +4,15 @@ import { createExampleResume } from "./example-resume.ts";
 import { resumeFileName, resumeJson } from "./resume-export.ts";
 import { createEmptyResume, ResumeSchema } from "./resume-schema.ts";
 
+// West of UTC, so a late evening is already the next day in UTC: the local-date tests below would
+// pass in UTC even if the file name used the UTC date. Each test file runs in its own process.
+process.env.TZ = "America/Los_Angeles";
+
 const date = new Date(2026, 10, 4);
+
+// Shows invisible and combining characters as escapes, so test names can be told apart.
+const visible = (text: string) =>
+  JSON.stringify(text).replace(/[\p{Cf}\p{M}]/gu, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 for (const [fullName, fileName] of [
   ["Jane Doe", "resume-Jane-Doe-2026-11-04.json"],
@@ -21,7 +29,7 @@ for (const [fullName, fileName] of [
   ["---", "resume-2026-11-04.json"],
   ["..", "resume-2026-11-04.json"],
   ["\u0001", "resume-2026-11-04.json"],
-  ["​", "resume-2026-11-04.json"],
+  ["\u200B", "resume-2026-11-04.json"],
   ["../a/b", "resume-a-b-2026-11-04.json"],
   ["a\\b", "resume-a-b-2026-11-04.json"],
   ["a:b*c?", "resume-a-b-c-2026-11-04.json"],
@@ -34,27 +42,27 @@ for (const [fullName, fileName] of [
   ["Jane\u0001Doe", "resume-Jane-Doe-2026-11-04.json"],
   ["Jane\r\nDoe", "resume-Jane-Doe-2026-11-04.json"],
   ["Jane\u007FDoe", "resume-Jane-Doe-2026-11-04.json"],
-  ["‪Jane Doe‬", "resume-Jane-Doe-2026-11-04.json"],
-  ["Jane­Doe", "resume-JaneDoe-2026-11-04.json"],
-  ["Jane​Doe", "resume-JaneDoe-2026-11-04.json"],
+  ["\u202AJane Doe\u202C", "resume-Jane-Doe-2026-11-04.json"],
+  ["Jane\u00ADDoe", "resume-JaneDoe-2026-11-04.json"],
+  ["Jane\u200BDoe", "resume-JaneDoe-2026-11-04.json"],
   ["CON", "resume-CON-2026-11-04.json"],
 ] as const) {
-  test(`resumeFileName(${JSON.stringify(fullName)}) is ${JSON.stringify(fileName)}`, () => {
+  test(`resumeFileName(${visible(fullName)}) is ${visible(fileName)}`, () => {
     assert.equal(resumeFileName(fullName, date), fileName);
   });
 }
 
 test("resumeFileName normalises a decomposed name to NFC", () => {
   assert.equal(
-    resumeFileName("José", date),
-    "resume-José-2026-11-04.json",
+    resumeFileName("Jose\u0301", date),
+    "resume-Jos\u00E9-2026-11-04.json",
   );
 });
 
 test("resumeFileName composes letters that an invisible character separated", () => {
   assert.equal(
-    resumeFileName("Jose​́", date),
-    "resume-José-2026-11-04.json",
+    resumeFileName("Jose\u200B\u0301", date),
+    "resume-Jos\u00E9-2026-11-04.json",
   );
 });
 
