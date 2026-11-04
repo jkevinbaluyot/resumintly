@@ -18,7 +18,6 @@ export type SaveStatus = "saved" | "unavailable";
 /** The data the builder frame shows. */
 export type BuilderFrameData = {
   appName: string;
-  saveStatus: SaveStatus;
   activeSection: SectionId;
 };
 
@@ -32,20 +31,10 @@ export type BuilderFrameEvents = {
   onSelectSection: (section: SectionId) => void;
 };
 
-/**
- * Dummy data for the builder frame until it is wired to the resume store. As in the design.
- * The frame shows the live save status instead of this one.
- */
+/** Dummy data for the builder frame until it is wired to the resume store. As in the design. */
 export const builderFrameFixture: BuilderFrameData = {
   appName: "Resumaker",
-  saveStatus: "saved",
   activeSection: "experience",
-};
-
-/** Storage can't be written, so the header says nothing is saved. */
-export const builderFrameUnavailableFixture: BuilderFrameData = {
-  ...builderFrameFixture,
-  saveStatus: "unavailable",
 };
 
 /** The first section is selected, as when the builder opens. */
