@@ -71,3 +71,36 @@ export const previewToolbarSinglePageFixture: PreviewToolbarData = {
   ...previewToolbarFixture,
   pageCount: 1,
 };
+
+/** The data the delete dialog shows: the resume's full name, which may be blank. */
+export type DeleteDialogData = {
+  fullName: string;
+};
+
+/** The buttons the delete dialog reports. None carries a payload. */
+export type DeleteDialogEvents = {
+  onCancel: () => void;
+  onExportAndDelete: () => void;
+  onDelete: () => void;
+};
+
+/** Dummy data for the delete dialog until it is wired to the resume store. As in the design. */
+export const deleteDialogFixture: DeleteDialogData = {
+  fullName: "Alex Rivera",
+};
+
+/** A resume with no name yet. */
+export const deleteDialogEmptyNameFixture: DeleteDialogData = {
+  fullName: "",
+};
+
+/** A name of spaces only reads as no name. */
+export const deleteDialogWhitespaceNameFixture: DeleteDialogData = {
+  fullName: "   ",
+};
+
+/** A name too long for one line, with one unbroken word wider than the dialog. */
+export const deleteDialogLongNameFixture: DeleteDialogData = {
+  fullName:
+    "Alexandria Valentina Rivera-Montenegro de la Cruz y Santos Wolfeschlegelsteinhausenbergerdorffwelchevoralternwarengewissenhaftschaferswessenschafewarenwohlgepflegeund",
+};
