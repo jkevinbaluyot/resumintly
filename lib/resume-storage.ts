@@ -84,6 +84,8 @@ function parseStoredValue(raw: string): StorageValue<unknown> | undefined {
  * edits, only the latest value is written, once `delayMs` pass with no new edit.
  * Without a `storage`, or when it throws (blocked or full), nothing is written, the
  * resume lives in memory only and the status is "unavailable" until a write works again.
+ * A failed write stays pending, so the next flush retries it. After a failed read, nothing
+ * is written until a read works, and a saved value then found is copied to the recovery key.
  */
 export function createResumeStorage(
   storage: Storage | undefined,
@@ -93,6 +95,8 @@ export function createResumeStorage(
   let lastRead: string | null = null;
   // A raw value whose copy to the recovery key failed. Until it is copied, the main key is not overwritten.
   let recoveryPending: string | undefined;
+  // The key whose read failed. Until a read of it works, the main key is not overwritten.
+  let unreadName: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let status: StorageStatus = storage === undefined ? "unavailable" : "ok";
   const listeners = new Set<() => void>();
@@ -132,6 +136,10 @@ export function createResumeStorage(
     if (pending === undefined) {
       return;
     }
+    if (unreadName !== undefined && !retryFailedRead(unreadName)) {
+      // Keep the edit pending in memory: writing it now could lose a value never read.
+      return;
+    }
     if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
       // Keep the edit pending in memory: writing it now would lose the raw value.
       return;
@@ -143,6 +151,22 @@ export function createResumeStorage(
       pending = undefined;
       setStatus("ok");
     });
+  }
+
+  /**
+   * Retries a read that failed at load. Returns false when it fails again. A value found was
+   * never restored, so it is kept for the recovery key: the write that follows replaces it.
+   */
+  function retryFailedRead(name: string): boolean {
+    const read = attempt((storage) => ({ raw: storage.getItem(name) }));
+    if (read === undefined) {
+      return false;
+    }
+    unreadName = undefined;
+    if (read.raw !== null) {
+      recoveryPending = read.raw;
+    }
+    return true;
   }
 
   /** Copies `raw` to the recovery key. Returns false, and remembers `raw` to retry, when that fails. */
@@ -170,7 +194,9 @@ export function createResumeStorage(
       // is stale; writing it later would overwrite the value read here.
       cancel();
       pending = undefined;
-      lastRead = attempt((storage) => storage.getItem(name)) ?? null;
+      const read = attempt((storage) => ({ raw: storage.getItem(name) }));
+      unreadName = read === undefined ? name : undefined;
+      lastRead = read?.raw ?? null;
       if (lastRead === null) {
         return null;
       }
@@ -187,6 +213,7 @@ export function createResumeStorage(
       pending = undefined;
       lastRead = null;
       recoveryPending = undefined;
+      unreadName = undefined;
       attempt((storage) => {
         storage.removeItem(name);
         storage.removeItem(RESUME_RECOVERY_KEY);
