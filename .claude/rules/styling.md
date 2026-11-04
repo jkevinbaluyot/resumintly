@@ -15,6 +15,8 @@ Tailwind CSS v4 with CSS-first config: `app/globals.css` does `@import "tailwind
 - Never add CSS-in-JS (styled-components, Emotion) or CSS Modules alongside Tailwind.
 - Use inline `style` only for runtime-dynamic values (e.g. a user-picked accent colour as a CSS variable). Static styles go in classes.
 - Define colours, fonts and spacing as tokens in `@theme` in `app/globals.css`, then use the generated utilities (`bg-background`, `font-sans`). No hard-coded hex values in components.
+- If new `@theme` utilities are missing under `next dev`, even after a restart, delete `.next/dev/cache/turbopack`.
+  Why: the persistent dev cache can keep serving CSS without the new tokens, while `next build` emits them, so a screenshot taken under dev shows wrong sizes or colours.
 
 ## Print and A4 preview
 
