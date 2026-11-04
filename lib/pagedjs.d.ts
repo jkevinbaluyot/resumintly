@@ -53,6 +53,8 @@ declare module "pagedjs" {
     node: Node;
     /** Absent on a page that starts at the start of the content. */
     offset?: number;
+    /** Whether a page breaking here hasn't moved on from `other`. Skips the offsets if either is 0. */
+    equals(other: BreakToken | undefined): boolean;
   };
 
   /**

@@ -1,7 +1,13 @@
 import type { BreakToken } from "pagedjs";
 
 const isText = (node: Node) => node.nodeType === 3; // Node.TEXT_NODE
-const isElement = (node: Node): node is Element => node.nodeType === 1; // Node.ELEMENT_NODE
+
+/** How many siblings come before `node`. */
+function indexOf(node: Node) {
+  let index = 0;
+  for (let before = node.previousSibling; before; before = before.previousSibling) index += 1;
+  return index;
+}
 
 /** The text `overflow` starts in, or starts just before, and the place in it. */
 function startOf({ startContainer, startOffset }: Range) {
@@ -10,23 +16,12 @@ function startOf({ startContainer, startOffset }: Range) {
   return child && isText(child) ? { text: child, offset: 0 } : undefined;
 }
 
-/**
- * The source's copy of the rendered `text`, found from the element before it, whose `data-ref` the
- * source's copy shares. Undefined if no element comes before it in its parent.
- */
-function sourceTextAfterElement(text: Node, sourceNode: Node) {
-  let textsBetween = 0;
-  let before = text.previousSibling;
-  while (before && !isElement(before)) {
-    textsBetween += 1;
-    before = before.previousSibling;
+/** The index in `parent` of the child holding `previous`, or 0 if the page didn't resume inside `parent`. */
+function resumedIndex(parent: Node, previous: BreakToken | undefined) {
+  for (let node: Node | null | undefined = previous?.node; node && node !== parent; node = node.parentNode) {
+    if (node.parentNode === parent) return indexOf(node);
   }
-  const ref = before?.getAttribute("data-ref");
-  if (!ref) return undefined;
-  const root = sourceNode.getRootNode() as ParentNode;
-  let source: Node | null | undefined = root.querySelector(`[data-ref="${ref}"]`)?.nextSibling;
-  for (; source && textsBetween > 0; textsBetween -= 1) source = source.nextSibling;
-  return source && isText(source) && source.textContent === text.textContent ? source : undefined;
+  return 0;
 }
 
 /**
@@ -37,12 +32,16 @@ function sourceTextAfterElement(text: Node, sourceNode: Node) {
  * ended, repeating text and possibly coming back to a break already seen, which Paged.js logs as
  * "Layout repeated".
  *
- * A text with an element before it is never a resumed one, so it holds all of its source text, and
- * the break's place in it stands. It is found in the source from that element. A page resuming at
- * `previous` rebuilds the elements around that text and puts the text in first, holding exactly the
- * source's text from `previous.offset` on (chunker/layout.js, append). So a break in it is
- * `previous.offset` plus the break's place in that text. Any other text stays as it is: adjacent
- * texts with no element before them can still get a wrong break, which `CheckText` then fails.
+ * So the source's text is found by position instead. A page resuming at `previous` rebuilds the
+ * elements around it, and each holds its source's children from the one the page resumed in on, the
+ * resumed text holding the source's text from `previous.offset` on (chunker/layout.js, append). A
+ * break just before a text first in its element stays as Paged.js has it, at the element. A text
+ * that doesn't match its source stays as it is, for `CheckText` to fail.
+ *
+ * Paged.js also takes a page for a loop when its break is in the text it resumed in with no offset,
+ * as `equals` skips the offsets if either is 0 (chunker/breaktoken.js), and stops cutting the page.
+ * So such a break, which has moved on, overrides `equals`.
+ *
  * Changes `breakToken` in place, as Paged.js calls its methods. `breakToken` and `overflow` are
  * undefined when a page doesn't break in a text it can tell (chunker/layout.js, createBreakToken,
  * breakAt).
@@ -55,12 +54,15 @@ export function correctBreakToken(
   if (!breakToken || !overflow) return;
   const start = startOf(overflow);
   if (!start) return;
-  const source = sourceTextAfterElement(start.text, breakToken.node);
-  if (source) {
-    breakToken.node = source;
-    breakToken.offset = start.offset;
-    return;
-  }
-  if (!previous || !isText(overflow.startContainer) || start.text.previousSibling || breakToken.node !== previous.node) return;
-  breakToken.offset = (previous.offset ?? 0) + start.offset;
+  const place = indexOf(start.text);
+  if (place === 0 && !isText(overflow.startContainer)) return;
+  const parent = isText(breakToken.node) ? breakToken.node.parentNode : breakToken.node;
+  const source = parent?.childNodes[resumedIndex(parent, previous) + place];
+  if (!source || !isText(source)) return;
+  const resumed = source === previous?.node;
+  const resumedOffset = resumed ? (previous.offset ?? 0) : 0;
+  if (source.textContent?.substring(resumedOffset) !== start.text.textContent) return;
+  breakToken.node = source;
+  breakToken.offset = resumedOffset + start.offset;
+  if (resumed && !previous.offset && breakToken.offset > 0) breakToken.equals = () => false;
 }

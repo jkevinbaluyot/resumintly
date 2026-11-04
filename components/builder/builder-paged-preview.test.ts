@@ -651,7 +651,7 @@ const overflowStart = (html: string) => {
   layout.gap = 1089;
   // Paged.js's own handlers have no onPageLayout, and their constructors need a chunker.
   for (const { prototype } of registeredHandlers) {
-    prototype.onPageLayout?.(document.createElement("div"), { node: area }, layout);
+    prototype.onPageLayout?.(document.createElement("div"), { node: area, equals: () => false }, layout);
   }
   const overflow = layout.findOverflow(rendered, boxOf(area));
   const start = overflow?.startContainer.childNodes[overflow.startOffset];
