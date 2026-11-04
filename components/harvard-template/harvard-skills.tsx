@@ -1,14 +1,20 @@
 import type { SkillCategory } from "@/lib/resume-schema";
+import { isText } from "@/lib/resume-sections";
 
 export type HarvardSkillsProps = {
   items: SkillCategory[];
 };
 
-/** One line per skill category: the label in bold, then its skills separated by commas. */
+/** One line per skill category: the label in bold, then its skills separated by commas. A blank label is left out, with its colon. */
 export function HarvardSkills({ items }: HarvardSkillsProps) {
   return items.map((category) => (
     <p key={category.id}>
-      <strong className="font-bold">{`${category.label}:`}</strong> {category.items.join(", ")}
+      {isText(category.label) && (
+        <>
+          <strong className="font-bold">{`${category.label}:`}</strong>{" "}
+        </>
+      )}
+      {category.items.join(", ")}
     </p>
   ));
 }

@@ -5,6 +5,7 @@ import { harvardOnRequestFixture } from "./harvard-fixture.ts";
 import { createEmptyResume, type Resume, type SectionKey } from "./resume-schema.ts";
 import {
   bodySections,
+  isText,
   showReferences,
   visibleEducation,
   visibleExperience,
@@ -16,6 +17,13 @@ const [education] = exampleResume.education.items;
 const [experience] = exampleResume.experience.items;
 const [skills] = exampleResume.skills.items;
 const [reference] = exampleResume.references.items;
+
+test("isText is true only for a value with non-whitespace text", () => {
+  assert.equal(isText("Git"), true);
+  assert.equal(isText("  Git "), true);
+  assert.equal(isText(""), false);
+  assert.equal(isText(" \t\n"), false);
+});
 
 test("bodySections keeps every visible section with content", () => {
   assert.deepEqual(bodySections(exampleResume), ["summary", "education", "experience", "skills"]);

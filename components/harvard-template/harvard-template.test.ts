@@ -273,6 +273,34 @@ test("skills show a bold label and comma-separated items", async () => {
   await unmount();
 });
 
+test("a skill group with a blank or whitespace-only label shows only its skills, with no colon or empty bold", async () => {
+  const [group] = exampleResume.skills.items;
+  for (const label of ["", "  "]) {
+    const resume = { ...exampleResume, skills: { visible: true, items: [{ ...group, label, items: ["Git"] }] } };
+    const { container, unmount } = await renderTemplate(resume);
+    const [line] = entriesOf(sectionOf(container, "Skills"));
+    assert.equal(line.textContent, "Git");
+    assert.equal(line.querySelector("strong"), null);
+    await unmount();
+  }
+});
+
+test("a skill group with a label shows the bold label, one space, then its skills separated by commas", async () => {
+  const [group] = exampleResume.skills.items;
+  const resume = {
+    ...exampleResume,
+    skills: { visible: true, items: [{ ...group, label: "Tools", items: ["Git", "Docker"] }] },
+  };
+  const { container, unmount } = await renderTemplate(resume);
+  const [line] = entriesOf(sectionOf(container, "Skills"));
+  assert.equal(line.textContent, "Tools: Git, Docker");
+  const label = line.querySelector("strong");
+  assert.ok(label, "the label is not in a <strong>");
+  assert.equal(label.textContent, "Tools:");
+  assert.match(label.className, /\bfont-bold\b/, "the label is not bold");
+  await unmount();
+});
+
 test("references show a bold name, italic title and company, and email · phone", async () => {
   const { container, unmount } = await renderTemplate(exampleResume);
   const entries = entriesOf(sectionOf(container, "References"));
