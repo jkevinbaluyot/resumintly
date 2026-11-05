@@ -4,6 +4,7 @@ import { ResumeStoreProvider } from "@/components/resume-store-provider";
 import { StorageNotice } from "@/components/storage-notice";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/builder" },
   robots: { index: false, follow: true },
 };
 

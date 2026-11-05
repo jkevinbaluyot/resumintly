@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SITE_URL } from "../lib/site-metadata.ts";
 
 const outDir = join(import.meta.dirname, "..", "out");
 
@@ -47,6 +48,23 @@ for (const { path, file } of routes.filter((route) => route.indexable)) {
     );
   });
 }
+
+// Every canonical <link> tag, by attributes in any order. The RSC payload holds no <link> tags.
+const canonicalLinks = (html: string) => html.match(/<link\b(?=[^>]*\srel="canonical")[^>]*>/g) ?? [];
+
+for (const { path, file } of routes) {
+  test(`${path} has one canonical URL, on the configured site URL`, () => {
+    const links = canonicalLinks(readFileSync(join(outDir, file), "utf8"));
+    assert.equal(links.length, 1, `out/${file} should have exactly one canonical <link>`);
+    const expected = path === "/" ? SITE_URL : `${SITE_URL}${path}`;
+    assert.ok(links[0].includes(` href="${expected}"`), `${links[0]} does not point at ${expected}`);
+  });
+}
+
+test("the 404 page has no canonical URL", () => {
+  const html = readFileSync(join(outDir, "404.html"), "utf8");
+  assert.deepEqual(canonicalLinks(html), []);
+});
 
 // The server-rendered <main> element only, so checks don't pass on the inlined RSC payload.
 const pageHtml = (file: string) => readFileSync(join(outDir, file), "utf8");

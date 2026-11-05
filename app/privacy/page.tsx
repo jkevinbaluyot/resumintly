@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
+};
 
 export default function Privacy() {
   return (

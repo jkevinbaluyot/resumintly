@@ -61,13 +61,30 @@ test("netlify.toml sends a CSP that keeps data on this origin", () => {
   assert.match(toml, /^\s*Referrer-Policy\s*=\s*"no-referrer"\s*$/m);
 });
 
+// A tag that loads something from another origin. A canonical <link> only names a URL and loads nothing.
+const externalLoad = /<(?:script|img|link\b(?![^>]*\srel="canonical"))\b[^>]*\b(?:src|href)="(?:https?:)?\/\//;
+
+test("the other-origin check exempts canonical links only", () => {
+  assert.doesNotMatch('<link rel="canonical" href="https://example.com/"/>', externalLoad);
+  assert.doesNotMatch('<link href="https://example.com/" rel="canonical"/>', externalLoad);
+  for (const tag of [
+    '<link rel="stylesheet" href="https://example.com/a.css"/>',
+    '<link data-rel="canonical" href="https://example.com/"/>',
+    '<link rel="preload" href="//example.com/a.woff2"/>',
+    '<script src="https://example.com/a.js"></script>',
+    '<img src="https://example.com/a.png"/>',
+  ]) {
+    assert.match(tag, externalLoad);
+  }
+});
+
 test("built pages load nothing from other origins", () => {
   assert.ok(
     existsSync(outDir),
     "out/ is missing: run `npm run build` before `npm test`",
   );
   const html = readFileSync(join(outDir, "builder.html"), "utf8");
-  assert.doesNotMatch(html, /<(?:script|link|img)\b[^>]*\b(?:src|href)="(?:https?:)?\/\//);
+  assert.doesNotMatch(html, externalLoad);
 });
 
 test("Netlify reads the Node version from .nvmrc", () => {
