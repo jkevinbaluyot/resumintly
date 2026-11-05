@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { landingFaq } from "../lib/landing-faq.ts";
 
 const outDir = join(import.meta.dirname, "..", "out");
 
@@ -353,6 +354,141 @@ test("/ stacks the calls to action and shrinks the heading below the sm breakpoi
   const h1 = main.match(/<h1\b[^>]*>/)?.[0] ?? "";
   assert.match(h1, /\btext-4xl\b/, "the heading is too wide for a 390px screen");
   assert.match(h1, /\bsm:text-6xl\b/, "the heading is not full size from sm up");
+});
+
+// The copy of some markup as a reader sees it: tags removed, the entities React writes decoded.
+const copyOf = (markup: string) =>
+  markup
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// The draft's copy under each <h2> below the hero, in page order.
+const landingSections: { heading: string; copy: string[] }[] = [
+  { heading: "A free resume builder that's actually free", copy: [] },
+  {
+    heading: "No account needed",
+    copy: ["Open the builder and start typing. No email, no password, no free trial that runs out."],
+  },
+  {
+    heading: "Free PDF download",
+    copy: ['Export your resume as many times as you like. No watermark, and no "upgrade to download" screen when you\'re finished.'],
+  },
+  {
+    heading: "ATS-friendly by default",
+    copy: ["A single-column layout with real, selectable text and clickable links. Applicant tracking systems can read every word."],
+  },
+  {
+    heading: "The Harvard resume template",
+    copy: [
+      "The Harvard resume is the plain, one-column format used in Harvard's career services resume guides. It puts your experience first, lists everything newest to oldest, and leaves out photos, graphics and columns.",
+      "Recruiters like it because it's quick to skim. Applicant tracking systems like it because there's nothing to confuse them: just headings, text and dates in a predictable order.",
+      "Header: your full name, email, phone number, city and links (LinkedIn, portfolio, GitHub). Leave out your full street address. City and country are enough.",
+      "Summary (optional): two or three lines on who you are and what you're looking for. Skip it if you're early in your career and your experience speaks for itself.",
+      'Experience: company, job title, location and dates, followed by bullet points. Start each bullet with an action verb ("Built", "Led", "Reduced") and include numbers where you can.',
+      "Education: school, degree, location and dates. Recent graduates can put this above Experience.",
+      "Skills: grouped into categories, such as Languages, Tools or Certifications. No rating bars or percentages.",
+      'References (optional): list them in full, or show "References available upon request."',
+      "Keep it short. One page is the norm with under 10 years of experience. Two pages is fine beyond that.",
+      "Be consistent with dates. Pick one format (e.g. Jun 2022 – Present) and use it everywhere.",
+      'Show results, not duties. "Cut page load time by 40%" says more than "Responsible for performance."',
+      "Tailor it. Reorder sections and bullets so the most relevant experience comes first for each job.",
+    ],
+  },
+  {
+    heading: "Your resume stays on your device",
+    copy: [
+      "Your resume is saved in your own browser. Nothing is uploaded, because there's no server to upload it to.",
+      "Resumaker has no accounts and no server. Everything you type is saved automatically in your browser's local storage, on your own computer.",
+      "That also means clearing your browser data will erase your resume. To keep a copy, use Export JSON. You can import that file later, in any browser, to pick up where you left off.",
+    ],
+  },
+  {
+    heading: "Frequently asked questions",
+    copy: landingFaq.flatMap(({ question, answer }) => [question, answer]),
+  },
+];
+
+// Each <h2> in <main> with the markup that follows it, up to the next <h2>.
+const homeSections = () =>
+  homeMain()
+    .split(/(?=<h2\b)/)
+    .slice(1)
+    .map((markup) => ({
+      heading: copyOf(markup.match(/<h2\b[^>]*>[\s\S]*?<\/h2>/)?.[0] ?? ""),
+      markup,
+    }));
+
+const homeSection = (heading: string) => {
+  const section = homeSections().find((candidate) => candidate.heading === heading);
+  assert.ok(section, `<main> in out/index.html has no <h2> "${heading}"`);
+  return section.markup;
+};
+
+test("/ has an <h2> for each section below the hero, in order", () => {
+  assert.deepEqual(
+    homeSections().map(({ heading }) => heading),
+    landingSections.map(({ heading }) => heading),
+  );
+  const main = homeMain();
+  assert.ok(main.indexOf("Your resume is saved in this browser only") < main.indexOf("<h2"), "the sections should come after the hero");
+  for (const heading of main.match(/<h2\b[^>]*>/g) ?? []) {
+    assert.match(heading, /\bfont-display\b/, `${heading} is not in the display font`);
+  }
+});
+
+for (const { heading, copy } of landingSections) {
+  test(`/ "${heading}" shows the draft's copy in the static HTML`, () => {
+    const text = copyOf(homeSection(heading));
+    for (const phrase of copy) {
+      assert.ok(text.includes(phrase), `"${phrase}" is missing under "${heading}": ${text}`);
+    }
+  });
+}
+
+test("/ Harvard section has its two sub-headings and a link to /builder", () => {
+  const section = homeSection("The Harvard resume template");
+  const subheadings = [...section.matchAll(/<h3\b[^>]*>[\s\S]*?<\/h3>/g)].map(([html]) => copyOf(html));
+  assert.deepEqual(subheadings, ["What goes in each section", "Tips for a stronger Harvard resume"]);
+  assert.equal(section.match(/<ul\b/g)?.length, 2, "the two lists should be <ul> elements");
+  assert.equal(section.match(/<li\b/g)?.length, 10, "the draft has six section notes and four tips");
+  assert.match(controlLabelled(section, "Use the Harvard template →"), linkTo("/builder"));
+});
+
+test("/ privacy section opens with the private-by-design line and links to /privacy", () => {
+  const section = homeSection("Your resume stays on your device");
+  assert.match(
+    copyOf(section.replace(/^<h2\b[^>]*>[\s\S]*?<\/h2>/, "")),
+    /^Your resume is saved in your own browser\./,
+    "the section should open with the private-by-design line",
+  );
+  assert.match(controlLabelled(section, "Read the privacy policy"), linkTo("/privacy"));
+});
+
+test("/ leaves out the draft's sections that aren't in scope, and its placeholder", () => {
+  const text = copyOf(homeMain());
+  for (const left of [
+    "No sign-up. No watermark. No catch.",
+    "Your resume in three steps",
+    "Ready to build your resume?",
+    "{{App Name}}",
+  ]) {
+    assert.ok(!text.includes(left), `<main> should not show "${left}"`);
+  }
+});
+
+test("/ keeps the hero centred in the first viewport, and the sections as wide as their cap", () => {
+  const main = homeMain();
+  const wrapper = main.match(/<div\b[^>]*>/)?.[0] ?? "";
+  assert.match(wrapper, /\bmin-h-\[calc\(100svh-/, "the hero has no first-viewport wrapper");
+  assert.match(wrapper, /\bjustify-center\b/, "the hero is not centred in its wrapper");
+  // <main> centres its children, so without w-full the sections would shrink to their content.
+  const sections = main.slice(0, main.indexOf("<h2")).match(/<[a-z]+\b[^>]*>(?![\s\S]*<[a-z]+\b)/)?.[0] ?? "";
+  assert.match(sections, /\bw-full\b/, "the sections' wrapper is not full width");
+  assert.match(sections, /\bmax-w-/, "the sections' wrapper has no maximum width");
 });
 
 // The Preview pane's markup, from its opening tag to the end of <main>.
