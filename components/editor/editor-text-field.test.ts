@@ -1,8 +1,8 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { createElement, type FunctionComponent } from "react";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 import type { TextFieldProps } from "./editor-text-field.tsx";
 
 const modules = await loadComponents(["editor-text-field.tsx", "editor-input.tsx"].map((file) => join(import.meta.dirname, file)));
@@ -57,13 +57,7 @@ test("typing calls onChange with the new value", async () => {
   const { container, unmount } = await renderField({ onChange: (value) => values.push(value) });
   const input = container.querySelector("input");
   assert.ok(input, "the field has no input");
-  // React only sees a value set past its own setter.
-  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-  assert.ok(setValue, "jsdom inputs have no value setter");
-  await act(async () => {
-    setValue.call(input, "Ada");
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  });
+  await typeInto(input, "Ada");
   assert.deepEqual(values, ["Ada"]);
   await unmount();
 });

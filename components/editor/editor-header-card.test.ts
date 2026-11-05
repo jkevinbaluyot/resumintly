@@ -11,7 +11,7 @@ import {
   type HeaderEditorEvents,
   type HeaderEditorProps,
 } from "../../lib/editor-fixture.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
   readdirSync(import.meta.dirname)
@@ -37,16 +37,6 @@ const renderCard = (header = headerEditorFixture, events: Partial<HeaderEditorEv
       ...events,
     }),
   );
-
-// Types into a controlled input as a user would: React only sees a value set past its own setter.
-const type = async (input: HTMLInputElement, value: string) => {
-  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-  assert.ok(setValue, "jsdom inputs have no value setter");
-  await act(async () => {
-    setValue.call(input, value);
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  });
-};
 
 // The input the label with this exact text is tied to.
 const fieldInput = (container: HTMLElement, name: string) => {
@@ -221,10 +211,10 @@ test("typing in a field calls onFieldChange with its field and the new value", a
   const { container, unmount } = await renderCard(headerEditorFixture, {
     onFieldChange: (field, value) => calls.push([field, value]),
   });
-  await type(fieldInput(container, "Full name"), "Ada");
-  await type(fieldInput(container, "Email"), "ada@example.com");
-  await type(fieldInput(container, "Contact number"), "+1 555 0100");
-  await type(fieldInput(container, "Location"), "London");
+  await typeInto(fieldInput(container, "Full name"), "Ada");
+  await typeInto(fieldInput(container, "Email"), "ada@example.com");
+  await typeInto(fieldInput(container, "Contact number"), "+1 555 0100");
+  await typeInto(fieldInput(container, "Location"), "London");
   assert.deepEqual(calls, [
     ["fullName", "Ada"],
     ["email", "ada@example.com"],
@@ -239,7 +229,7 @@ test("typing in a link input calls onLinkChange with the link's id and the new U
   const { container, unmount } = await renderCard(headerEditorFixture, {
     onLinkChange: (id, url) => calls.push([id, url]),
   });
-  await type(linkInputs(container)[1], "gitlab.com/arivera");
+  await typeInto(linkInputs(container)[1], "gitlab.com/arivera");
   assert.deepEqual(calls, [["link-github", "gitlab.com/arivera"]]);
   await unmount();
 });

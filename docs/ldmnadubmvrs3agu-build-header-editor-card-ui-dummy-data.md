@@ -35,7 +35,7 @@ The builder's Editor pane now shows the Header card from a fixture: four labelle
 - `onLinkChange` passes raw values. The binding ticket must apply `isSafeLinkUrl` (`.claude/rules/state-and-data.md`).
 - `/builder` has two `h1`s once the preview renders: "Resume editor" and the resume name. This is not decided yet.
 - `builder-frame.test.ts` and `editor-header-card.test.ts` load the whole `components/editor/` folder, but other tests list components by base name. A new component may need adding to those lists.
-- Tests on controlled inputs need the native value setter and a bubbling `input` event.
+- Tests on controlled inputs use `typeInto` from `components/test-dom.ts`.
 - Known differences from the design:
   - The remove icon is `size-4`, larger than the design's; `size-3.5` would match.
   - The title is `text-lg`, about 18px against 17px.
