@@ -12,6 +12,7 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const componentsDir = join(import.meta.dirname, "..");
 const templateDir = join(componentsDir, "harvard-template");
+const editorDir = join(componentsDir, "editor");
 
 // jsdom loads no fonts, so they are ready straight away. It has no `self`, where next/link
 // schedules its prefetch, and no requestAnimationFrame, which Paged.js's queue keeps (and the
@@ -30,6 +31,9 @@ const modules = await loadComponents([
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(templateDir, file)),
+  ...readdirSync(editorDir)
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => join(editorDir, file)),
 ]);
 const BuilderFrame = modules["builder-frame"].BuilderFrame as FunctionComponent;
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
@@ -114,6 +118,32 @@ const counter = (container: HTMLElement) => {
   assert.ok(toolbar, "the frame has no preview toolbar");
   return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
 };
+
+test("the Editor pane shows the Header card, with the design's values", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const values = [...editor.querySelectorAll("input")].map((input) => input.value);
+  assert.deepEqual(values, [
+    "Alex Rivera",
+    "alex.rivera@email.com",
+    "+63 912 345 6789",
+    "Manila, Philippines",
+    "linkedin.com/in/alexrivera",
+    "github.com/arivera",
+  ]);
+  await unmount();
+});
+
+test("the Editor pane opens with a heading only screen readers get", async () => {
+  const { container, unmount } = await renderFrame();
+  const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
+  assert.ok(heading, "the Editor pane is empty");
+  assert.equal(heading.tagName, "H1");
+  assert.equal(textOf(heading), "Resume editor");
+  assert.ok(heading.classList.contains("sr-only"), "the heading shows on screen, which the design doesn't");
+  await unmount();
+});
 
 test("with working storage, the header says the resume is saved to this browser", async () => {
   const { container, unmount } = await renderFrame();

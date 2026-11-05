@@ -70,5 +70,15 @@ export const textOf = (element: Element | null) => {
   return (element.textContent ?? "").replace(/\s+/g, " ").trim();
 };
 
+/** Types into a controlled input as a user would: React only sees a value set past its own setter. */
+export const typeInto = async (input: HTMLInputElement, value: string) => {
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+  assert.ok(setValue, "jsdom inputs have no value setter");
+  await act(async () => {
+    setValue.call(input, value);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+};
+
 /** Closes the shared jsdom window; call from an after() hook. */
 export const closeDom = () => dom.window.close();
