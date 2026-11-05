@@ -15,7 +15,7 @@ The builder's Editor pane now shows the Header card from a fixture: four labelle
 - Follows the preview toolbar pattern: data and event props, lucide icons, `aria-label` on icon buttons, and a fixture in `lib/`.
 - `lib/editor-fixture.ts` is separate from `lib/builder-fixture.ts` and derives its values from `exampleResume.header`.
 - Link inputs have `aria-label="Link 1 URL"` inside a group labelled by the visible "Links" text, because the design shows no label per row.
-- Link inputs are `type="text"`, because stored URLs have no scheme and a url input treats them as invalid.
+- Link inputs are `type="text"`, because stored URLs have no scheme and a url input treats them as invalid. `inputMode`, `autoCapitalize`, `autoCorrect` and `spellCheck` restore the URL input hints.
 - The "City-level" hint uses `text-muted`, because `text-subtle` at `text-xs` on the card is 3.93:1, below AA.
 - The drag handle is a decorative icon, not a button, because it has no event or behaviour yet. A button would be a dead keyboard stop.
 - Up and down stay enabled on the first and last rows; the reorder ticket decides whether to disable them.

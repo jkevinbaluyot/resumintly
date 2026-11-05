@@ -120,6 +120,17 @@ test("a long URL is shown whole in an input that can shrink and truncate", async
   await unmount();
 });
 
+test("the link inputs ask for URL keys and no text corrections", async () => {
+  const { container, unmount } = await renderCard();
+  for (const input of linkInputs(container)) {
+    assert.equal(input.getAttribute("inputmode"), "url");
+    assert.equal(input.getAttribute("autocapitalize"), "none");
+    assert.equal(input.getAttribute("autocorrect"), "off");
+    assert.equal(input.getAttribute("spellcheck"), "false");
+  }
+  await unmount();
+});
+
 test("the fixtures don't change the example resume they come from", () => {
   assert.equal(exampleResume.header.links.length, 2);
   assert.equal(headerEditorFixture.links.length, 2);

@@ -55,6 +55,10 @@ export function HeaderEditorCard({
                   {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
                   <EditorInput
                     type="text"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     aria-label={`Link ${index + 1} URL`}
                     value={link.url}
                     onChange={(event) => onLinkChange(link.id, event.target.value)}
