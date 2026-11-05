@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fjalla_One, Geist_Mono, Roboto } from "next/font/google";
+import { SITE_URL } from "@/lib/site-metadata";
 import "./globals.css";
 
 const roboto = Roboto({
@@ -20,6 +21,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Resumintly",
   description: "Build your resume in the browser.",
 };
