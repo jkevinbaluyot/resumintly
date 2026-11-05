@@ -99,6 +99,16 @@ for (const { path, file } of routes) {
   });
 }
 
+test("no file under app/ hard-codes the site URL, so pages can't bypass SITE_URL", () => {
+  const appDir = join(import.meta.dirname, "..", "app");
+  const files = readdirSync(appDir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  assert.ok(files.length > 0, "found no files under app/");
+  for (const { parentPath, name } of files) {
+    const file = join(parentPath, name);
+    assert.ok(!readFileSync(file, "utf8").includes(SITE_URL), `${file} hard-codes ${SITE_URL}`);
+  }
+});
+
 test("the 404 page has no canonical URL", () => {
   const html = readFileSync(join(outDir, "404.html"), "utf8");
   assert.deepEqual(canonicalLinks(html), []);

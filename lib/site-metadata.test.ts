@@ -8,13 +8,10 @@ test("SITE_URL is a bare https origin", () => {
   assert.equal(url.origin, SITE_URL);
 });
 
-for (const path of ["/", "/privacy", "/builder"]) {
-  test(`the canonical path ${path} resolves onto SITE_URL`, () => {
-    const canonical = new URL(path, new URL(SITE_URL));
-    assert.equal(canonical.origin, SITE_URL);
-    assert.equal(canonical.pathname, path);
-  });
-}
+// The one place the required host is repeated: a deliberate host change updates SITE_URL and this.
+test("SITE_URL is the required host", () => {
+  assert.equal(SITE_URL, "https://resumintly.kevzz.dev");
+});
 
 test("each page has a title and a description", () => {
   assert.deepEqual(Object.keys(PAGE_COPY).sort(), ["/", "/builder", "/privacy"]);
