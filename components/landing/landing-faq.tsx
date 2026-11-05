@@ -7,14 +7,16 @@ export function LandingFaq() {
       <h2 className="font-display text-3xl leading-tight text-foreground">
         Frequently asked questions
       </h2>
-      <dl className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {landingFaq.map(({ question, answer }) => (
-          <div key={question} className="flex flex-col gap-1">
-            <dt className="font-semibold text-foreground">{question}</dt>
-            <dd>{answer}</dd>
-          </div>
+          <details key={question}>
+            <summary className="cursor-pointer font-semibold text-foreground focus-visible:outline-1 focus-visible:outline-accent">
+              {question}
+            </summary>
+            <p className="mt-1 text-muted">{answer}</p>
+          </details>
         ))}
-      </dl>
+      </div>
     </section>
   );
 }

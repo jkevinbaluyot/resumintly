@@ -468,6 +468,31 @@ test("/ privacy section opens with the private-by-design line and links to /priv
   assert.match(controlLabelled(section, "Read the privacy policy"), linkTo("/privacy"));
 });
 
+test("/ FAQ has one closed <details> per entry in the data module, in order", () => {
+  const details = [...homeSection("Frequently asked questions").matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/g)];
+  assert.equal(details.length, landingFaq.length, "the FAQ should have one <details> per entry");
+
+  details.forEach(([, attributes, body], index) => {
+    const { question, answer } = landingFaq[index];
+    assert.doesNotMatch(attributes, /\bopen\b/, `"${question}" should start closed`);
+
+    const summary = body.match(/<summary\b[^>]*>[\s\S]*?<\/summary>/)?.[0] ?? "";
+    assert.equal(copyOf(summary), question);
+    assert.doesNotMatch(summary, /<h[1-6]\b/, `the <summary> of "${question}" should not hold a heading`);
+    assert.equal(copyOf(body.replace(summary, "")), answer);
+  });
+});
+
+test("/ FAQ questions show a keyboard focus style and keep their disclosure marker", () => {
+  const summaries = homeSection("Frequently asked questions").match(/<summary\b[^>]*>/g) ?? [];
+  assert.equal(summaries.length, landingFaq.length, "the FAQ should have one <summary> per entry");
+  for (const summary of summaries) {
+    assert.match(summary, /\bfocus-visible:outline-1\b/, `${summary} has no visible focus outline`);
+    assert.match(summary, /\bfocus-visible:outline-accent\b/, `${summary} has no accent focus outline`);
+    assert.doesNotMatch(summary, /\blist-none\b/, `${summary} hides the disclosure marker`);
+  }
+});
+
 test("/ leaves out the draft's sections that aren't in scope, and its placeholder", () => {
   const text = copyOf(homeMain());
   for (const left of [
