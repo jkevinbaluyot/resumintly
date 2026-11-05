@@ -8,9 +8,27 @@ const outDir = join(import.meta.dirname, "..", "out");
 
 // Netlify serves /foo from foo.html (pretty URLs), so each route needs its own HTML file.
 const routes = [
-  { path: "/", file: "index.html", indexable: true },
-  { path: "/builder", file: "builder.html", indexable: false },
-  { path: "/privacy", file: "privacy.html", indexable: true },
+  {
+    path: "/",
+    file: "index.html",
+    indexable: true,
+    title: "Free Resume Builder — No Sign-Up, No Watermark, ATS-Friendly PDF",
+    description: "Build a Harvard-style resume in your browser and export a clean A4 PDF. Free, with no sign-up and no watermark.",
+  },
+  {
+    path: "/builder",
+    file: "builder.html",
+    indexable: false,
+    title: "Resume Builder — Resumintly",
+    description: "Fill in a simple form, watch the live A4 preview and export your resume as a PDF. Everything stays in your browser.",
+  },
+  {
+    path: "/privacy",
+    file: "privacy.html",
+    indexable: true,
+    title: "Privacy — Resumintly",
+    description: "Your resume data stays in your browser and is never uploaded. No accounts, no analytics and no cookies.",
+  },
 ];
 
 for (const { path, file } of routes) {
@@ -21,9 +39,29 @@ for (const { path, file } of routes) {
     const html = readFileSync(htmlPath, "utf8");
     assert.match(html, /^<!DOCTYPE html>/i);
     assert.match(html, /<html lang="en"/);
-    assert.match(html, /<title>Resumintly<\/title>/);
   });
 }
+
+// The text of every <title> tag. The RSC payload holds no <title> tags.
+const titleTags = (html: string) => [...html.matchAll(/<title\b[^>]*>([^<]*)<\/title>/g)].map(([, text]) => text);
+
+// The content of every description meta tag, by attributes in any order. The RSC payload holds no <meta> tags.
+const descriptionMetas = (html: string) =>
+  (html.match(/<meta\b(?=[^>]*\sname="description")[^>]*>/g) ?? []).map((tag) => tag.match(/\scontent="([^"]*)"/)?.[1]);
+
+for (const { path, file, title, description } of routes) {
+  test(`${path} has its own title and description`, () => {
+    const html = readFileSync(join(outDir, file), "utf8");
+    assert.deepEqual(titleTags(html), [title]);
+    assert.deepEqual(descriptionMetas(html), [description]);
+  });
+}
+
+test("the built pages don't share a title or a description", () => {
+  const pages = routes.map(({ file }) => readFileSync(join(outDir, file), "utf8"));
+  assert.equal(new Set(pages.flatMap(titleTags)).size, routes.length);
+  assert.equal(new Set(pages.flatMap(descriptionMetas)).size, routes.length);
+});
 
 // Matches a robots meta tag by attributes, regardless of their order or how the tag is closed.
 const robotsMeta = (content: string) =>

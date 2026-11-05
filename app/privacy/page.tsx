@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { PAGE_COPY } from "@/lib/site-metadata";
 
 export const metadata: Metadata = {
+  ...PAGE_COPY["/privacy"],
   alternates: { canonical: "/privacy" },
 };
 
