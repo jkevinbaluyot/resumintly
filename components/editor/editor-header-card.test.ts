@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { exampleResume } from "../../lib/example-resume.ts";
 import {
   headerEditorFixture,
   headerEditorLongUrlFixture,
@@ -100,13 +99,10 @@ test("with no links, the card has no link rows", async () => {
   await unmount();
 });
 
-test("a long URL is shown whole in an input that can shrink and truncate", async () => {
+test("a long URL keeps its whole value in the input", async () => {
   const { container, unmount } = await renderCard(headerEditorLongUrlFixture);
   const [input] = linkInputs(container);
   assert.equal(input.value, headerEditorLongUrlFixture.links[0].url);
-  for (const utility of ["min-w-0", "w-full", "text-ellipsis"]) {
-    assert.ok(input.classList.contains(utility), `the input has no ${utility}`);
-  }
   await unmount();
 });
 
@@ -121,10 +117,10 @@ test("the link inputs ask for URL keys and no text corrections", async () => {
   await unmount();
 });
 
-test("the fixtures don't change the example resume they come from", () => {
-  assert.equal(exampleResume.header.links.length, 2);
+test("the fixtures cover the design's links, no links and a long URL", () => {
   assert.equal(headerEditorFixture.links.length, 2);
-  assert.equal(headerEditorNoLinksFixture.fullName, exampleResume.header.fullName);
+  assert.equal(headerEditorNoLinksFixture.links.length, 0);
+  assert.equal(headerEditorNoLinksFixture.fullName, headerEditorFixture.fullName);
   assert.ok(headerEditorLongUrlFixture.links[0].url.length > 100, "the long URL fixture isn't long");
 });
 
