@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Resumaker",
+  title: "Resumintly",
   description: "Build your resume in the browser.",
 };
 

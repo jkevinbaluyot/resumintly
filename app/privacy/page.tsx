@@ -17,7 +17,7 @@ export default function Privacy() {
         </div>
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6 text-muted">
           <p>
-            Resumaker saves your resume in this browser&rsquo;s localStorage, on your device.
+            Resumintly saves your resume in this browser&rsquo;s localStorage, on your device.
             Nothing in the app sends it anywhere.
           </p>
           <p>

@@ -20,7 +20,7 @@ for (const { path, file } of routes) {
     const html = readFileSync(htmlPath, "utf8");
     assert.match(html, /^<!DOCTYPE html>/i);
     assert.match(html, /<html lang="en"/);
-    assert.match(html, /<title>Resumaker<\/title>/);
+    assert.match(html, /<title>Resumintly<\/title>/);
   });
 }
 
@@ -160,7 +160,7 @@ test("/builder header shows its items left to right with their icons", () => {
   const header = builderHeader();
   const text = textOf(header);
   const order = [
-    "Resumaker",
+    "Resumintly",
     "by kevzz.dev",
     "Saved to this browser",
     "Delete",
@@ -279,8 +279,8 @@ test("/ renders the site header and footer as on /privacy", () => {
   const main = firstElement("index.html", mainPattern, "<main>", html);
   assert.equal(header, firstElement("privacy.html", headerPattern, "<header>", privacyHtml), "the header differs from /privacy");
   assert.equal(footer, firstElement("privacy.html", footerPattern, "<footer>", privacyHtml), "the footer differs from /privacy");
-  assert.match(textOf(header), /^Resumaker$/);
-  assert.match(textOf(footer), /^© \d{4} Resumaker GitHub Privacy Report an issue$/);
+  assert.match(textOf(header), /^Resumintly$/);
+  assert.match(textOf(footer), /^© \d{4} Resumintly GitHub Privacy Report an issue$/);
   assert.ok(html.indexOf(header) < html.indexOf(main), "the header should come before <main>");
   assert.ok(html.indexOf(main) < html.indexOf(footer), "the footer should come after <main>");
 });
