@@ -16,6 +16,7 @@ The builder's Editor pane now shows the Header card from a fixture: four labelle
 - `lib/editor-fixture.ts` is separate from `lib/builder-fixture.ts` and derives its values from `exampleResume.header`.
 - Link inputs have `aria-label="Link 1 URL"` inside a group labelled by the visible "Links" text, because the design shows no label per row.
 - Link inputs are `type="text"`, because stored URLs have no scheme and a url input treats them as invalid.
+- The "City-level" hint uses `text-muted`, because `text-subtle` at `text-xs` on the card is 3.93:1, below AA.
 - The drag handle is a decorative icon, not a button, because it has no event or behaviour yet. A button would be a dead keyboard stop.
 - Up and down stay enabled on the first and last rows; the reorder ticket decides whether to disable them.
 - The Editor pane opens with a screen-reader-only `h1`, "Resume editor", so the cards' `h2` titles are in heading order.

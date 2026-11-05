@@ -21,7 +21,7 @@ export function TextField({ label, value, type = "text", hint, onChange }: TextF
           {label}
         </label>
         {hint && (
-          <span id={hintId} className="text-subtle">
+          <span id={hintId} className="text-muted">
             {hint}
           </span>
         )}
