@@ -440,6 +440,22 @@ test("/ has an <h2> for each section below the hero, in order", () => {
   }
 });
 
+test("/ headings run h1, then an h2 per section, with h3s only under the Harvard section", () => {
+  const headings = [...homeMain().matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map(
+    // The hero's heading breaks its line with a <br>, which copyOf would close up.
+    ([, level, markup]) => `${level} ${copyOf(markup.replace(/<br\b[^>]*>/g, " "))}`,
+  );
+  assert.deepEqual(headings, [
+    "h1 Harvard-style resume, ready to print.",
+    ...landingSections.flatMap(({ heading }) => [
+      `h2 ${heading}`,
+      ...(heading === "The Harvard resume template"
+        ? ["h3 What goes in each section", "h3 Tips for a stronger Harvard resume"]
+        : []),
+    ]),
+  ]);
+});
+
 for (const { heading, copy } of landingSections) {
   test(`/ "${heading}" shows the draft's copy in the static HTML`, () => {
     const text = copyOf(homeSection(heading));
