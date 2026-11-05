@@ -434,7 +434,9 @@ test("/ has an <h2> for each section below the hero, in order", () => {
     landingSections.map(({ heading }) => heading),
   );
   const main = homeMain();
-  assert.ok(main.indexOf("Your resume is saved in this browser only") < main.indexOf("<h2"), "the sections should come after the hero");
+  const hero = main.indexOf("Your resume is saved in this browser only");
+  assert.notEqual(hero, -1, "<main> has no hero");
+  assert.ok(hero < main.indexOf("<h2"), "the sections should come after the hero");
   for (const heading of main.match(/<h2\b[^>]*>/g) ?? []) {
     assert.match(heading, /\bfont-display\b/, `${heading} is not in the display font`);
   }
@@ -524,8 +526,11 @@ test("/ leaves out the draft's sections that aren't in scope, and its placeholde
 test("/ keeps the hero centred in the first viewport, and the sections as wide as their cap", () => {
   const main = homeMain();
   const wrapper = main.match(/<div\b[^>]*>/)?.[0] ?? "";
-  assert.match(wrapper, /\bmin-h-\[calc\(100svh-/, "the hero has no first-viewport wrapper");
-  assert.match(wrapper, /\bjustify-center\b/, "the hero is not centred in its wrapper");
+  assert.equal(
+    wrapper.match(/\bclass="([^"]*)"/)?.[1],
+    "flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center sm:min-h-[calc(100svh-16rem)]",
+    "the hero is not centred in its first-viewport wrapper",
+  );
   // <main> centres its children, so without w-full the sections would shrink to their content.
   const sections = main.slice(0, main.indexOf("<h2")).match(/<[a-z]+\b[^>]*>(?![\s\S]*<[a-z]+\b)/)?.[0] ?? "";
   assert.match(sections, /\bw-full\b/, "the sections' wrapper is not full width");
