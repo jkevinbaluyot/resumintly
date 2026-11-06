@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LandingHarvardSample } from "@/components/landing/landing-harvard-sample";
 
 /** The landing page's guide to the Harvard resume template, with a link to the builder. */
 export function LandingHarvardSection() {
@@ -17,6 +18,7 @@ export function LandingHarvardSection() {
         because there&apos;s nothing to confuse them: just headings, text and dates in a predictable
         order.
       </p>
+      <LandingHarvardSample />
       <h3 className="font-display text-xl leading-tight text-foreground">
         What goes in each section
       </h3>

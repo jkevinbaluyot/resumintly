@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { exampleResume } from "../../lib/example-resume.ts";
-import type { SectionKey } from "../../lib/resume-schema.ts";
+import type { Resume, SectionKey } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
 after(closeDom);
@@ -442,3 +442,78 @@ test("blank entries, bullets and skills inside a shown section do not show", asy
   assert.equal(entriesOf(sectionOf(container, "References")).length, 1, "the blank reference shows");
   await unmount();
 });
+
+// A resume with Markdown links in its summary and bullets, on top of the fixture's header links.
+const withMarkdownLinks: Resume = {
+  ...exampleResume,
+  summary: { ...exampleResume.summary, text: "See [my site](https://example.com/site)." },
+  experience: {
+    ...exampleResume.experience,
+    items: exampleResume.experience.items.map((item) => ({
+      ...item,
+      bullets: ["Built [a tool](https://example.com/tool)."],
+    })),
+  },
+};
+
+test("by default the template renders real headings and links", async () => {
+  const { container, unmount } = await renderTemplate(withMarkdownLinks);
+  assert.equal(container.querySelectorAll("h1").length, 1);
+  assert.ok(container.querySelectorAll("h2").length > 0, "no section headings");
+  assert.ok(container.querySelector('a[href="https://example.com/site"]'), "no summary link");
+  assert.ok(container.querySelector('a[href="https://example.com/tool"]'), "no bullet link");
+  assert.ok(container.querySelector('a[href="https://linkedin.com/in/alexrivera"]'), "no header link");
+  await unmount();
+});
+
+test("in decorative mode the template adds no headings or links, and shows the same text", async () => {
+  const plain = await renderTemplate(withMarkdownLinks);
+  const expected = textOf(plain.container);
+  await plain.unmount();
+
+  const { container, unmount } = await renderTemplate(withMarkdownLinks, true);
+  assert.equal(container.querySelector("h1, h2, h3, h4, h5, h6"), null);
+  assert.equal(container.querySelector("a"), null);
+  assert.equal(textOf(container), expected);
+  await unmount();
+});
+
+test("in decorative mode the name and section titles keep their looks", async () => {
+  const plain = await renderTemplate(exampleResume);
+  const name = plain.container.querySelector("h1")?.className;
+  const titles = [...plain.container.querySelectorAll("h2")].map((title) => [title.textContent, title.className]);
+  await plain.unmount();
+
+  const { container, unmount } = await renderTemplate(exampleResume, true);
+  assert.equal(container.querySelector("header > div")?.className, name);
+  assert.deepEqual(
+    [...container.querySelectorAll("section")].map((section) => {
+      const title = section.firstElementChild;
+      return [title?.textContent, title?.className];
+    }),
+    titles,
+  );
+  await unmount();
+});
+
+// Whether one of the "follows its title" margin resets in `element`'s classes applies to it.
+const followsTitle = (element: Element) =>
+  [...element.className.matchAll(/\[([^\s]+)\+&\]:mt-0/g)].some(([, selector]) => element.matches(`${selector} + *`));
+
+for (const decorative of [false, true]) {
+  test(`only the first entry under a title drops its top margin (decorative: ${decorative})`, async () => {
+    const { container, unmount } = await renderTemplate(exampleResume, decorative);
+    const entrySelector = ":scope > .mt-\\[2\\.5mm\\]";
+    const sections = [...container.querySelectorAll("section")].filter((section) => section.querySelector(entrySelector));
+    assert.ok(sections.length > 0, "the fixture has no entries to check");
+    for (const section of sections) {
+      const entries = [...section.querySelectorAll(entrySelector)];
+      assert.deepEqual(
+        entries.map(followsTitle),
+        entries.map((_, index) => index === 0),
+        `wrong margins in ${section.firstElementChild?.textContent}`,
+      );
+    }
+    await unmount();
+  });
+}

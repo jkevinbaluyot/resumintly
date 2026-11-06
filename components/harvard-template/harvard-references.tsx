@@ -15,7 +15,7 @@ export function HarvardReferences({ references }: HarvardReferencesProps) {
   }
 
   return references.items.map((reference) => (
-    <div key={reference.id} className="mt-[2.5mm] break-inside-avoid [h2+&]:mt-0">
+    <div key={reference.id} className="mt-[2.5mm] break-inside-avoid [section>:first-child+&]:mt-0">
       <p className="font-bold">{reference.name}</p>
       <p className="italic">{joinPresent([reference.title, reference.company], ", ")}</p>
       <p>{joinPresent([reference.email, reference.phone])}</p>

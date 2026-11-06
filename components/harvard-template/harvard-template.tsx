@@ -18,29 +18,35 @@ import {
 
 export type HarvardTemplateProps = {
   resume: Resume;
+  /**
+   * Renders the resume as a picture of itself: the name and section titles as plain blocks
+   * and links as underlined text, so it adds no headings or links to the page it sits on.
+   * Off by default, which renders real headings and links.
+   */
+  decorative?: boolean;
 };
 
 // The section each body key renders, with only its entries that have something to show.
-const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
-  summary: (resume) => (
-    <HarvardSection key="summary" title="Summary">
+const bodySection: { [Key in SectionKey]: (resume: Resume, decorative: boolean) => ReactNode } = {
+  summary: (resume, decorative) => (
+    <HarvardSection key="summary" title="Summary" decorative={decorative}>
       <p>
-        <HarvardInlineMarkdown text={resume.summary.text} />
+        <HarvardInlineMarkdown text={resume.summary.text} decorative={decorative} />
       </p>
     </HarvardSection>
   ),
-  education: (resume) => (
-    <HarvardSection key="education" title="Education">
+  education: (resume, decorative) => (
+    <HarvardSection key="education" title="Education" decorative={decorative}>
       <HarvardEducation items={visibleEducation(resume.education.items)} />
     </HarvardSection>
   ),
-  experience: (resume) => (
-    <HarvardSection key="experience" title="Experience">
-      <HarvardExperience items={visibleExperience(resume.experience.items)} />
+  experience: (resume, decorative) => (
+    <HarvardSection key="experience" title="Experience" decorative={decorative}>
+      <HarvardExperience items={visibleExperience(resume.experience.items)} decorative={decorative} />
     </HarvardSection>
   ),
-  skills: (resume) => (
-    <HarvardSection key="skills" title="Skills">
+  skills: (resume, decorative) => (
+    <HarvardSection key="skills" title="Skills" decorative={decorative}>
       <HarvardSkills items={visibleSkills(resume.skills.items)} />
     </HarvardSection>
   ),
@@ -53,15 +59,15 @@ const bodySection: { [Key in SectionKey]: (resume: Resume) => ReactNode } = {
  * the `--resume-accent` CSS variable, because `--accent` is the app's own colour. A string
  * too long for a line (a long URL) wraps anywhere, as the page clips what runs past it.
  */
-export function HarvardTemplate({ resume }: HarvardTemplateProps) {
+export function HarvardTemplate({ resume, decorative = false }: HarvardTemplateProps) {
   const style = { "--resume-accent": resume.settings.accentColor } as CSSProperties;
 
   return (
     <div style={style} className="font-sans text-[10pt] leading-[1.5] text-ink wrap-anywhere [print-color-adjust:exact]">
-      <HarvardHeader header={resume.header} />
-      {bodySections(resume).map((key) => bodySection[key](resume))}
+      <HarvardHeader header={resume.header} decorative={decorative} />
+      {bodySections(resume).map((key) => bodySection[key](resume, decorative))}
       {showReferences(resume) && (
-        <HarvardSection title="References">
+        <HarvardSection title="References" decorative={decorative}>
           <HarvardReferences
             references={{ ...resume.references, items: visibleReferences(resume.references.items) }}
           />

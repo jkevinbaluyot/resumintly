@@ -184,3 +184,16 @@ test("the rendered elements have no style attribute", async () => {
   assert.equal(container.querySelector("[style]"), null);
   await unmount();
 });
+
+test("in decorative mode a link shows as underlined text, with no <a>", async () => {
+  const { container, unmount } = await renderInlineMarkdown("**[a](https://a.com)** and [*b*](https://b.com)", true);
+  assert.equal(container.querySelector("a"), null);
+  assert.equal(container.textContent, "a and b");
+  assert.deepEqual(
+    [...container.querySelectorAll("span.underline")].map((span) => span.textContent),
+    ["a", "b"],
+  );
+  assert.ok(container.querySelector("strong span"), "the link inside bold lost its bold");
+  assert.ok(container.querySelector("span em"), "the italic inside the link lost its italic");
+  await unmount();
+});

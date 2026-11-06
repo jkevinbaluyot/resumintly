@@ -7,6 +7,7 @@ import { join } from "node:path";
 const sectionFiles = [
   "landing-sections.tsx",
   "landing-harvard-section.tsx",
+  "landing-harvard-sample.tsx",
   "landing-privacy-section.tsx",
   "landing-faq.tsx",
 ];

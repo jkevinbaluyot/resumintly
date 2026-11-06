@@ -4,10 +4,12 @@ import type { ExperienceItem } from "@/lib/resume-schema";
 
 export type HarvardExperienceProps = {
   items: ExperienceItem[];
+  /** Shows the bullets' links as underlined text with no link. */
+  decorative?: boolean;
 };
 
 /** The experience entries: company and location, title and dates, then the bullets with their limited Markdown. */
-export function HarvardExperience({ items }: HarvardExperienceProps) {
+export function HarvardExperience({ items, decorative = false }: HarvardExperienceProps) {
   return items.map((item) => (
     <HarvardEntry
       key={item.id}
@@ -21,7 +23,7 @@ export function HarvardExperience({ items }: HarvardExperienceProps) {
           {item.bullets.map((bullet, index) => (
             // Bullets are plain strings with no id; their order is their identity.
             <li key={index} className="pl-[0.5mm]">
-              <HarvardInlineMarkdown text={bullet} />
+              <HarvardInlineMarkdown text={bullet} decorative={decorative} />
             </li>
           ))}
         </ul>

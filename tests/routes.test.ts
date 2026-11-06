@@ -471,9 +471,26 @@ test("/ Harvard section has its two sub-headings and a link to /builder", () => 
   const section = homeSection("The Harvard resume template");
   const subheadings = [...section.matchAll(/<h3\b[^>]*>[\s\S]*?<\/h3>/g)].map(([html]) => copyOf(html));
   assert.deepEqual(subheadings, ["What goes in each section", "Tips for a stronger Harvard resume"]);
-  assert.equal(section.match(/<ul\b/g)?.length, 2, "the two lists should be <ul> elements");
-  assert.equal(section.match(/<li\b/g)?.length, 10, "the draft has six section notes and four tips");
+  // The guide's own lists, as the sample resume above them has bullet lists of its own.
+  const lists = section.match(/<ul\b[^>]*\bmarker:text-accent\b[^>]*>[\s\S]*?<\/ul>/g) ?? [];
+  assert.equal(lists.length, 2, "the two lists should be <ul> elements");
+  assert.equal(lists.join("").match(/<li\b/g)?.length, 10, "the draft has six section notes and four tips");
   assert.match(controlLabelled(section, "Use the Harvard template →"), linkTo("/builder"));
+});
+
+test("/ Harvard section shows the example resume after its intro, before its sub-headings", () => {
+  const section = homeSection("The Harvard resume template");
+  const start = section.search(tagWith("div", 'class="[^"]*\\[zoom:0\\.29\\]'));
+  assert.notEqual(start, -1, "the section has no scaled sample resume");
+  assert.ok(section.indexOf("Recruiters like it") < start, "the sample should follow the intro");
+
+  const firstSubheading = section.indexOf("<h3");
+  assert.ok(start < firstSubheading, "the sample should come before the sub-headings");
+  const sample = section.slice(start, firstSubheading);
+  for (const text of ["Alex Rivera", "Summary", "Experience", "Education"]) {
+    assert.ok(copyOf(sample).includes(text), `the sample does not show "${text}"`);
+  }
+  assert.doesNotMatch(sample, /<(?:h[1-6]|a)\b/, "the sample adds headings or links to the page");
 });
 
 test("/ privacy section opens with the private-by-design line and links to /privacy", () => {

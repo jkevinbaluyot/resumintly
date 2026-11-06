@@ -15,15 +15,21 @@ export const templateSources = Object.fromEntries(
 // component fails to load. @/lib imports do load, so harvard-template.test.ts limits them
 // to pure helpers and rejects store imports.
 const modules = await loadComponents(componentFiles.map((file) => join(import.meta.dirname, file)));
-const HarvardTemplate = modules["harvard-template"].HarvardTemplate as FunctionComponent<{ resume: Resume }>;
+const HarvardTemplate = modules["harvard-template"].HarvardTemplate as FunctionComponent<{
+  resume: Resume;
+  decorative?: boolean;
+}>;
 const HarvardInlineMarkdown = modules["harvard-inline-markdown"].HarvardInlineMarkdown as FunctionComponent<{
   text: string;
+  decorative?: boolean;
 }>;
 
 /** Renders the Harvard template for `resume` into a fresh container. */
-export const renderTemplate = (resume: Resume) => render(createElement(HarvardTemplate, { resume }));
+export const renderTemplate = (resume: Resume, decorative?: boolean) =>
+  render(createElement(HarvardTemplate, { resume, decorative }));
 
 /** Renders `text` as inline Markdown into a fresh container. */
-export const renderInlineMarkdown = (text: string) => render(createElement(HarvardInlineMarkdown, { text }));
+export const renderInlineMarkdown = (text: string, decorative?: boolean) =>
+  render(createElement(HarvardInlineMarkdown, { text, decorative }));
 
 export { closeDom, textOf };
