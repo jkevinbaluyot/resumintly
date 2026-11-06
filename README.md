@@ -76,7 +76,8 @@ Creating the Netlify site, linking it to this repository and enabling deploy pre
 are done in the Netlify UI.
 
 `/builder` is served with `<meta name="robots" content="noindex, follow">`, so search
-engines don't index it but still follow its links.
+engines don't index it but still follow its links. The build also writes `sitemap.xml`
+(listing `/` and `/privacy`) and a `robots.txt` that allows every path and points to the sitemap.
 
 ## Working with Claude
 
