@@ -2,8 +2,9 @@ import { after, afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { ResumeSchema } from "../../lib/resume-schema.ts";
 import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -20,10 +21,19 @@ const editorDir = join(componentsDir, "editor");
 Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() } });
 Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
 
+// jsdom has no showModal() or close(), so these stand in for the browser's.
+window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
+
 // The frame, every component it renders, the paginator its preview loads, the store provider and
 // the storage notice shown above the frame.
 const modules = await loadComponents([
-  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  join(componentsDir, "confirm-dialog.tsx"),
+  ...["builder-frame", "builder-delete-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -93,14 +103,35 @@ const wait = async (ms: number) => {
   await settle();
 };
 
-// Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would.
+// The paths the frame sent the browser to through the App Router's router.
+const pushed: string[] = [];
+beforeEach(() => {
+  pushed.length = 0;
+});
+const router = {
+  push: (href: string) => void pushed.push(href),
+  replace: () => {},
+  back: () => {},
+  forward: () => {},
+  refresh: () => {},
+  prefetch: () => {},
+  bfcacheId: "test",
+};
+
+// Renders `element` inside the App Router's router, as the builder page is.
+const renderInRouter = (element: ReactElement) => render(createElement(AppRouterContext.Provider, { value: router }, element));
+
+// Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
+// and a `fullName` function that reads it from the store.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
+  let storedName: string | undefined;
   const Probe = () => {
     updateHeader = useResumeStore((state) => state.updateHeader);
+    storedName = useResumeStore((state) => state.resume.header.fullName);
     return null;
   };
-  const rendered = await render(
+  const rendered = await renderInRouter(
     createElement(ResumeStoreProvider, null, createElement(StorageNotice), createElement(BuilderFrame), createElement(Probe)),
   );
   await settle();
@@ -109,7 +140,8 @@ async function renderFrame() {
     assert.ok(update, "the store is not ready");
     await act(async () => update({ fullName }));
   };
-  return { ...rendered, type };
+  const fullName = () => storedName;
+  return { ...rendered, type, fullName };
 }
 
 // The toolbar's page counter, "Page n of N".
@@ -395,7 +427,7 @@ test("Export JSON does nothing until the saved resume is read back, then downloa
     }, []);
     return null;
   };
-  const { container, unmount } = await render(
+  const { container, unmount } = await renderInRouter(
     createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(ClickWhileLoading)),
   );
   await settle();
@@ -500,4 +532,19 @@ test("leaving the builder mid-print leaves a title set since printing began", as
   document.title = "Next route";
   await unmount();
   assert.equal(document.title, "Next route");
+});
+
+test("the header's Delete button doesn't ask through window.confirm, and leaves the resume in place", async () => {
+  const confirm = mock.method(window, "confirm", () => true);
+  const { container, type, fullName, unmount } = await renderFrame();
+  await type("Jane Doe");
+
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+  assert.equal(confirm.mock.callCount(), 0, "window.confirm was called");
+  assert.equal(fullName(), "Jane Doe", "the resume was cleared");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
 });
