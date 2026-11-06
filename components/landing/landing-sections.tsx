@@ -1,6 +1,4 @@
 import { ContentCard } from "@/components/content-card";
-import { LandingFaq } from "@/components/landing/landing-faq";
-import { LandingHarvardSection } from "@/components/landing/landing-harvard-section";
 import { LandingPrivacySection } from "@/components/landing/landing-privacy-section";
 
 const features = [
@@ -18,7 +16,7 @@ const features = [
   },
 ];
 
-/** The SEO sections below the landing hero: the tagline, the features, Harvard, privacy and the FAQ. */
+/** The SEO sections below the landing hero: the tagline, the features and privacy. */
 export function LandingSections() {
   return (
     <div className="flex w-full max-w-3xl flex-col gap-10">
@@ -33,9 +31,7 @@ export function LandingSections() {
           </ContentCard>
         ))}
       </div>
-      <LandingHarvardSection />
       <LandingPrivacySection />
-      <LandingFaq />
     </div>
   );
 }

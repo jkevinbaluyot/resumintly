@@ -8,25 +8,22 @@ base: main
 
 ## What changed
 
-`/` now has static SEO content below the hero: the tagline H2, then an H2 each for no account, free PDF, ATS-friendly, the Harvard template, privacy and the FAQ. The FAQ is nine native `<details>` built from a plain data module. Everything is a Server Component, so it all shows with JS disabled.
+`/` now has static SEO content below the hero: the tagline H2, then an H2 each for no account, free PDF, ATS-friendly and privacy. Everything is a Server Component, so it all shows with JS disabled.
 
 ## Why it's built this way
 
-- The ticket's six sections don't match the draft's structure, so the user approved a mapping: the draft's four "Why it's different" cards become separate H2 sections, with the "Private by design" card merged into the Privacy section. The draft's "How it works", final call to action and "No sign-up. No watermark. No catch." heading are left out.
+- The ticket's six sections don't match the draft's structure, so the user approved a mapping: the draft's four "Why it's different" cards become separate H2 sections, with the "Private by design" card merged into the Privacy section. The draft's "How it works", final call to action and "No sign-up. No watermark. No catch." heading are left out. The Harvard template guide and the FAQ were built, then dropped from this ticket at the user's request.
 - A min-height wrapper in `app/page.tsx` keeps the hero centred in the first viewport, because `justify-center` on `<main>` has no effect once the page outgrows the screen. `landing-hero.tsx` is untouched.
-- FAQ entries are plain strings with the draft's emphasis dropped, so the JSON-LD ticket can reuse the same text as the visible FAQ.
 
 ## Key files
 
-- `lib/landing-faq.ts`: `landingFaq`, the FAQ source for the page and for later JSON-LD.
 - `components/landing/landing-sections.tsx`: section order and the card sections.
 - `app/page.tsx`: the hero wrapper.
 
 ## Watch out for
 
-- The FAQ and privacy copy promise Import JSON, which is still a no-op until its ticket ships.
-- The draft marks "Harvard's career services resume guides" as unconfirmed.
+- The privacy copy promises Import JSON, which is still a no-op until its ticket ships.
 - "sign up" no longer appears in the page copy, so the metadata ticket has to carry that keyword.
 - The hero wrapper's `calc` repeats the 4rem header height. Change them together.
 - `components/landing/landing-sections.test.ts` bans palette colours, arbitrary colours and inline styles by pattern. It does not check that a class is a real token.
-- The Lighthouse check and keyboard expansion were not run by hand.
+- The Lighthouse check was not run by hand.

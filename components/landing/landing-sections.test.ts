@@ -8,9 +8,7 @@ const sectionFiles = [
   "../content-card.tsx",
   "landing-primary-link.tsx",
   "landing-sections.tsx",
-  "landing-harvard-section.tsx",
   "landing-privacy-section.tsx",
-  "landing-faq.tsx",
 ];
 
 const colourPrefix =

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { landingFaq } from "../lib/landing-faq.ts";
 
 const outDir = join(import.meta.dirname, "..", "out");
 
@@ -372,9 +371,7 @@ const landingSections: { heading: string; copy: string[] }[] = [
   { heading: "No account needed", copy: ["No email, no password"] },
   { heading: "Free PDF download", copy: ["No watermark"] },
   { heading: "ATS-friendly by default", copy: ["Applicant tracking systems can read every word."] },
-  { heading: "The Harvard resume template", copy: ["The Harvard resume is the plain, one-column format"] },
   { heading: "Your resume stays on your device", copy: ["Nothing is uploaded"] },
-  { heading: "Frequently asked questions", copy: landingFaq.flatMap(({ question, answer }) => [question, answer]) },
 ];
 
 // Each <h2> in <main> with the markup that follows it, up to the next <h2>.
@@ -407,19 +404,14 @@ test("/ has an <h2> for each section below the hero, in order", () => {
   }
 });
 
-test("/ headings run h1, then an h2 per section, with h3s only under the Harvard section", () => {
+test("/ headings run h1, then an h2 per section", () => {
   const headings = [...homeMain().matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map(
     // The hero's heading breaks its line with a <br>, which copyOf would close up.
     ([, level, markup]) => `${level} ${copyOf(markup.replace(/<br\b[^>]*>/g, " "))}`,
   );
   assert.deepEqual(headings, [
     "h1 Harvard-style resume, ready to print.",
-    ...landingSections.flatMap(({ heading }) => [
-      `h2 ${heading}`,
-      ...(heading === "The Harvard resume template"
-        ? ["h3 What goes in each section", "h3 Tips for a stronger Harvard resume"]
-        : []),
-    ]),
+    ...landingSections.map(({ heading }) => `h2 ${heading}`),
   ]);
 });
 
@@ -432,15 +424,6 @@ for (const { heading, copy } of landingSections) {
   });
 }
 
-test("/ Harvard section has its two sub-headings and a link to /builder", () => {
-  const section = homeSection("The Harvard resume template");
-  const subheadings = [...section.matchAll(/<h3\b[^>]*>[\s\S]*?<\/h3>/g)].map(([html]) => copyOf(html));
-  assert.deepEqual(subheadings, ["What goes in each section", "Tips for a stronger Harvard resume"]);
-  assert.equal(section.match(/<ul\b/g)?.length, 2, "the two lists should be <ul> elements");
-  assert.equal(section.match(/<li\b/g)?.length, 10, "the draft has six section notes and four tips");
-  assert.match(controlLabelled(section, "Use the Harvard template →"), linkTo("/builder"));
-});
-
 test("/ privacy section opens with the private-by-design line and links to /privacy", () => {
   const section = homeSection("Your resume stays on your device");
   assert.match(
@@ -451,37 +434,14 @@ test("/ privacy section opens with the private-by-design line and links to /priv
   assert.match(controlLabelled(section, "Read the privacy policy"), linkTo("/privacy"));
 });
 
-test("/ FAQ has one closed <details> per entry in the data module, in order", () => {
-  const details = [...homeSection("Frequently asked questions").matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/g)];
-  assert.equal(details.length, landingFaq.length, "the FAQ should have one <details> per entry");
-
-  details.forEach(([, attributes, body], index) => {
-    const { question, answer } = landingFaq[index];
-    assert.doesNotMatch(attributes, /\bopen\b/, `"${question}" should start closed`);
-
-    const summary = body.match(/<summary\b[^>]*>[\s\S]*?<\/summary>/)?.[0] ?? "";
-    assert.equal(copyOf(summary), question);
-    assert.doesNotMatch(summary, /<h[1-6]\b/, `the <summary> of "${question}" should not hold a heading`);
-    assert.equal(copyOf(body.replace(summary, "")), answer);
-  });
-});
-
-test("/ FAQ questions show a keyboard focus style and keep their disclosure marker", () => {
-  const summaries = homeSection("Frequently asked questions").match(/<summary\b[^>]*>/g) ?? [];
-  assert.equal(summaries.length, landingFaq.length, "the FAQ should have one <summary> per entry");
-  for (const summary of summaries) {
-    assert.match(summary, /\bfocus-visible:outline-1\b/, `${summary} has no visible focus outline`);
-    assert.match(summary, /\bfocus-visible:outline-accent\b/, `${summary} has no accent focus outline`);
-    assert.doesNotMatch(summary, /\blist-none\b/, `${summary} hides the disclosure marker`);
-  }
-});
-
 test("/ leaves out the draft's sections that aren't in scope, and its placeholder", () => {
   const text = copyOf(homeMain());
   for (const left of [
     "No sign-up. No watermark. No catch.",
     "Your resume in three steps",
     "Ready to build your resume?",
+    "The Harvard resume template",
+    "Frequently asked questions",
     "{{App Name}}",
   ]) {
     assert.ok(!text.includes(left), `<main> should not show "${left}"`);
