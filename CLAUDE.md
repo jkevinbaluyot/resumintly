@@ -22,7 +22,7 @@ Tests use Node's built-in runner (`node:test`); component tests render into `jsd
 
 ## Folder layout
 
-- `app/`: routes and root layout (`layout.tsx`, `page.tsx`, `globals.css`, `favicon.ico`)
+- `app/`: routes and root layout (`layout.tsx`, `page.tsx`, `globals.css`, `favicon.ico`, `sitemap.ts`, `robots.ts`)
 - `public/`: static assets
 - `components/`: shared UI (the resume store provider and hooks live in `resume-store-provider.tsx`), grouped by area: `builder/` for the builder screen, `site/` for the site header and footer
 - `lib/`: non-UI logic, helpers, types, schemas, with co-located `*.test.ts` tests

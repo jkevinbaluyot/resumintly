@@ -116,6 +116,16 @@ test("sitemap.xml lists exactly / and /privacy as absolute URLs on the configure
   assert.deepEqual(locs, [SITE_URL, `${SITE_URL}/privacy`]);
 });
 
+test("robots.txt allows all paths, keeps /builder crawlable and points to the sitemap", () => {
+  const robotsPath = join(outDir, "robots.txt");
+  assert.ok(existsSync(robotsPath), "out/robots.txt is missing");
+  const lines = readFileSync(robotsPath, "utf8").split("\n").map((line) => line.trim());
+  assert.ok(lines.includes("User-Agent: *"), "robots.txt has no `User-Agent: *` group");
+  assert.ok(lines.includes("Allow: /"), "robots.txt does not allow /");
+  assert.deepEqual(lines.filter((line) => /^disallow:/i.test(line)), [], "robots.txt disallows a path");
+  assert.deepEqual(lines.filter((line) => /^sitemap:/i.test(line)), [`Sitemap: ${SITE_URL}/sitemap.xml`]);
+});
+
 test("the 404 page has no canonical URL", () => {
   const html = readFileSync(join(outDir, "404.html"), "utf8");
   assert.deepEqual(canonicalLinks(html), []);
