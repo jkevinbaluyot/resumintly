@@ -386,7 +386,7 @@ test("/ hero shows the heading, intro, both calls to action and the privacy note
 });
 
 test("/ hero is centred", () => {
-  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b[^>]*\bjustify-center\b/, "<main> does not centre the hero");
+  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b/, "<main> does not centre the hero");
   assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
 });
 
@@ -419,6 +419,110 @@ test("/ stacks the calls to action and shrinks the heading below the sm breakpoi
   const h1 = main.match(/<h1\b[^>]*>/)?.[0] ?? "";
   assert.match(h1, /\btext-4xl\b/, "the heading is too wide for a 390px screen");
   assert.match(h1, /\bsm:text-6xl\b/, "the heading is not full size from sm up");
+});
+
+// The copy of some markup as a reader sees it: tags removed, the entities React writes decoded.
+const copyOf = (markup: string) =>
+  markup
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// Each <h2> below the hero, in page order, with a line that shows its copy is in the static HTML.
+const landingSections: { heading: string; copy: string[] }[] = [
+  { heading: "A free resume builder that's actually free", copy: [] },
+  { heading: "No account needed", copy: ["No email, no password"] },
+  { heading: "Free PDF download", copy: ["No watermark"] },
+  { heading: "ATS-friendly by default", copy: ["Applicant tracking systems can read every word."] },
+  { heading: "Your resume stays on your device", copy: ["Nothing is uploaded"] },
+];
+
+// Each <h2> in <main> with the markup that follows it, up to the next <h2>.
+const homeSections = () =>
+  homeMain()
+    .split(/(?=<h2\b)/)
+    .slice(1)
+    .map((markup) => ({
+      heading: copyOf(markup.match(/<h2\b[^>]*>[\s\S]*?<\/h2>/)?.[0] ?? ""),
+      markup,
+    }));
+
+const homeSection = (heading: string) => {
+  const section = homeSections().find((candidate) => candidate.heading === heading);
+  assert.ok(section, `<main> in out/index.html has no <h2> "${heading}"`);
+  return section.markup;
+};
+
+test("/ has an <h2> for each section below the hero, in order", () => {
+  assert.deepEqual(
+    homeSections().map(({ heading }) => heading),
+    landingSections.map(({ heading }) => heading),
+  );
+  const main = homeMain();
+  const hero = main.indexOf("Your resume is saved in this browser only");
+  assert.notEqual(hero, -1, "<main> has no hero");
+  assert.ok(hero < main.indexOf("<h2"), "the sections should come after the hero");
+  for (const heading of main.match(/<h2\b[^>]*>/g) ?? []) {
+    assert.match(heading, /\bfont-display\b/, `${heading} is not in the display font`);
+  }
+});
+
+test("/ headings run h1, then an h2 per section", () => {
+  const headings = [...homeMain().matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map(
+    // The hero's heading breaks its line with a <br>, which copyOf would close up.
+    ([, level, markup]) => `${level} ${copyOf(markup.replace(/<br\b[^>]*>/g, " "))}`,
+  );
+  assert.deepEqual(headings, [
+    "h1 Harvard-style resume, ready to print.",
+    ...landingSections.map(({ heading }) => `h2 ${heading}`),
+  ]);
+});
+
+for (const { heading, copy } of landingSections) {
+  test(`/ "${heading}" shows its copy in the static HTML`, () => {
+    const text = copyOf(homeSection(heading));
+    for (const phrase of copy) {
+      assert.ok(text.includes(phrase), `"${phrase}" is missing under "${heading}": ${text}`);
+    }
+  });
+}
+
+test("/ privacy section opens with the private-by-design line and links to /privacy", () => {
+  const section = homeSection("Your resume stays on your device");
+  assert.match(
+    copyOf(section.replace(/^<h2\b[^>]*>[\s\S]*?<\/h2>/, "")),
+    /^Your resume is saved in your own browser\./,
+    "the section should open with the private-by-design line",
+  );
+  assert.match(controlLabelled(section, "Read the privacy policy"), linkTo("/privacy"));
+});
+
+test("/ leaves out the draft's sections that aren't in scope, and its placeholder", () => {
+  const text = copyOf(homeMain());
+  for (const left of [
+    "No sign-up. No watermark. No catch.",
+    "Your resume in three steps",
+    "Ready to build your resume?",
+    "The Harvard resume template",
+    "Frequently asked questions",
+    "{{App Name}}",
+  ]) {
+    assert.ok(!text.includes(left), `<main> should not show "${left}"`);
+  }
+});
+
+test("/ keeps the hero centred in the first viewport, and the sections as wide as their cap", () => {
+  const main = homeMain();
+  const wrapper = main.match(/<div\b[^>]*>/)?.[0] ?? "";
+  assert.match(wrapper, /\bmin-h-\[calc\(100svh-/, "the hero's wrapper doesn't fill the first viewport");
+  assert.match(wrapper, /\bjustify-center\b/, "the hero is not centred in its wrapper");
+  // <main> centres its children, so without w-full the sections would shrink to their content.
+  const sections = main.slice(0, main.indexOf("<h2")).match(/<[a-z]+\b[^>]*>(?![\s\S]*<[a-z]+\b)/)?.[0] ?? "";
+  assert.match(sections, /\bw-full\b/, "the sections' wrapper is not full width");
+  assert.match(sections, /\bmax-w-/, "the sections' wrapper has no maximum width");
 });
 
 // The Preview pane's markup, from its opening tag to the end of <main>.

@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { LandingImportButton } from "@/components/landing/landing-import-button";
+import { LandingPrimaryLink } from "@/components/landing/landing-primary-link";
 
 /** The landing page hero: heading, intro, the two calls to action and the privacy note. */
 export function LandingHero() {
@@ -19,13 +19,10 @@ export function LandingHero() {
       </div>
       <div className="flex flex-col items-center gap-5">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Link
-            href="/builder"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-7 py-3 font-semibold text-accent-foreground hover:bg-accent-strong"
-          >
+          <LandingPrimaryLink href="/builder">
             <Plus aria-hidden="true" className="size-4" />
             Create new resume
-          </Link>
+          </LandingPrimaryLink>
           <LandingImportButton />
         </div>
         <p className="flex items-center gap-1.5 text-sm text-subtle">

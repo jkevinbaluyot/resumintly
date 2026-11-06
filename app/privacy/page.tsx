@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContentCard } from "@/components/content-card";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { PAGE_COPY } from "@/lib/site-metadata";
@@ -22,7 +23,7 @@ export default function Privacy() {
             Your resume data stays in your browser and is never uploaded.
           </p>
         </div>
-        <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6 text-muted">
+        <ContentCard>
           <p>
             Resumintly saves your resume in this browser&rsquo;s localStorage, on your device.
             Nothing in the app sends it anywhere.
@@ -37,7 +38,7 @@ export default function Privacy() {
             <li>No cookies are set.</li>
             <li>Fonts are served from this site, not loaded from a third party.</li>
           </ul>
-        </section>
+        </ContentCard>
         <nav aria-label="Site" className="flex flex-col justify-center gap-4 sm:flex-row">
           <Link
             href="/builder"
