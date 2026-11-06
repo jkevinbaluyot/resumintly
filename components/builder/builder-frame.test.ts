@@ -562,3 +562,42 @@ test("the delete dialog's Export & delete button is disabled", async () => {
   assert.equal(exportAndDelete.disabled, true, "Export & delete is enabled");
   await unmount();
 });
+
+// Clicks the header's Delete button, the one named by its aria-label (the dialog has its own Delete).
+const clickHeaderDelete = async (container: HTMLElement) => {
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+};
+
+test("clicking Delete opens the delete dialog as a modal, naming the resume's owner in bold", async () => {
+  // Only showModal() makes the page behind inert, so the dialog must open through it.
+  const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
+  const { container, type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  assert.equal(dialog.open, false, "the dialog was open before the click");
+  assert.equal(showModal.mock.callCount(), 0);
+
+  await clickHeaderDelete(container);
+  assert.equal(showModal.mock.callCount(), 1);
+  assert.equal(showModal.mock.calls[0].this, dialog, "showModal() opened another element");
+  assert.equal(dialog.open, true);
+  assert.equal(textOf(dialog.querySelector("h2")), "Delete this resume?");
+  assert.equal(textOf(dialog.querySelector("p strong")), "Jane Doe");
+  await unmount();
+});
+
+test("with a blank name, the delete dialog says your resume", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("   ");
+
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  assert.equal(dialog.querySelector("p strong"), null, "the body bolds an empty name");
+  assert.match(textOf(dialog.querySelector("p")), /^This permanently removes your resume from this browser\./);
+  await unmount();
+});
