@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
+import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
@@ -22,17 +24,24 @@ export function BuilderFrame() {
   const toolbar = previewToolbarFixture;
   const store = useResumeStoreApi();
   const clearResume = useResumeStore((state) => state.clearResume);
+  const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
   useBuilderPrintTitle();
 
-  /** Deletes the resume from this browser, after the user confirms. */
+  /** Asks before the resume is deleted. */
   function handleDelete() {
-    if (window.confirm("Delete your resume from this browser? This can't be undone.")) {
-      clearResume();
-    }
+    setDeleteOpen(true);
+  }
+
+  /** Deletes the resume from this browser, then goes to the landing page. */
+  function handleConfirmDelete() {
+    clearResume();
+    router.push("/");
   }
 
   /**
@@ -97,6 +106,14 @@ export function BuilderFrame() {
           </section>
         </main>
       </div>
+      <BuilderDeleteDialog
+        open={deleteOpen}
+        fullName={fullName}
+        onCancel={() => setDeleteOpen(false)}
+        onExportAndDelete={noop}
+        exportAndDeleteDisabled
+        onDelete={handleConfirmDelete}
+      />
     </div>
   );
 }

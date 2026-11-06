@@ -2,11 +2,12 @@ import { after, afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
-import { ResumeSchema } from "../../lib/resume-schema.ts";
-import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
+import { AUTOSAVE_DELAY_MS, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -20,10 +21,19 @@ const editorDir = join(componentsDir, "editor");
 Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() } });
 Object.assign(globalThis, { self: window, requestAnimationFrame: () => 0 });
 
+// jsdom has no showModal() or close(), so these stand in for the browser's.
+window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
+
 // The frame, every component it renders, the paginator its preview loads, the store provider and
 // the storage notice shown above the frame.
 const modules = await loadComponents([
-  ...["builder-frame", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  join(componentsDir, "confirm-dialog.tsx"),
+  ...["builder-frame", "builder-delete-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -93,14 +103,37 @@ const wait = async (ms: number) => {
   await settle();
 };
 
-// Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would.
+// The paths the frame sent the browser to through the App Router's router.
+const pushed: string[] = [];
+beforeEach(() => {
+  pushed.length = 0;
+});
+const router = {
+  push: (href: string) => void pushed.push(href),
+  replace: () => {},
+  back: () => {},
+  forward: () => {},
+  refresh: () => {},
+  prefetch: () => {},
+  bfcacheId: "test",
+};
+
+// Renders `element` inside the App Router's router, as the builder page is.
+const renderInRouter = (element: ReactElement) => render(createElement(AppRouterContext.Provider, { value: router }, element));
+
+// Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
+// and `fullName` and `resume` functions that read the full name and the whole resume from the store.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
+  let storedName: string | undefined;
+  let storedResume: ResumeState["resume"] | undefined;
   const Probe = () => {
     updateHeader = useResumeStore((state) => state.updateHeader);
+    storedName = useResumeStore((state) => state.resume.header.fullName);
+    storedResume = useResumeStore((state) => state.resume);
     return null;
   };
-  const rendered = await render(
+  const rendered = await renderInRouter(
     createElement(ResumeStoreProvider, null, createElement(StorageNotice), createElement(BuilderFrame), createElement(Probe)),
   );
   await settle();
@@ -109,7 +142,9 @@ async function renderFrame() {
     assert.ok(update, "the store is not ready");
     await act(async () => update({ fullName }));
   };
-  return { ...rendered, type };
+  const fullName = () => storedName;
+  const resume = () => storedResume;
+  return { ...rendered, type, fullName, resume };
 }
 
 // The toolbar's page counter, "Page n of N".
@@ -395,7 +430,7 @@ test("Export JSON does nothing until the saved resume is read back, then downloa
     }, []);
     return null;
   };
-  const { container, unmount } = await render(
+  const { container, unmount } = await renderInRouter(
     createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(ClickWhileLoading)),
   );
   await settle();
@@ -500,4 +535,193 @@ test("leaving the builder mid-print leaves a title set since printing began", as
   document.title = "Next route";
   await unmount();
   assert.equal(document.title, "Next route");
+});
+
+test("the header's Delete button doesn't ask through window.confirm, and leaves the resume in place", async () => {
+  const confirm = mock.method(window, "confirm", () => true);
+  const { container, type, fullName, unmount } = await renderFrame();
+  await type("Jane Doe");
+
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+  assert.equal(confirm.mock.callCount(), 0, "window.confirm was called");
+  assert.equal(fullName(), "Jane Doe", "the resume was cleared");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
+});
+
+test("the delete dialog's Export & delete button is disabled", async () => {
+  const { container, unmount } = await renderFrame();
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  const exportAndDelete = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
+  assert.ok(exportAndDelete, "the dialog has no Export & delete button");
+  assert.equal(exportAndDelete.disabled, true, "Export & delete is enabled");
+  await unmount();
+});
+
+// Clicks the header's Delete button, the one named by its aria-label (the dialog has its own Delete).
+const clickHeaderDelete = async (container: HTMLElement) => {
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+};
+
+test("clicking Delete opens the delete dialog as a modal, naming the resume's owner in bold", async () => {
+  // Only showModal() makes the page behind inert, so the dialog must open through it.
+  const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
+  const { container, type, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  assert.equal(dialog.open, false, "the dialog was open before the click");
+  assert.equal(showModal.mock.callCount(), 0);
+
+  await clickHeaderDelete(container);
+  assert.equal(showModal.mock.callCount(), 1);
+  assert.equal(showModal.mock.calls[0].this, dialog, "showModal() opened another element");
+  assert.equal(dialog.open, true);
+  assert.equal(textOf(dialog.querySelector("h2")), "Delete this resume?");
+  assert.equal(textOf(dialog.querySelector("p strong")), "Jane Doe");
+  await unmount();
+});
+
+test("the open delete dialog is announced as a dialog named Delete this resume?, described by its body", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Jane Doe");
+
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  // A native <dialog> has the dialog role; a role attribute would replace it.
+  assert.equal(dialog.getAttribute("role"), null, "the dialog overrides its native role");
+  const name = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+  assert.ok(name && dialog.contains(name), "the dialog's name isn't an element inside it");
+  assert.equal(textOf(name), "Delete this resume?");
+  const description = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+  assert.ok(description && dialog.contains(description), "the dialog's description isn't an element inside it");
+  assert.match(textOf(description), /^This permanently removes Jane Doe/);
+  await unmount();
+});
+
+test("with a blank name, the delete dialog says your resume", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("   ");
+
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  assert.equal(dialog.querySelector("p strong"), null, "the body bolds an empty name");
+  assert.match(textOf(dialog.querySelector("p")), /^This permanently removes your resume from this browser\./);
+  await unmount();
+});
+
+// Presses Escape in the open dialog as the browser does: a cancelable cancel event, then close()
+// unless a handler prevented it.
+const pressEscape = async (dialog: HTMLDialogElement) => {
+  await act(async () => {
+    if (dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }))) dialog.close();
+  });
+  await settle();
+};
+
+test("the delete dialog's Cancel closes it and leaves the resume and the page as they were", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const before = structuredClone(resume());
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const close = mock.method(window.HTMLDialogElement.prototype, "close");
+
+  const cancel = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Cancel");
+  assert.ok(cancel, "the dialog has no Cancel button");
+  await act(async () => cancel.click());
+  await settle();
+  // close() hands focus back to the header's Delete button, which opened the dialog.
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
+});
+
+test("Escape closes the delete dialog and leaves the resume and the page as they were", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const before = structuredClone(resume());
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const close = mock.method(window.HTMLDialogElement.prototype, "close");
+
+  await pressEscape(dialog);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
+});
+
+test("after Escape, Delete opens the delete dialog again", async () => {
+  const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
+  const { container, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  await pressEscape(dialog);
+  await clickHeaderDelete(container);
+  assert.equal(showModal.mock.callCount(), 2, "the dialog didn't open again");
+  assert.equal(dialog.open, true);
+  await unmount();
+});
+
+// The resume saved in storage, or null when nothing is saved.
+const savedResume = () => {
+  const raw = localStorage.getItem(RESUME_STORAGE_KEY);
+  return raw === null ? null : (JSON.parse(raw) as { state: { resume: unknown } }).state.resume;
+};
+
+test("the delete dialog's Delete removes the saved resume and its recovery copy, then goes to /", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  localStorage.setItem(RESUME_RECOVERY_KEY, "an earlier unreadable save");
+  // What storage held when the browser was sent away. Patched before the render, as
+  // useRouter() hands out a copy of the router.
+  const atPush: { saved: unknown; recovery: string | null }[] = [];
+  mock.method(router, "push", (href: string) => {
+    atPush.push({ saved: savedResume(), recovery: localStorage.getItem(RESUME_RECOVERY_KEY) });
+    pushed.push(href);
+  });
+  const { container, type, resume, unmount } = await renderFrame();
+  // Left to the autosave, which must not write it back after the delete.
+  await type("Jane Doe");
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
+  assert.ok(remove, "the dialog has no Delete button");
+  await act(async () => remove.click());
+  await settle();
+  const empty = createEmptyResume();
+  assert.deepEqual(pushed, ["/"]);
+  assert.deepEqual(resume(), empty, "the store still holds the old resume");
+  assert.equal(atPush.length, 1);
+  assert.deepEqual(atPush[0].saved, empty, "the browser left before the saved resume was replaced");
+  assert.equal(atPush[0].recovery, null, "the browser left before the recovery copy was removed");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), empty, "the old resume was saved back");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
+  await unmount();
 });

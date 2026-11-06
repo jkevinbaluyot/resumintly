@@ -6,10 +6,19 @@ import { deleteDialogBody } from "@/lib/delete-dialog-body";
 export type BuilderDeleteDialogProps = DeleteDialogData &
   DeleteDialogEvents & {
     open?: boolean;
+    /** Greys out Export & delete, for while the export it needs isn't available. */
+    exportAndDeleteDisabled?: boolean;
   };
 
 /** Asks before the resume is deleted, naming whose it is, and offers to export it first. */
-export function BuilderDeleteDialog({ fullName, open, onCancel, onExportAndDelete, onDelete }: BuilderDeleteDialogProps) {
+export function BuilderDeleteDialog({
+  fullName,
+  open,
+  exportAndDeleteDisabled = false,
+  onCancel,
+  onExportAndDelete,
+  onDelete,
+}: BuilderDeleteDialogProps) {
   const { before, name, after } = deleteDialogBody(fullName);
   return (
     <ConfirmDialog
@@ -20,7 +29,12 @@ export function BuilderDeleteDialog({ fullName, open, onCancel, onExportAndDelet
       onCancel={onCancel}
       actions={
         <>
-          <button type="button" onClick={onExportAndDelete} className={dialogSecondaryAction}>
+          <button
+            type="button"
+            onClick={onExportAndDelete}
+            disabled={exportAndDeleteDisabled}
+            className={dialogSecondaryAction}
+          >
             <ArrowDownToLine aria-hidden="true" className="size-3.5" />
             Export &amp; delete
           </button>

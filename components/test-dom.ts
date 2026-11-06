@@ -42,6 +42,8 @@ export const loadComponents = async (files: readonly string[]): Promise<Record<s
       .replace(/from "next\/dynamic"/g, 'from "next/dist/shared/lib/app-dynamic.js"')
       // Outside a router, the Pages Router link renders a plain <a>; the App Router one needs Next.js's RSC client.
       .replace(/from "next\/link"/g, 'from "next/link.js"')
+      // Node resolves only the file: the package has no exports map pointing next/navigation at it.
+      .replace(/from "next\/navigation"/g, 'from "next/navigation.js"')
       .replace(/from "@\/lib\/([\w/-]+)"/g, (_, name) => `from ${JSON.stringify(join(libDir, `${name}.ts`))}`);
     writeFileSync(join(dir, `${names[index]}.mjs`), rewritten);
   });

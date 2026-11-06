@@ -27,3 +27,5 @@ Tests use Node's built-in runner (`node:test` with `node:assert/strict`), run by
 - Every bug fix comes with a regression test that fails without the fix.
 - Test behaviour through public APIs and what the user sees, not internal state or implementation details.
 - No snapshot-only tests. A snapshot may support explicit assertions, never replace them.
+- Render a component that calls `useRouter()` inside `AppRouterContext.Provider` with a fake router (as `components/builder/builder-frame.test.ts` does), and mock `push` before rendering.
+  Why: without the provider `useRouter()` throws "invariant expected app router to be mounted", and it hands out a copy of the router, so a later mock is never called.
