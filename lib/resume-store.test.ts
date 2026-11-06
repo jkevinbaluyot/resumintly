@@ -176,3 +176,20 @@ test("item actions do not mutate the previous resume", () => {
   store.getState().updateHeader({ fullName: "Changed" });
   assert.deepEqual(before, snapshot);
 });
+
+test("startBlank resets to the empty resume but keeps the accent colour", () => {
+  const store = createResumeStore({ initialResume: resumeWithEducation(["a", "b"]) });
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  store.getState().updateSettings({
+    accentColor: "#1A2B3C",
+    sectionOrder: [...createEmptyResume().settings.sectionOrder].reverse(),
+  });
+
+  store.getState().startBlank();
+
+  const empty = createEmptyResume();
+  assert.deepEqual(store.getState().resume, {
+    ...empty,
+    settings: { ...empty.settings, accentColor: "#1A2B3C" },
+  });
+});
