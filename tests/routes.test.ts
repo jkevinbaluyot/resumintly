@@ -109,6 +109,13 @@ test("no file under app/ hard-codes the site URL, so pages can't bypass SITE_URL
   }
 });
 
+test("sitemap.xml lists exactly / and /privacy as absolute URLs on the configured site URL", () => {
+  const sitemapPath = join(outDir, "sitemap.xml");
+  assert.ok(existsSync(sitemapPath), "out/sitemap.xml is missing");
+  const locs = [...readFileSync(sitemapPath, "utf8").matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, url]) => url);
+  assert.deepEqual(locs, [SITE_URL, `${SITE_URL}/privacy`]);
+});
+
 test("the 404 page has no canonical URL", () => {
   const html = readFileSync(join(outDir, "404.html"), "utf8");
   assert.deepEqual(canonicalLinks(html), []);
