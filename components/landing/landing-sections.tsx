@@ -1,3 +1,4 @@
+import { ContentCard } from "@/components/content-card";
 import { LandingFaq } from "@/components/landing/landing-faq";
 import { LandingHarvardSection } from "@/components/landing/landing-harvard-section";
 import { LandingPrivacySection } from "@/components/landing/landing-privacy-section";
@@ -26,13 +27,10 @@ export function LandingSections() {
       </h2>
       <div className="grid gap-4 md:grid-cols-3">
         {features.map(({ heading, body }) => (
-          <section
-            key={heading}
-            className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-6 text-muted"
-          >
+          <ContentCard key={heading}>
             <h2 className="font-display text-2xl leading-tight text-foreground">{heading}</h2>
             <p>{body}</p>
-          </section>
+          </ContentCard>
         ))}
       </div>
       <LandingHarvardSection />
