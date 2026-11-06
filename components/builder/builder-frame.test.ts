@@ -122,13 +122,15 @@ const router = {
 const renderInRouter = (element: ReactElement) => render(createElement(AppRouterContext.Provider, { value: router }, element));
 
 // Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
-// and a `fullName` function that reads it from the store.
+// and `fullName` and `resume` functions that read the full name and the whole resume from the store.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
   let storedName: string | undefined;
+  let storedResume: ResumeState["resume"] | undefined;
   const Probe = () => {
     updateHeader = useResumeStore((state) => state.updateHeader);
     storedName = useResumeStore((state) => state.resume.header.fullName);
+    storedResume = useResumeStore((state) => state.resume);
     return null;
   };
   const rendered = await renderInRouter(
@@ -141,7 +143,8 @@ async function renderFrame() {
     await act(async () => update({ fullName }));
   };
   const fullName = () => storedName;
-  return { ...rendered, type, fullName };
+  const resume = () => storedResume;
+  return { ...rendered, type, fullName, resume };
 }
 
 // The toolbar's page counter, "Page n of N".
@@ -599,5 +602,66 @@ test("with a blank name, the delete dialog says your resume", async () => {
   assert.ok(dialog?.open, "the dialog didn't open");
   assert.equal(dialog.querySelector("p strong"), null, "the body bolds an empty name");
   assert.match(textOf(dialog.querySelector("p")), /^This permanently removes your resume from this browser\./);
+  await unmount();
+});
+
+// Presses Escape in the open dialog as the browser does: a cancelable cancel event, then close()
+// unless a handler prevented it.
+const pressEscape = async (dialog: HTMLDialogElement) => {
+  await act(async () => {
+    if (dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }))) dialog.close();
+  });
+  await settle();
+};
+
+test("the delete dialog's Cancel closes it and leaves the resume and the page as they were", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const before = structuredClone(resume());
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const close = mock.method(window.HTMLDialogElement.prototype, "close");
+
+  const cancel = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Cancel");
+  assert.ok(cancel, "the dialog has no Cancel button");
+  await act(async () => cancel.click());
+  await settle();
+  // close() hands focus back to the header's Delete button, which opened the dialog.
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
+});
+
+test("Escape closes the delete dialog and leaves the resume and the page as they were", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  const before = structuredClone(resume());
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const close = mock.method(window.HTMLDialogElement.prototype, "close");
+
+  await pressEscape(dialog);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+  await unmount();
+});
+
+test("after Escape, Delete opens the delete dialog again", async () => {
+  const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
+  const { container, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  await pressEscape(dialog);
+  await clickHeaderDelete(container);
+  assert.equal(showModal.mock.callCount(), 2, "the dialog didn't open again");
+  assert.equal(dialog.open, true);
   await unmount();
 });

@@ -41,6 +41,12 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
+      // Escape would close the dialog with `open` still true, so it couldn't open again; the
+      // parent closes it through onCancel instead.
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
       className="m-auto w-120 max-w-[calc(100vw-2rem)] rounded-3xl border border-border bg-surface p-7 text-foreground shadow-2xl backdrop:bg-ink/70 backdrop:backdrop-blur-xs print:hidden"
     >
       <span className="flex size-12 items-center justify-center rounded-2xl bg-danger-strong/20 text-danger">

@@ -100,6 +100,19 @@ test("the cancel button is on the left, the actions together on the right, and c
   await unmount();
 });
 
+test("Escape calls onCancel and leaves closing to the open prop", async () => {
+  let cancels = 0;
+  const { container, unmount } = await render(dialogElement({ onCancel: () => (cancels += 1) }));
+  const dialog = container.querySelector("dialog");
+  assert.ok(dialog, "no dialog");
+  // The browser fires cancel on Escape, then closes the dialog unless the event is prevented.
+  const escape = new window.Event("cancel", { cancelable: true });
+  await act(async () => dialog.dispatchEvent(escape));
+  assert.equal(cancels, 1);
+  assert.equal(escape.defaultPrevented, true, "the browser would close the dialog behind the open prop's back");
+  await unmount();
+});
+
 test("the heading is the dialog's accessible name", async () => {
   const { container, unmount } = await render(dialogElement());
   const dialog = container.querySelector("dialog");
