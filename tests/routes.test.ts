@@ -126,6 +126,13 @@ test("/ describes the app as a free schema.org WebApplication", () => {
   assert.equal(data.offers.priceCurrency, "USD");
 });
 
+test("/privacy and /builder carry no JSON-LD", () => {
+  for (const file of ["privacy.html", "builder.html"]) {
+    const scripts = jsonLdScripts(readFileSync(join(outDir, file), "utf8"));
+    assert.equal(scripts.length, 0, `out/${file} should have no JSON-LD <script>`);
+  }
+});
+
 test("the 404 page has no canonical URL", () => {
   const html = readFileSync(join(outDir, "404.html"), "utf8");
   assert.deepEqual(canonicalLinks(html), []);
