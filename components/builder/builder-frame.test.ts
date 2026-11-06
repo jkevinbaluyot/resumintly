@@ -6,8 +6,8 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
-import { ResumeSchema } from "../../lib/resume-schema.ts";
-import { RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
+import { AUTOSAVE_DELAY_MS, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -663,5 +663,47 @@ test("after Escape, Delete opens the delete dialog again", async () => {
   await clickHeaderDelete(container);
   assert.equal(showModal.mock.callCount(), 2, "the dialog didn't open again");
   assert.equal(dialog.open, true);
+  await unmount();
+});
+
+// The resume saved in storage, or null when nothing is saved.
+const savedResume = () => {
+  const raw = localStorage.getItem(RESUME_STORAGE_KEY);
+  return raw === null ? null : (JSON.parse(raw) as { state: { resume: unknown } }).state.resume;
+};
+
+test("the delete dialog's Delete removes the saved resume and its recovery copy, then goes to /", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  localStorage.setItem(RESUME_RECOVERY_KEY, "an earlier unreadable save");
+  // What storage held when the browser was sent away. Patched before the render, as
+  // useRouter() hands out a copy of the router.
+  const atPush: { saved: unknown; recovery: string | null }[] = [];
+  mock.method(router, "push", (href: string) => {
+    atPush.push({ saved: savedResume(), recovery: localStorage.getItem(RESUME_RECOVERY_KEY) });
+    pushed.push(href);
+  });
+  const { container, type, resume, unmount } = await renderFrame();
+  // Left to the autosave, which must not write it back after the delete.
+  await type("Jane Doe");
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
+  assert.ok(remove, "the dialog has no Delete button");
+  await act(async () => remove.click());
+  await settle();
+  const empty = createEmptyResume();
+  assert.deepEqual(pushed, ["/"]);
+  assert.deepEqual(resume(), empty, "the store still holds the old resume");
+  assert.equal(atPush.length, 1);
+  assert.deepEqual(atPush[0].saved, empty, "the browser left before the saved resume was replaced");
+  assert.equal(atPush[0].recovery, null, "the browser left before the recovery copy was removed");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), empty, "the old resume was saved back");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
   await unmount();
 });
