@@ -13,7 +13,7 @@ export function HarvardSection({ title, children, decorative = false }: HarvardS
 
   return (
     <section className="mt-[4.5mm] break-inside-avoid first:mt-0">
-      <Title className="mb-[2mm] border-b border-resume-accent pb-[0.6mm] font-display text-[10.5pt] leading-tight tracking-[0.06em] text-resume-accent uppercase break-after-avoid">
+      <Title data-section-title className="mb-[2mm] border-b border-resume-accent pb-[0.6mm] font-display text-[10.5pt] leading-tight tracking-[0.06em] text-resume-accent uppercase break-after-avoid">
         {title}
       </Title>
       {children}

@@ -6,6 +6,8 @@ import { exampleResume } from "@/lib/example-resume";
  * to fit the section at any width, without the paginator. It adds no headings or links to
  * the landing page, is hidden from screen readers and keyboard focus, and is left out of print.
  */
+// The sheet's size and margins match the builder's sheet (builder-resume-sheet.tsx), so the
+// sample lays out like the preview.
 export function LandingHarvardSample() {
   return (
     <div

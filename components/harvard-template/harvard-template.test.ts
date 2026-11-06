@@ -517,3 +517,20 @@ for (const decorative of [false, true]) {
     await unmount();
   });
 }
+
+// Paged.js continues a section that runs past a page in a copy of the <section> without its
+// title, so there no entry follows a title and every one keeps its top margin.
+test("in a section continued on the next page, no entry drops its top margin", async () => {
+  for (const decorative of [false, true]) {
+    const { container, unmount } = await renderTemplate(exampleResume, decorative);
+    const experience = [...container.querySelectorAll("section")].find(
+      (section) => section.firstElementChild?.textContent === "Experience",
+    );
+    assert.ok(experience, "the fixture has no Experience section");
+    experience.firstElementChild?.remove();
+    const entries = [...experience.querySelectorAll(":scope > .mt-\\[2\\.5mm\\]")];
+    assert.ok(entries.length > 1, "the fixture has too few experience entries to check");
+    assert.deepEqual(entries.map(followsTitle), entries.map(() => false), `decorative: ${decorative}`);
+    await unmount();
+  }
+});
