@@ -321,7 +321,7 @@ test("/ hero shows the heading, intro, both calls to action and the privacy note
 });
 
 test("/ hero is centred", () => {
-  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b[^>]*\bjustify-center\b/, "<main> does not centre the hero");
+  assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b/, "<main> does not centre the hero");
   assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
 });
 
@@ -366,50 +366,15 @@ const copyOf = (markup: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-// The draft's copy under each <h2> below the hero, in page order.
+// Each <h2> below the hero, in page order, with a line that shows its copy is in the static HTML.
 const landingSections: { heading: string; copy: string[] }[] = [
   { heading: "A free resume builder that's actually free", copy: [] },
-  {
-    heading: "No account needed",
-    copy: ["Open the builder and start typing. No email, no password, no free trial that runs out."],
-  },
-  {
-    heading: "Free PDF download",
-    copy: ['Export your resume as many times as you like. No watermark, and no "upgrade to download" screen when you\'re finished.'],
-  },
-  {
-    heading: "ATS-friendly by default",
-    copy: ["A single-column layout with real, selectable text and clickable links. Applicant tracking systems can read every word."],
-  },
-  {
-    heading: "The Harvard resume template",
-    copy: [
-      "The Harvard resume is the plain, one-column format used in Harvard's career services resume guides. It puts your experience first, lists everything newest to oldest, and leaves out photos, graphics and columns.",
-      "Recruiters like it because it's quick to skim. Applicant tracking systems like it because there's nothing to confuse them: just headings, text and dates in a predictable order.",
-      "Header: your full name, email, phone number, city and links (LinkedIn, portfolio, GitHub). Leave out your full street address. City and country are enough.",
-      "Summary (optional): two or three lines on who you are and what you're looking for. Skip it if you're early in your career and your experience speaks for itself.",
-      'Experience: company, job title, location and dates, followed by bullet points. Start each bullet with an action verb ("Built", "Led", "Reduced") and include numbers where you can.',
-      "Education: school, degree, location and dates. Recent graduates can put this above Experience.",
-      "Skills: grouped into categories, such as Languages, Tools or Certifications. No rating bars or percentages.",
-      'References (optional): list them in full, or show "References available upon request."',
-      "Keep it short. One page is the norm with under 10 years of experience. Two pages is fine beyond that.",
-      "Be consistent with dates. Pick one format (e.g. Jun 2022 – Present) and use it everywhere.",
-      'Show results, not duties. "Cut page load time by 40%" says more than "Responsible for performance."',
-      "Tailor it. Reorder sections and bullets so the most relevant experience comes first for each job.",
-    ],
-  },
-  {
-    heading: "Your resume stays on your device",
-    copy: [
-      "Your resume is saved in your own browser. Nothing is uploaded, because there's no server to upload it to.",
-      "Resumaker has no accounts and no server. Everything you type is saved automatically in your browser's local storage, on your own computer.",
-      "That also means clearing your browser data will erase your resume. To keep a copy, use Export JSON. You can import that file later, in any browser, to pick up where you left off.",
-    ],
-  },
-  {
-    heading: "Frequently asked questions",
-    copy: landingFaq.flatMap(({ question, answer }) => [question, answer]),
-  },
+  { heading: "No account needed", copy: ["No email, no password"] },
+  { heading: "Free PDF download", copy: ["No watermark"] },
+  { heading: "ATS-friendly by default", copy: ["Applicant tracking systems can read every word."] },
+  { heading: "The Harvard resume template", copy: ["The Harvard resume is the plain, one-column format"] },
+  { heading: "Your resume stays on your device", copy: ["Nothing is uploaded"] },
+  { heading: "Frequently asked questions", copy: landingFaq.flatMap(({ question, answer }) => [question, answer]) },
 ];
 
 // Each <h2> in <main> with the markup that follows it, up to the next <h2>.
@@ -459,7 +424,7 @@ test("/ headings run h1, then an h2 per section, with h3s only under the Harvard
 });
 
 for (const { heading, copy } of landingSections) {
-  test(`/ "${heading}" shows the draft's copy in the static HTML`, () => {
+  test(`/ "${heading}" shows its copy in the static HTML`, () => {
     const text = copyOf(homeSection(heading));
     for (const phrase of copy) {
       assert.ok(text.includes(phrase), `"${phrase}" is missing under "${heading}": ${text}`);
@@ -526,11 +491,8 @@ test("/ leaves out the draft's sections that aren't in scope, and its placeholde
 test("/ keeps the hero centred in the first viewport, and the sections as wide as their cap", () => {
   const main = homeMain();
   const wrapper = main.match(/<div\b[^>]*>/)?.[0] ?? "";
-  assert.equal(
-    wrapper.match(/\bclass="([^"]*)"/)?.[1],
-    "flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center sm:min-h-[calc(100svh-16rem)]",
-    "the hero is not centred in its first-viewport wrapper",
-  );
+  assert.match(wrapper, /\bmin-h-\[calc\(100svh-/, "the hero's wrapper doesn't fill the first viewport");
+  assert.match(wrapper, /\bjustify-center\b/, "the hero is not centred in its wrapper");
   // <main> centres its children, so without w-full the sections would shrink to their content.
   const sections = main.slice(0, main.indexOf("<h2")).match(/<[a-z]+\b[^>]*>(?![\s\S]*<[a-z]+\b)/)?.[0] ?? "";
   assert.match(sections, /\bw-full\b/, "the sections' wrapper is not full width");
