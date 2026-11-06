@@ -123,13 +123,16 @@ const router = {
 const renderInRouter = (element: ReactElement) => render(createElement(AppRouterContext.Provider, { value: router }, element));
 
 // Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
-// and `fullName` and `resume` functions that read the full name and the whole resume from the store.
+// and `fullName` and `resume` functions that read the full name and the whole resume from the store, and a `setSettings` function that
+// changes the resume's settings through the store.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
+  let updateSettings: ResumeState["updateSettings"] | undefined;
   let storedName: string | undefined;
   let storedResume: ResumeState["resume"] | undefined;
   const Probe = () => {
     updateHeader = useResumeStore((state) => state.updateHeader);
+    updateSettings = useResumeStore((state) => state.updateSettings);
     storedName = useResumeStore((state) => state.resume.header.fullName);
     storedResume = useResumeStore((state) => state.resume);
     return null;
@@ -143,9 +146,14 @@ async function renderFrame() {
     assert.ok(update, "the store is not ready");
     await act(async () => update({ fullName }));
   };
+  const setSettings = async (patch: Parameters<ResumeState["updateSettings"]>[0]) => {
+    const update = updateSettings;
+    assert.ok(update, "the store is not ready");
+    await act(async () => update(patch));
+  };
   const fullName = () => storedName;
   const resume = () => storedResume;
-  return { ...rendered, type, fullName, resume };
+  return { ...rendered, type, setSettings, fullName, resume };
 }
 
 // The toolbar's page counter, "Page n of N".
@@ -864,5 +872,52 @@ test("the delete dialog's Export & delete starts the download, then removes the 
   await wait(AUTOSAVE_DELAY_MS);
   assert.deepEqual(savedResume(), empty, "the old resume was saved back");
   assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
+  await unmount();
+});
+
+test("the file Export & delete downloads is the resume as edited, and passes the schema", async () => {
+  const { blobs } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  assert.equal(blobs.length, 1);
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.header.fullName, "Ada Lovelace");
+  await unmount();
+});
+
+test("Export & delete downloads nothing and keeps the resume when it doesn't pass the schema", async () => {
+  const { names } = captureDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  // The click handler's error reaches the window, as the dialog shows no error yet; kept here so
+  // jsdom doesn't print it.
+  const reported: unknown[] = [];
+  const onError = (event: ErrorEvent) => {
+    reported.push(event.error);
+    event.preventDefault();
+  };
+  window.addEventListener("error", onError);
+  const { container, type, setSettings, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await setSettings({ accentColor: "red" });
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume();
+  assert.ok(saved, "the edited resume wasn't saved");
+  await clickHeaderDelete(container);
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  window.removeEventListener("error", onError);
+  assert.deepEqual(names, [], "a file was downloaded");
+  assert.equal(push.mock.callCount(), 0, "the browser left the builder");
+  assert.equal(reported.length, 1, "the failed export wasn't reported");
+  assert.equal(resume()?.header.fullName, "Ada Lovelace", "the store's resume was cleared");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), saved, "the saved resume changed");
   await unmount();
 });

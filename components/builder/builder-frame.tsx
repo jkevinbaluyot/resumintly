@@ -13,7 +13,7 @@ import { useResumeStore, useResumeStoreApi, useResumeStoreHydrated, useStorageSt
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
-import { exportThenDelete } from "@/lib/export-then-delete";
+import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
 
@@ -63,7 +63,7 @@ export function BuilderFrame() {
    * the saved resume is read back, so the example resume is never exported in its place.
    */
   function handleExportAndDelete() {
-    exportThenDelete(() => downloadResume(store.getState().resume), handleConfirmDelete);
+    exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */

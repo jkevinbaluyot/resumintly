@@ -1,3 +1,6 @@
+import { downloadResume } from "./resume-export.ts";
+import { ResumeSchema, type Resume } from "./resume-schema.ts";
+
 /**
  * Runs `exportStep`, then `deleteStep` once the export has started. When the export throws,
  * nothing is deleted and the error is passed on, so the caller can say the export failed.
@@ -5,4 +8,19 @@
 export function exportThenDelete(exportStep: () => void, deleteStep: () => void): void {
   exportStep();
   deleteStep();
+}
+
+/**
+ * Downloads the resume only when it passes the schema, so the file can be imported again.
+ * Otherwise downloads nothing and throws, so the resume isn't deleted in favour of a file
+ * that can't bring it back.
+ */
+export function downloadValidResume(resume: Resume, download: (resume: Resume) => void = downloadResume): void {
+  const result = ResumeSchema.safeParse(resume);
+  if (!result.success) {
+    throw new Error("The resume doesn't pass the schema, so its export couldn't be imported again", {
+      cause: result.error,
+    });
+  }
+  download(result.data);
 }
