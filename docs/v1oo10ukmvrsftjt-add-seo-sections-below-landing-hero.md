@@ -27,6 +27,6 @@ base: main
 - The FAQ and privacy copy promise Import JSON, which is still a no-op until its ticket ships.
 - The draft marks "Harvard's career services resume guides" as unconfirmed.
 - "sign up" no longer appears in the page copy, so the metadata ticket has to carry that keyword.
-- The wrapper's `calc` repeats the header height and `<main>`'s padding. Change them together; a test pins the exact classes.
-- `components/landing/landing-sections.test.ts` checks colour classes with its own small parser, and it fails on `className={...}` in those files.
+- The hero wrapper's `calc` repeats the 4rem header height. Change them together.
+- `components/landing/landing-sections.test.ts` bans palette colours, arbitrary colours and inline styles by pattern. It does not check that a class is a real token.
 - The Lighthouse check and keyboard expansion were not run by hand.
