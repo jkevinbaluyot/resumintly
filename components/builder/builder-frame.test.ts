@@ -553,20 +553,6 @@ test("the header's Delete button doesn't ask through window.confirm, and leaves 
   await unmount();
 });
 
-test("the delete dialog's Export & delete button is disabled", async () => {
-  const { container, unmount } = await renderFrame();
-  const button = container.querySelector('button[aria-label="Delete resume"]');
-  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
-  await act(async () => button.click());
-  await settle();
-  const dialog = document.querySelector("dialog");
-  assert.ok(dialog, "no dialog was rendered");
-  const exportAndDelete = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
-  assert.ok(exportAndDelete, "the dialog has no Export & delete button");
-  assert.equal(exportAndDelete.disabled, true, "Export & delete is enabled");
-  await unmount();
-});
-
 // Clicks the header's Delete button, the one named by its aria-label (the dialog has its own Delete).
 const clickHeaderDelete = async (container: HTMLElement) => {
   const button = container.querySelector('button[aria-label="Delete resume"]');
@@ -574,6 +560,58 @@ const clickHeaderDelete = async (container: HTMLElement) => {
   await act(async () => button.click());
   await settle();
 };
+
+// The delete dialog's Export & delete button.
+const exportAndDeleteButton = () => {
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  const button = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
+  assert.ok(button, "the dialog has no Export & delete button");
+  return button;
+};
+
+test("the delete dialog's Export & delete downloads one .json file named as Export JSON names it", async () => {
+  const { blobs, names, hrefs } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+  assert.ok(document.querySelector("dialog")?.open, "the dialog didn't open");
+  assert.equal(names.length, 0, "a download started before the click");
+
+  const button = exportAndDeleteButton();
+  assert.equal(button.disabled, false, "Export & delete is disabled");
+  await act(async () => button.click());
+  await settle();
+  assert.equal(names.length, 1);
+  assert.deepEqual(hrefs, ["blob:resume-1"], "the link doesn't point at the file");
+  assert.match(names[0], /^resume-Ada-Lovelace-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(blobs.length, 1);
+  assert.equal(blobs[0].type, "application/json");
+  await unmount();
+});
+
+test("the delete dialog's Export & delete is disabled until the saved resume is read back", async () => {
+  const resume = createExampleResume();
+  resume.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // sees the button while the store still holds the example resume.
+  let disabledWhileLoading: boolean | undefined;
+  const CheckWhileLoading = () => {
+    useLayoutEffect(() => {
+      disabledWhileLoading = exportAndDeleteButton().disabled;
+    }, []);
+    return null;
+  };
+  const { unmount } = await renderInRouter(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(CheckWhileLoading)),
+  );
+  await settle();
+  assert.equal(disabledWhileLoading, true, "Export & delete was enabled before the saved resume was read back");
+  assert.equal(exportAndDeleteButton().disabled, false, "Export & delete stayed disabled");
+  await unmount();
+});
 
 test("clicking Delete opens the delete dialog as a modal, naming the resume's owner in bold", async () => {
   // Only showModal() makes the page behind inert, so the dialog must open through it.

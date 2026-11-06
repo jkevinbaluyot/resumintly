@@ -9,10 +9,11 @@ import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-tool
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
-import { useResumeStore, useResumeStoreApi, useStorageStatus } from "@/components/resume-store-provider";
+import { useResumeStore, useResumeStoreApi, useResumeStoreHydrated, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
+import { exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
 
@@ -27,6 +28,7 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
+  const hydrated = useResumeStoreHydrated();
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
@@ -54,6 +56,14 @@ export function BuilderFrame() {
     if (store.persist.hasHydrated()) {
       downloadResume(store.getState().resume);
     }
+  }
+
+  /**
+   * Downloads the resume as JSON, then deletes it and goes to the landing page. Disabled until
+   * the saved resume is read back, so the example resume is never exported in its place.
+   */
+  function handleExportAndDelete() {
+    exportThenDelete(() => downloadResume(store.getState().resume), handleConfirmDelete);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
@@ -112,8 +122,8 @@ export function BuilderFrame() {
         open={deleteOpen}
         fullName={fullName}
         onCancel={() => setDeleteOpen(false)}
-        onExportAndDelete={noop}
-        exportAndDeleteDisabled
+        onExportAndDelete={handleExportAndDelete}
+        exportAndDeleteDisabled={!hydrated}
         onDelete={handleConfirmDelete}
       />
     </div>
