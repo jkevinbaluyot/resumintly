@@ -33,7 +33,7 @@ export type BuilderFrameEvents = {
 
 /** Dummy data for the builder frame until it is wired to the resume store. As in the design. */
 export const builderFrameFixture: BuilderFrameData = {
-  appName: "Resumaker",
+  appName: "Resumintly",
   activeSection: "experience",
 };
 

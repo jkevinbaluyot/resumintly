@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Resumaker
+# Resumintly
 
 A Resumake clone: a static, client-only resume builder with a form editor, a live A4 preview and PDF export. Resume data stays in the browser. The site is a static export served by Netlify static hosting, with no server or backend (details in `.claude/rules/nextjs.md`).
 

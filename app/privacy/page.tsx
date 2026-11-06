@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { PAGE_COPY } from "@/lib/site-metadata";
+
+export const metadata: Metadata = {
+  ...PAGE_COPY["/privacy"],
+  alternates: { canonical: "/privacy" },
+};
 
 export default function Privacy() {
   return (
@@ -17,7 +24,7 @@ export default function Privacy() {
         </div>
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6 text-muted">
           <p>
-            Resumaker saves your resume in this browser&rsquo;s localStorage, on your device.
+            Resumintly saves your resume in this browser&rsquo;s localStorage, on your device.
             Nothing in the app sends it anywhere.
           </p>
           <p>

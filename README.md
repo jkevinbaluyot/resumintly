@@ -1,6 +1,6 @@
-# Resumaker
+# Resumintly
 
-Resumaker is a resume builder. The app is a fully static [Next.js](https://nextjs.org)
+Resumintly is a resume builder. The app is a fully static [Next.js](https://nextjs.org)
 export: `next build` writes plain HTML, CSS and JS to `out/`, and Netlify serves those
 files. There is no server and there are no Netlify functions.
 

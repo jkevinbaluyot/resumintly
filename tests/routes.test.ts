@@ -2,14 +2,33 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SITE_URL } from "../lib/site-metadata.ts";
 
 const outDir = join(import.meta.dirname, "..", "out");
 
 // Netlify serves /foo from foo.html (pretty URLs), so each route needs its own HTML file.
 const routes = [
-  { path: "/", file: "index.html", indexable: true },
-  { path: "/builder", file: "builder.html", indexable: false },
-  { path: "/privacy", file: "privacy.html", indexable: true },
+  {
+    path: "/",
+    file: "index.html",
+    indexable: true,
+    title: "Free Resume Builder — No Sign-Up, No Watermark, ATS-Friendly PDF",
+    description: "Build a Harvard-style resume in your browser and export a clean A4 PDF. Free, with no sign-up and no watermark.",
+  },
+  {
+    path: "/builder",
+    file: "builder.html",
+    indexable: false,
+    title: "Resume Builder — Resumintly",
+    description: "Fill in a simple form, watch the live A4 preview and export your resume as a PDF. Everything stays in your browser.",
+  },
+  {
+    path: "/privacy",
+    file: "privacy.html",
+    indexable: true,
+    title: "Privacy — Resumintly",
+    description: "Your resume data stays in your browser and is never uploaded. No accounts, no analytics and no cookies.",
+  },
 ];
 
 for (const { path, file } of routes) {
@@ -20,9 +39,29 @@ for (const { path, file } of routes) {
     const html = readFileSync(htmlPath, "utf8");
     assert.match(html, /^<!DOCTYPE html>/i);
     assert.match(html, /<html lang="en"/);
-    assert.match(html, /<title>Resumaker<\/title>/);
   });
 }
+
+// The text of every <title> tag. The RSC payload holds no <title> tags.
+const titleTags = (html: string) => [...html.matchAll(/<title\b[^>]*>([^<]*)<\/title>/g)].map(([, text]) => text);
+
+// The content of every description meta tag, by attributes in any order. The RSC payload holds no <meta> tags.
+const descriptionMetas = (html: string) =>
+  (html.match(/<meta\b(?=[^>]*\sname="description")[^>]*>/g) ?? []).map((tag) => tag.match(/\scontent="([^"]*)"/)?.[1]);
+
+for (const { path, file, title, description } of routes) {
+  test(`${path} has its own title and description`, () => {
+    const html = readFileSync(join(outDir, file), "utf8");
+    assert.deepEqual(titleTags(html), [title]);
+    assert.deepEqual(descriptionMetas(html), [description]);
+  });
+}
+
+test("the built pages don't share a title or a description", () => {
+  const pages = routes.map(({ file }) => readFileSync(join(outDir, file), "utf8"));
+  assert.equal(new Set(pages.flatMap(titleTags)).size, routes.length);
+  assert.equal(new Set(pages.flatMap(descriptionMetas)).size, routes.length);
+});
 
 // Matches a robots meta tag by attributes, regardless of their order or how the tag is closed.
 const robotsMeta = (content: string) =>
@@ -47,6 +86,33 @@ for (const { path, file } of routes.filter((route) => route.indexable)) {
     );
   });
 }
+
+// Every canonical <link> tag, by attributes in any order. The RSC payload holds no <link> tags.
+const canonicalLinks = (html: string) => html.match(/<link\b(?=[^>]*\srel="canonical")[^>]*>/g) ?? [];
+
+for (const { path, file } of routes) {
+  test(`${path} has one canonical URL, on the configured site URL`, () => {
+    const links = canonicalLinks(readFileSync(join(outDir, file), "utf8"));
+    assert.equal(links.length, 1, `out/${file} should have exactly one canonical <link>`);
+    const expected = path === "/" ? SITE_URL : `${SITE_URL}${path}`;
+    assert.ok(links[0].includes(` href="${expected}"`), `${links[0]} does not point at ${expected}`);
+  });
+}
+
+test("no file under app/ hard-codes the site URL, so pages can't bypass SITE_URL", () => {
+  const appDir = join(import.meta.dirname, "..", "app");
+  const files = readdirSync(appDir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  assert.ok(files.length > 0, "found no files under app/");
+  for (const { parentPath, name } of files) {
+    const file = join(parentPath, name);
+    assert.ok(!readFileSync(file, "utf8").includes(SITE_URL), `${file} hard-codes ${SITE_URL}`);
+  }
+});
+
+test("the 404 page has no canonical URL", () => {
+  const html = readFileSync(join(outDir, "404.html"), "utf8");
+  assert.deepEqual(canonicalLinks(html), []);
+});
 
 // The server-rendered <main> element only, so checks don't pass on the inlined RSC payload.
 const pageHtml = (file: string) => readFileSync(join(outDir, file), "utf8");
@@ -160,7 +226,7 @@ test("/builder header shows its items left to right with their icons", () => {
   const header = builderHeader();
   const text = textOf(header);
   const order = [
-    "Resumaker",
+    "Resumintly",
     "by kevzz.dev",
     "Saved to this browser",
     "Delete",
@@ -279,8 +345,8 @@ test("/ renders the site header and footer as on /privacy", () => {
   const main = firstElement("index.html", mainPattern, "<main>", html);
   assert.equal(header, firstElement("privacy.html", headerPattern, "<header>", privacyHtml), "the header differs from /privacy");
   assert.equal(footer, firstElement("privacy.html", footerPattern, "<footer>", privacyHtml), "the footer differs from /privacy");
-  assert.match(textOf(header), /^Resumaker$/);
-  assert.match(textOf(footer), /^© \d{4} Resumaker GitHub Privacy Report an issue$/);
+  assert.match(textOf(header), /^Resumintly$/);
+  assert.match(textOf(footer), /^© \d{4} Resumintly GitHub Privacy Report an issue$/);
   assert.ok(html.indexOf(header) < html.indexOf(main), "the header should come before <main>");
   assert.ok(html.indexOf(main) < html.indexOf(footer), "the footer should come after <main>");
 });

@@ -109,6 +109,21 @@ test("a reload restores the last saved resume", async () => {
   assert.deepEqual(after.getState().resume, saved);
 });
 
+test('a resume already saved under the "resume" key still loads', async () => {
+  const local = createFakeStorage();
+  const saved = createEmptyResume();
+  saved.header.fullName = "Ada Lovelace";
+  saved.summary.text = "Mathematician.";
+  // Literal on purpose: browsers hold resumes under this key, so changing it would orphan them.
+  local.setItem("resume", JSON.stringify({ state: { resume: saved }, version: 1 }));
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  assert.deepEqual(store.getState().resume, saved);
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
+});
+
 test("rehydrating with nothing saved keeps the empty resume", async () => {
   const local = createFakeStorage();
   const store = createResumeStore({ storage: createResumeStorage(local) });
