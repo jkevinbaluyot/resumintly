@@ -822,3 +822,47 @@ test("when sessionStorage is blocked, the delete dialog's Delete still removes t
     Reflect.deleteProperty(globalThis, "sessionStorage");
   }
 });
+
+test("the delete dialog's Export & delete starts the download, then removes the saved resume, then goes to /", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  localStorage.setItem(RESUME_RECOVERY_KEY, "an earlier unreadable save");
+  // What storage held when the download started and when the browser was sent away, in that
+  // order. The link's click is replaced, as jsdom would try to navigate; push is patched before
+  // the render, as useRouter() hands out a copy of the router.
+  const steps: { step: string; saved: unknown; recovery: string | null }[] = [];
+  const record = (step: string) =>
+    steps.push({ step, saved: savedResume(), recovery: localStorage.getItem(RESUME_RECOVERY_KEY) });
+  mock.method(URL, "createObjectURL", () => "blob:resume-1");
+  mock.method(URL, "revokeObjectURL", () => {});
+  mock.method(window.HTMLAnchorElement.prototype, "click", () => record("download"));
+  mock.method(router, "push", (href: string) => {
+    record("push");
+    pushed.push(href);
+  });
+  const { container, resume, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  assert.ok(document.querySelector("dialog")?.open, "the dialog didn't open");
+
+  const button = exportAndDeleteButton();
+  await act(async () => button.click());
+  await settle();
+  const empty = createEmptyResume();
+  assert.deepEqual(
+    steps.map(({ step }) => step),
+    ["download", "push"],
+    "the download didn't start once, before the browser left",
+  );
+  assert.deepEqual(steps[0].saved, saved, "the saved resume was replaced before the download started");
+  assert.equal(steps[0].recovery, "an earlier unreadable save", "the recovery copy was removed before the download started");
+  assert.deepEqual(pushed, ["/"]);
+  assert.deepEqual(resume(), empty, "the store still holds the old resume");
+  assert.deepEqual(steps[1].saved, empty, "the browser left before the saved resume was replaced");
+  assert.equal(steps[1].recovery, null, "the browser left before the recovery copy was removed");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), empty, "the old resume was saved back");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
+  await unmount();
+});
