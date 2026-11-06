@@ -33,3 +33,17 @@ test("the landing page bundle does not include Paged.js", () => {
     assert.ok(!scriptText(src).includes(pagedJsMarker), `${src}, loaded by out/index.html, includes Paged.js`);
   }
 });
+
+// Ids @dnd-kit/core gives its screen reader help, which survive minification. dnd-kit isn't
+// installed yet, so no chunk has them and this passes trivially until the sortable sections
+// arrive; it then guards the landing page against importing them.
+const dndKitMarkers = ["DndDescribedBy", "DndLiveRegion"];
+
+test("the landing page bundle does not include dnd-kit", () => {
+  for (const src of scriptsOf("index.html")) {
+    const text = scriptText(src);
+    for (const marker of dndKitMarkers) {
+      assert.ok(!text.includes(marker), `${src}, loaded by out/index.html, includes dnd-kit (${marker})`);
+    }
+  }
+});
