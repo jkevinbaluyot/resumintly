@@ -593,6 +593,24 @@ test("clicking Delete opens the delete dialog as a modal, naming the resume's ow
   await unmount();
 });
 
+test("the open delete dialog is announced as a dialog named Delete this resume?, described by its body", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Jane Doe");
+
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  // A native <dialog> has the dialog role; a role attribute would replace it.
+  assert.equal(dialog.getAttribute("role"), null, "the dialog overrides its native role");
+  const name = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+  assert.ok(name && dialog.contains(name), "the dialog's name isn't an element inside it");
+  assert.equal(textOf(name), "Delete this resume?");
+  const description = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+  assert.ok(description && dialog.contains(description), "the dialog's description isn't an element inside it");
+  assert.match(textOf(description), /^This permanently removes Jane Doe/);
+  await unmount();
+});
+
 test("with a blank name, the delete dialog says your resume", async () => {
   const { container, type, unmount } = await renderFrame();
   await type("   ");
