@@ -6,6 +6,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
+import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -724,4 +725,62 @@ test("the delete dialog's Delete removes the saved resume and its recovery copy,
   assert.deepEqual(savedResume(), empty, "the old resume was saved back");
   assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
   await unmount();
+});
+
+// Clicks the header's Delete, then the open delete dialog's Delete, and lets what it starts settle.
+const confirmDelete = async (container: HTMLElement) => {
+  await clickHeaderDelete(container);
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
+  assert.ok(remove, "the dialog has no Delete button");
+  await act(async () => remove.click());
+  await settle();
+};
+
+test("the delete dialog's Delete leaves the landing page a one-time deleted notice before going to /", async () => {
+  // The test DOM gives the window a sessionStorage, but not the globals the frame reads.
+  const session = window.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: session });
+  // Whether the notice was set when the browser was sent away.
+  const atPush: boolean[] = [];
+  mock.method(router, "push", (href: string) => {
+    atPush.push(takeResumeDeleted(session));
+    pushed.push(href);
+  });
+  try {
+    const { container, unmount } = await renderFrame();
+    await confirmDelete(container);
+    assert.deepEqual(pushed, ["/"]);
+    assert.deepEqual(atPush, [true], "the browser left before the deleted notice was set");
+    await unmount();
+  } finally {
+    session.clear();
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+});
+
+test("when sessionStorage is blocked, the delete dialog's Delete still removes the saved resume and goes to /", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  let attempts = 0;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    get() {
+      attempts += 1;
+      throw new DOMException("Access denied", "SecurityError");
+    },
+  });
+  try {
+    const { container, resume, unmount } = await renderFrame();
+    await confirmDelete(container);
+    assert.ok(attempts > 0, "the delete never tried to set the deleted notice");
+    assert.deepEqual(pushed, ["/"]);
+    assert.deepEqual(resume(), createEmptyResume(), "the store still holds the old resume");
+    assert.deepEqual(savedResume(), createEmptyResume(), "the saved resume wasn't replaced");
+    await unmount();
+  } finally {
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
 });
