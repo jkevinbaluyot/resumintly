@@ -7,9 +7,9 @@ export default function Home() {
   return (
     <div className="flex flex-1 flex-col bg-dot-grid">
       <SiteHeader />
-      <main className="flex flex-1 flex-col items-center justify-center gap-16 px-4 py-16 sm:gap-24 sm:px-6 sm:py-24">
-        {/* The viewport less the 4rem header and <main>'s vertical padding, so the hero stays centred in it. */}
-        <div className="flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center sm:min-h-[calc(100svh-16rem)]">
+      <main className="flex flex-1 flex-col items-center px-4 pb-16 sm:px-6 sm:pb-24">
+        {/* The viewport less the 4rem header, so the hero stays centred in what's left of the first screen. */}
+        <div className="flex min-h-[calc(100svh-4rem)] w-full flex-col items-center justify-center py-16 sm:py-24">
           <LandingHero />
         </div>
         <LandingSections />
