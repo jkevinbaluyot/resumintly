@@ -28,3 +28,5 @@ The live preview must match the exported PDF.
 - Put `break-inside: avoid` on resume sections and entries so they don't split across pages.
 - Set `print-color-adjust: exact` on the resume root so backgrounds and accent colours print.
 - Load resume fonts with `next/font` (see `nextjs.md`) and expose them as `@theme` font tokens, so print and screen use the same font files.
+- In the resume template, don't style an element by its position in a `<section>` (`:first-child`, `section>…+&`). Key it on a marker such as the title's `data-section-title` (`[[data-section-title]+&]:mt-0`).
+  Why: Paged.js continues a long section on the next page in a copy of the `<section>` without its title, so position-based selectors then match the wrong entry.
