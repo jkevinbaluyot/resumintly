@@ -493,6 +493,14 @@ test("/ Harvard section shows the example resume after its intro, before its sub
   assert.doesNotMatch(sample, /<(?:h[1-6]|a)\b/, "the sample adds headings or links to the page");
 });
 
+test("/ Harvard sample resume is hidden from screen readers and keyboard focus", () => {
+  const section = homeSection("The Harvard resume template");
+  const sample = section.match(tagWith("div", 'class="[^"]*\\[zoom:0\\.29\\]'))?.[0];
+  assert.ok(sample, "the section has no scaled sample resume");
+  assert.match(sample, /\baria-hidden="true"/);
+  assert.match(sample, /\binert=""/);
+});
+
 test("/ privacy section opens with the private-by-design line and links to /privacy", () => {
   const section = homeSection("Your resume stays on your device");
   assert.match(

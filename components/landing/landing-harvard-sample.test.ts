@@ -44,3 +44,12 @@ test("the sample is one cropped A4 sheet, scaled down, and left out of print", a
   }
   await unmount();
 });
+
+// The sample is a picture of a resume, so screen readers skip it and keyboard focus can't enter it.
+test("the sample is hidden from assistive tech and can't take focus", async () => {
+  const { container, unmount } = await render(createElement(LandingHarvardSample));
+  const sheet = container.firstElementChild;
+  assert.equal(sheet?.getAttribute("aria-hidden"), "true");
+  assert.ok(sheet?.hasAttribute("inert"), "the sample is not inert");
+  await unmount();
+});
