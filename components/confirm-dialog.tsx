@@ -13,8 +13,8 @@ export type ConfirmDialogProps = {
 };
 
 const action = "inline-flex items-center gap-2 rounded-xl px-3.75 text-dialog-action";
-/** For a ghost button in `actions`, styled like the cancel button. */
-export const dialogSecondaryAction = `${action} h-9 border border-border font-semibold hover:border-subtle`;
+/** For a ghost button in `actions`, styled like the cancel button. Fades when disabled. */
+export const dialogSecondaryAction = `${action} h-9 border border-border font-semibold hover:border-subtle disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border`;
 /** For the button in `actions` that does the destructive thing. */
 export const dialogDangerAction = `${action} h-8.5 bg-danger-strong font-bold text-paper hover:bg-danger-hover`;
 

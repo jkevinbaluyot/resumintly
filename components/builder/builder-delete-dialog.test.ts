@@ -18,7 +18,7 @@ const modules = await loadComponents([
   join(import.meta.dirname, "builder-delete-dialog.tsx"),
 ]);
 const BuilderDeleteDialog = modules["builder-delete-dialog"].BuilderDeleteDialog as FunctionComponent<
-  DeleteDialogData & DeleteDialogEvents
+  DeleteDialogData & DeleteDialogEvents & { exportAndDeleteDisabled?: boolean }
 >;
 
 after(closeDom);
@@ -26,7 +26,11 @@ after(closeDom);
 const noop = () => {};
 
 // Renders the dialog with `data` and the given handlers (no-ops by default).
-const renderDialog = (data: DeleteDialogData, events: Partial<DeleteDialogEvents> = {}) =>
+const renderDialog = (
+  data: DeleteDialogData,
+  events: Partial<DeleteDialogEvents> = {},
+  exportAndDeleteDisabled?: boolean,
+) =>
   render(
     createElement(BuilderDeleteDialog, {
       ...data,
@@ -34,6 +38,7 @@ const renderDialog = (data: DeleteDialogData, events: Partial<DeleteDialogEvents
       onExportAndDelete: noop,
       onDelete: noop,
       ...events,
+      exportAndDeleteDisabled,
     }),
   );
 
@@ -126,6 +131,38 @@ test("each button calls its own handler prop", async () => {
   assert.deepEqual(calls, ["cancel", "export"]);
   await act(async () => remove.click());
   assert.deepEqual(calls, ["cancel", "export", "delete"]);
+  await unmount();
+});
+
+test("Export & delete is enabled unless exportAndDeleteDisabled is set", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  const [cancel, exportAndDelete, remove] = container.querySelectorAll("button");
+  assert.equal(exportAndDelete.disabled, false);
+  assert.equal(cancel.disabled, false);
+  assert.equal(remove.disabled, false);
+  await unmount();
+});
+
+test("with exportAndDeleteDisabled, Export & delete is disabled, looks it, and calls nothing", async () => {
+  const calls: string[] = [];
+  const { container, unmount } = await renderDialog(
+    deleteDialogFixture,
+    { onExportAndDelete: () => calls.push("export"), onDelete: () => calls.push("delete") },
+    true,
+  );
+  const buttons = [...container.querySelectorAll("button")];
+  assert.deepEqual(buttons.map(textOf), ["Cancel", "Export & delete", "Delete"]);
+  const [cancel, exportAndDelete, remove] = buttons;
+  assert.equal(exportAndDelete.disabled, true, "Export & delete isn't disabled");
+  assert.equal(cancel.disabled, false, "Cancel is disabled");
+  assert.equal(remove.disabled, false, "Delete is disabled");
+  assert.ok(exportAndDelete.classList.contains("disabled:opacity-50"), "Export & delete doesn't look disabled");
+  assert.ok(exportAndDelete.classList.contains("disabled:cursor-not-allowed"), "Export & delete's cursor doesn't say it is disabled");
+  assert.equal(exportAndDelete.className, cancel.className, "Export & delete isn't styled like Cancel");
+  await act(async () => exportAndDelete.click());
+  assert.deepEqual(calls, []);
+  await act(async () => remove.click());
+  assert.deepEqual(calls, ["delete"]);
   await unmount();
 });
 

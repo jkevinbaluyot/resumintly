@@ -111,6 +111,7 @@ export function BuilderFrame() {
         fullName={fullName}
         onCancel={() => setDeleteOpen(false)}
         onExportAndDelete={noop}
+        exportAndDeleteDisabled
         onDelete={handleConfirmDelete}
       />
     </div>

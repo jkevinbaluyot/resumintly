@@ -548,3 +548,17 @@ test("the header's Delete button doesn't ask through window.confirm, and leaves 
   assert.deepEqual(pushed, [], "the browser left the builder");
   await unmount();
 });
+
+test("the delete dialog's Export & delete button is disabled", async () => {
+  const { container, unmount } = await renderFrame();
+  const button = container.querySelector('button[aria-label="Delete resume"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
+  await act(async () => button.click());
+  await settle();
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  const exportAndDelete = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
+  assert.ok(exportAndDelete, "the dialog has no Export & delete button");
+  assert.equal(exportAndDelete.disabled, true, "Export & delete is enabled");
+  await unmount();
+});
