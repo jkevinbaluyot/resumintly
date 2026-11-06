@@ -109,6 +109,23 @@ test("no file under app/ hard-codes the site URL, so pages can't bypass SITE_URL
   }
 });
 
+// The body of every JSON-LD <script> tag. The RSC payload holds only an escaped copy, never the tag.
+const jsonLdScripts = (html: string) =>
+  [...html.matchAll(/<script\b(?=[^>]*\stype="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g)].map(
+    ([, body]) => body,
+  );
+
+test("/ describes the app as a free schema.org WebApplication", () => {
+  const scripts = jsonLdScripts(readFileSync(join(outDir, "index.html"), "utf8"));
+  assert.equal(scripts.length, 1, "out/index.html should have exactly one JSON-LD <script>");
+  const data = JSON.parse(scripts[0]);
+  assert.equal(data["@context"], "https://schema.org");
+  assert.equal(data["@type"], "WebApplication");
+  assert.equal(data.url, SITE_URL);
+  assert.equal(data.offers.price, 0);
+  assert.equal(data.offers.priceCurrency, "USD");
+});
+
 test("the 404 page has no canonical URL", () => {
   const html = readFileSync(join(outDir, "404.html"), "utf8");
   assert.deepEqual(canonicalLinks(html), []);
