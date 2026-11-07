@@ -141,6 +141,29 @@ test("the actions stay on the right when the row wraps", async () => {
   await unmount();
 });
 
+test("with no error, the dialog shows no alert", async () => {
+  const { container, unmount } = await render(dialogElement());
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  await unmount();
+});
+
+test("an error shows as an alert below the body and above the buttons, leaving the body the description", async () => {
+  const { container, unmount } = await render(dialogElement({ error: "It went wrong." }));
+  const dialog = container.querySelector("dialog");
+  const alert = container.querySelector('[role="alert"]');
+  const body = [...container.querySelectorAll("p")].find((p) => textOf(p) === "The body.");
+  const cancel = container.querySelector("button");
+  assert.ok(dialog && alert && body && cancel, "no dialog, alert, body or button");
+  assert.ok(dialog.contains(alert), "the alert isn't in the dialog");
+  assert.equal(textOf(alert), "It went wrong.");
+  assert.equal(body.contains(alert), false, "the alert is part of the body");
+  assert.ok(body.compareDocumentPosition(alert) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the alert is above the body");
+  assert.ok(alert.compareDocumentPosition(cancel) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the alert is below the buttons");
+  assert.ok(alert.classList.contains("text-danger"), "the alert isn't in the error colour");
+  assert.equal(dialog.getAttribute("aria-describedby"), body.id, "the description is no longer the body");
+  await unmount();
+});
+
 test("the dialog is hidden in print", async () => {
   const { container, unmount } = await render(dialogElement());
   assert.ok(container.querySelector("dialog")?.classList.contains("print:hidden"), "the dialog would print");

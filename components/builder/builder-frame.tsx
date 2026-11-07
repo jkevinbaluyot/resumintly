@@ -31,6 +31,8 @@ export function BuilderFrame() {
   const hydrated = useResumeStoreHydrated();
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Why Export & delete last failed, shown in the delete dialog until it is closed.
+  const [exportError, setExportError] = useState<string | undefined>(undefined);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
@@ -38,6 +40,7 @@ export function BuilderFrame() {
 
   /** Asks before the resume is deleted. */
   function handleDelete() {
+    setExportError(undefined);
     setDeleteOpen(true);
   }
 
@@ -63,7 +66,18 @@ export function BuilderFrame() {
    * the saved resume is read back, so the example resume is never exported in its place.
    */
   function handleExportAndDelete() {
-    exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete);
+    try {
+      exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete);
+    } catch {
+      // Nothing was deleted; the dialog stays open, saying so.
+      setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
+    }
+  }
+
+  /** Closes the delete dialog, dropping any error from a failed Export & delete. */
+  function handleCancelDelete() {
+    setDeleteOpen(false);
+    setExportError(undefined);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
@@ -121,9 +135,10 @@ export function BuilderFrame() {
       <BuilderDeleteDialog
         open={deleteOpen}
         fullName={fullName}
-        onCancel={() => setDeleteOpen(false)}
+        onCancel={handleCancelDelete}
         onExportAndDelete={handleExportAndDelete}
         exportAndDeleteDisabled={!hydrated}
+        error={exportError}
         onDelete={handleConfirmDelete}
       />
     </div>

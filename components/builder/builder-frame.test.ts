@@ -891,17 +891,14 @@ test("the file Export & delete downloads is the resume as edited, and passes the
   await unmount();
 });
 
+const EXPORT_ERROR = "Couldn't export your resume, so it wasn't deleted. Try again.";
+
+// The alert inside the delete dialog, or null when it shows none.
+const dialogAlert = () => document.querySelector('dialog [role="alert"]');
+
 test("Export & delete downloads nothing and keeps the resume when it doesn't pass the schema", async () => {
   const { names } = captureDownloads();
   const push = mock.method(router, "push", (href: string) => void pushed.push(href));
-  // The click handler's error reaches the window, as the dialog shows no error yet; kept here so
-  // jsdom doesn't print it.
-  const reported: unknown[] = [];
-  const onError = (event: ErrorEvent) => {
-    reported.push(event.error);
-    event.preventDefault();
-  };
-  window.addEventListener("error", onError);
   const { container, type, setSettings, resume, unmount } = await renderFrame();
   await type("Ada Lovelace");
   await setSettings({ accentColor: "red" });
@@ -912,12 +909,77 @@ test("Export & delete downloads nothing and keeps the resume when it doesn't pas
 
   await act(async () => exportAndDeleteButton().click());
   await settle();
-  window.removeEventListener("error", onError);
   assert.deepEqual(names, [], "a file was downloaded");
   assert.equal(push.mock.callCount(), 0, "the browser left the builder");
-  assert.equal(reported.length, 1, "the failed export wasn't reported");
+  assert.equal(document.querySelector("dialog")?.open, true, "the dialog closed");
+  assert.equal(textOf(dialogAlert()), EXPORT_ERROR);
   assert.equal(resume()?.header.fullName, "Ada Lovelace", "the store's resume was cleared");
   await wait(AUTOSAVE_DELAY_MS);
   assert.deepEqual(savedResume(), saved, "the saved resume changed");
   await unmount();
 });
+
+// Makes the download throw, as a browser that can't make a URL for the file would.
+const failDownloads = () =>
+  mock.method(URL, "createObjectURL", () => {
+    throw new Error("no URL for the file");
+  });
+
+test("when the export throws, Export & delete keeps the resume and the dialog open, and says so in the dialog", async () => {
+  failDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume();
+  assert.ok(saved, "the edited resume wasn't saved");
+  await clickHeaderDelete(container);
+  assert.equal(dialogAlert(), null, "the dialog shows an error before Export & delete was clicked");
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  assert.equal(push.mock.callCount(), 0, "the browser left the builder");
+  assert.equal(document.querySelector("dialog")?.open, true, "the dialog closed");
+  assert.equal(textOf(dialogAlert()), EXPORT_ERROR);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace", "the store's resume was cleared");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), saved, "the saved resume changed");
+  await unmount();
+});
+
+// Closes the open delete dialog with its Cancel button.
+const clickCancel = async () => {
+  const cancel = [...(document.querySelector("dialog")?.querySelectorAll("button") ?? [])].find(
+    (b) => textOf(b) === "Cancel",
+  );
+  assert.ok(cancel, "the dialog has no Cancel button");
+  await act(async () => cancel.click());
+  await settle();
+};
+
+// Closes the open delete dialog with Escape.
+const escapeDialog = async () => {
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  await pressEscape(dialog);
+};
+
+for (const [how, dismiss] of [
+  ["Cancel", clickCancel],
+  ["Escape", escapeDialog],
+] as const) {
+  test(`after a failed Export & delete, ${how} then Delete opens the dialog with no error`, async () => {
+    failDownloads();
+    const { container, unmount } = await renderFrame();
+    await clickHeaderDelete(container);
+    await act(async () => exportAndDeleteButton().click());
+    await settle();
+    assert.ok(dialogAlert(), "the failed export showed no error");
+
+    await dismiss();
+    await clickHeaderDelete(container);
+    assert.equal(document.querySelector("dialog")?.open, true, "the dialog didn't open again");
+    assert.equal(dialogAlert(), null, "the old error is still shown");
+    await unmount();
+  });
+}
