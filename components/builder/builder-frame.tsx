@@ -27,6 +27,7 @@ export function BuilderFrame() {
   const toolbar = previewToolbarFixture;
   const store = useResumeStoreApi();
   const clearResume = useResumeStore((state) => state.clearResume);
+  const startBlank = useResumeStore((state) => state.startBlank);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
   const hydrated = useResumeStoreHydrated();
@@ -57,6 +58,12 @@ export function BuilderFrame() {
     clearResume();
     markResumeDeleted();
     router.push("/");
+  }
+
+  /** Replaces the resume with a blank one, keeping its accent colour, and stays in the builder. */
+  function handleConfirmStartBlank() {
+    startBlank();
+    setStartBlankOpen(false);
   }
 
   /**
@@ -150,7 +157,7 @@ export function BuilderFrame() {
       <BuilderStartBlankDialog
         open={startBlankOpen}
         onCancel={() => setStartBlankOpen(false)}
-        onConfirm={() => setStartBlankOpen(false)}
+        onConfirm={handleConfirmStartBlank}
       />
     </div>
   );

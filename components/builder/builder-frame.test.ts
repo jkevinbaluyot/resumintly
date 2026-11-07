@@ -1056,3 +1056,40 @@ test("clicking Start blank opens a dialog named Start a blank resume?, saying th
   assert.equal(dialogNamed("Delete this resume?")?.open, false, "the delete dialog opened too");
   await unmount();
 });
+
+// The preview's resume sheets, each holding the accent colour as a CSS variable.
+const previewSheets = (container: HTMLElement) => {
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  return { preview, sheets: [...preview.querySelectorAll<HTMLElement>("[style*='--resume-accent']")] };
+};
+
+test("the start blank dialog's Start blank shows the empty resume in the preview, keeping the accent colour, and saves it", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  saved.settings.accentColor = "#7A1F1F";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  const { container, resume, unmount } = await renderFrame();
+  assert.match(textOf(previewSheets(container).preview), /Saved Name/, "the preview didn't show the saved resume");
+  await clickStartBlank(container);
+  const dialog = dialogNamed("Start a blank resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  const confirm = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Start blank");
+  assert.ok(confirm, "the dialog has no Start blank button");
+  await act(async () => confirm.click());
+  await settle();
+  const empty = createEmptyResume();
+  const blank = { ...empty, settings: { ...empty.settings, accentColor: "#7A1F1F" } };
+  assert.equal(dialog.open, false, "the dialog stayed open");
+  assert.deepEqual(resume(), blank, "the store doesn't hold the empty resume with the accent colour");
+  const { preview, sheets } = previewSheets(container);
+  assert.doesNotMatch(textOf(preview), /Saved Name/, "the preview still shows the old resume");
+  assert.ok(sheets.length > 0, "the preview shows no resume");
+  for (const sheet of sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), "#7A1F1F");
+  assert.deepEqual(pushed, [], "the browser left the builder");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), blank, "the empty resume wasn't saved");
+  await unmount();
+});
