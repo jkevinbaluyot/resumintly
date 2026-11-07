@@ -6,6 +6,7 @@ import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog"
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
+import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
@@ -36,6 +37,7 @@ export function BuilderFrame() {
   const leavingRef = useRef(false);
   // Why Export & delete last failed, shown in the delete dialog until it is closed.
   const [exportError, setExportError] = useState<string | undefined>(undefined);
+  const [startBlankOpen, setStartBlankOpen] = useState(false);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
@@ -98,7 +100,7 @@ export function BuilderFrame() {
         onImportJson={noop}
         onExportJson={handleExportJson}
         onExportPdf={handleExportPdf}
-        onStartBlank={noop}
+        onStartBlank={() => setStartBlankOpen(true)}
       />
       <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
@@ -144,6 +146,11 @@ export function BuilderFrame() {
         exportAndDeleteDisabled={!hydrated}
         error={exportError}
         onDelete={handleConfirmDelete}
+      />
+      <BuilderStartBlankDialog
+        open={startBlankOpen}
+        onCancel={() => setStartBlankOpen(false)}
+        onConfirm={() => setStartBlankOpen(false)}
       />
     </div>
   );

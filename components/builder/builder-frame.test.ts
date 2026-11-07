@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-start-blank-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -162,6 +162,10 @@ const counter = (container: HTMLElement) => {
   assert.ok(toolbar, "the frame has no preview toolbar");
   return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
 };
+
+// The dialog titled `title`; the frame renders one <dialog> per question it can ask.
+const dialogNamed = (title: string) =>
+  [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
 
 test("the Editor pane shows the Header card, with the design's values", async () => {
   const { container, unmount } = await renderFrame();
@@ -626,7 +630,7 @@ test("clicking Delete opens the delete dialog as a modal, naming the resume's ow
   const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
   const { container, type, unmount } = await renderFrame();
   await type("Jane Doe");
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog, "no dialog was rendered");
   assert.equal(dialog.open, false, "the dialog was open before the click");
   assert.equal(showModal.mock.callCount(), 0);
@@ -645,7 +649,7 @@ test("the open delete dialog is announced as a dialog named Delete this resume?,
   await type("Jane Doe");
 
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
   // A native <dialog> has the dialog role; a role attribute would replace it.
   assert.equal(dialog.getAttribute("role"), null, "the dialog overrides its native role");
@@ -663,7 +667,7 @@ test("with a blank name, the delete dialog says your resume", async () => {
   await type("   ");
 
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
   assert.equal(dialog.querySelector("p strong"), null, "the body bolds an empty name");
   assert.match(textOf(dialog.querySelector("p")), /^This permanently removes your resume from this browser\./);
@@ -684,7 +688,7 @@ test("the delete dialog's Cancel closes it and leaves the resume and the page as
   await type("Jane Doe");
   const before = structuredClone(resume());
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
   const close = mock.method(window.HTMLDialogElement.prototype, "close");
 
@@ -705,7 +709,7 @@ test("Escape closes the delete dialog and leaves the resume and the page as they
   await type("Jane Doe");
   const before = structuredClone(resume());
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
   const close = mock.method(window.HTMLDialogElement.prototype, "close");
 
@@ -721,7 +725,7 @@ test("after Escape, Delete opens the delete dialog again", async () => {
   const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
   const { container, unmount } = await renderFrame();
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
 
   await pressEscape(dialog);
@@ -753,7 +757,7 @@ test("the delete dialog's Delete removes the saved resume and its recovery copy,
   // Left to the autosave, which must not write it back after the delete.
   await type("Jane Doe");
   await clickHeaderDelete(container);
-  const dialog = document.querySelector("dialog");
+  const dialog = dialogNamed("Delete this resume?");
   assert.ok(dialog?.open, "the dialog didn't open");
 
   const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
@@ -1021,5 +1025,34 @@ test("a second click on the dialog's Delete before the page is left doesn't go t
   await settle();
   assert.equal(push.mock.callCount(), 1);
   assert.equal(document.querySelector("dialog")?.open, false, "the dialog stayed open while the page is left");
+  await unmount();
+});
+
+// Clicks Start blank in the header's More menu.
+const clickStartBlank = async (container: HTMLElement) => {
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Start blank");
+  assert.ok(button, "the header has no Start blank button");
+  await act(async () => button.click());
+  await settle();
+};
+
+test("clicking Start blank opens a dialog named Start a blank resume?, saying the resume will be cleared", async () => {
+  const showModal = mock.method(window.HTMLDialogElement.prototype, "showModal");
+  const { container, unmount } = await renderFrame();
+  const dialog = dialogNamed("Start a blank resume?");
+  assert.ok(dialog, "no Start a blank resume? dialog was rendered");
+  assert.equal(dialog.open, false, "the dialog was open before the click");
+
+  await clickStartBlank(container);
+  assert.equal(showModal.mock.callCount(), 1);
+  assert.equal(showModal.mock.calls[0].this, dialog, "showModal() opened another element");
+  assert.equal(dialog.open, true);
+  const name = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+  assert.ok(name && dialog.contains(name), "the dialog's name isn't an element inside it");
+  assert.equal(textOf(name), "Start a blank resume?");
+  const description = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+  assert.ok(description && dialog.contains(description), "the dialog's description isn't an element inside it");
+  assert.match(textOf(description), /^This clears the current resume from this browser/);
+  assert.equal(dialogNamed("Delete this resume?")?.open, false, "the delete dialog opened too");
   await unmount();
 });
