@@ -271,10 +271,10 @@ export function BuilderFrame() {
     let backupSaved = storage.saveBackup(previous);
     let importSaved = replaceForImport(pendingImport);
     if (!importSaved && backupSaved && editsSaved) {
-      // The backup may be what filled storage. A failed save leaves the saved resume in place, so the
-      // backup isn't the only copy: drop it and try saving the import again. If that save fails too,
-      // the backup wasn't what stopped it (storage blocked, or an unread value kept from being
-      // overwritten), so it is put back.
+      // The backup may be what filled storage: drop it and try saving the import again, even though
+      // `previous` is then kept only in memory (on a second import, the saved resume is the first
+      // import, not `previous`). If that save fails too, the backup wasn't what stopped it (storage
+      // blocked, or an unread value kept from being overwritten), so it is put back.
       storage.clearBackup();
       importSaved = storage.flush();
       backupSaved = importSaved ? false : storage.saveBackup(previous);
