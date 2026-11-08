@@ -44,7 +44,10 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * autosave does not lose it. Call it when that value cannot be restored.
    */
   keepForRecovery: () => void;
-  /** Whether the last read found a saved resume. False before any read, and after the resume is deleted. */
+  /**
+   * Whether the last read found a saved resume, or failed on a storage that exists (one may be there).
+   * False before any read, with no storage, and after the resume is deleted.
+   */
   hasSavedResume: () => boolean;
   /** Whether the last access to localStorage worked. */
   getStatus: () => StorageStatus;
@@ -260,7 +263,8 @@ export function createResumeStorage(
     saveBackup,
     clearBackup,
     keepForRecovery,
-    hasSavedResume: () => lastRead !== null,
+    // A value that exists but could not be read (the read threw) counts: it may be a saved resume.
+    hasSavedResume: () => lastRead !== null || (storage !== undefined && unreadName !== undefined),
     getStatus: () => status,
     subscribe: (listener) => {
       listeners.add(listener);
