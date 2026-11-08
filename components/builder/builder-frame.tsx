@@ -137,8 +137,10 @@ export function BuilderFrame() {
     undoLiveRef.current = undoable !== null;
   }, [undoable]);
   useEffect(() => {
+    // The import is saved first (this runs before the provider's own save on leaving), and the
+    // backup deleted only once it is: until then, it may be the only saved copy of the last edits.
     function clearLiveBackup() {
-      if (undoLiveRef.current) storage.clearBackup();
+      if (undoLiveRef.current && storage.flush()) storage.clearBackup();
     }
     window.addEventListener("pagehide", clearLiveBackup);
     return () => {

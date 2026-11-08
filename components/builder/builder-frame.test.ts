@@ -1805,3 +1805,20 @@ test("cancelling a second import's dialog starts the toast's 10 seconds again", 
   assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
   await unmount();
 });
+
+for (const [how, leave] of [
+  ["closing the tab", async () => act(async () => void window.dispatchEvent(new window.Event("pagehide")))],
+  ["leaving the builder", null],
+] as const) {
+  test(`${how} while an unsaved import shows its toast keeps the backup, the only saved copy of the last edits`, async () => {
+    const { container, type, resume, unmount } = await renderFrame();
+    failResumeSaves();
+    await type("Ada Lovelace");
+    const before = structuredClone(resume());
+    await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+    await clickReplaceImport();
+    if (leave) await leave();
+    await unmount();
+    assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the only saved copy of the edits was deleted");
+  });
+}
