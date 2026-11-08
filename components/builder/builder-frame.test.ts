@@ -1156,3 +1156,35 @@ test("after the start blank dialog's Start blank, focus is on More", async () =>
   assert.equal(document.activeElement, moreButton(container), "focus isn't on the More button");
   await unmount();
 });
+
+test("importing a file exported by the app shows its content in the store and the preview", async () => {
+  const { blobs } = captureDownloads();
+  const { container, type, resume, fullName, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickExportJson(container);
+  const exported = await blobs[0].text();
+  const expected = resume();
+
+  await type("Someone Else");
+  assert.ok(!textOf(container.querySelector('section[aria-label="Preview"]')).includes("Ada Lovelace"));
+
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][aria-label="Import JSON file"]');
+  assert.ok(input, "the frame has no import file input");
+  const picker = mock.method(window.HTMLInputElement.prototype, "click", () => {});
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON");
+  assert.ok(button, "the frame has no Import JSON button");
+  await act(async () => button.click());
+  assert.equal(picker.mock.callCount(), 1, "the button didn't open the file picker");
+
+  const file = new File([exported], "resume.json", { type: "application/json" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await settle();
+
+  assert.equal(fullName(), "Ada Lovelace");
+  assert.deepEqual(resume(), expected);
+  assert.ok(textOf(container.querySelector('section[aria-label="Preview"]')).includes("Ada Lovelace"));
+  await unmount();
+});

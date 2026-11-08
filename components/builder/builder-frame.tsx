@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
@@ -16,6 +16,7 @@ import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
+import { readResumeFile } from "@/lib/resume-import";
 import { saveStatus } from "@/lib/save-status";
 
 // No-op until later tickets wire each action.
@@ -28,6 +29,7 @@ export function BuilderFrame() {
   const store = useResumeStoreApi();
   const clearResume = useResumeStore((state) => state.clearResume);
   const startBlank = useResumeStore((state) => state.startBlank);
+  const replaceResume = useResumeStore((state) => state.replaceResume);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
   const hydrated = useResumeStoreHydrated();
@@ -44,6 +46,7 @@ export function BuilderFrame() {
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
+  const importInput = useRef<HTMLInputElement>(null);
   useBuilderPrintTitle();
 
   // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
@@ -107,6 +110,27 @@ export function BuilderFrame() {
     setDeleteOpen(false);
   }
 
+  /** Opens the file picker for a resume file. */
+  function handleImportJson() {
+    importInput.current?.click();
+  }
+
+  /**
+   * Reads the chosen file and, if it is a valid resume, replaces the current one. Does nothing until
+   * the saved resume is read back, as that read would overwrite the import.
+   */
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    // Cleared so that choosing the same file again still fires a change.
+    input.value = "";
+    if (!file || !store.persist.hasHydrated()) return;
+    const result = await readResumeFile(file);
+    if (result.ok) {
+      replaceResume(result.resume);
+    }
+  }
+
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
   function handleExportPdf() {
     window.print();
@@ -118,7 +142,7 @@ export function BuilderFrame() {
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}
         onDelete={handleDelete}
-        onImportJson={noop}
+        onImportJson={handleImportJson}
         onExportJson={handleExportJson}
         onExportPdf={handleExportPdf}
         onStartBlank={() => setStartBlankOpen(true)}
@@ -159,6 +183,14 @@ export function BuilderFrame() {
           </section>
         </main>
       </div>
+      <input
+        ref={importInput}
+        type="file"
+        accept=".json,application/json"
+        aria-label="Import JSON file"
+        className="hidden"
+        onChange={handleImportFile}
+      />
       <BuilderDeleteDialog
         open={deleteOpen}
         fullName={fullName}

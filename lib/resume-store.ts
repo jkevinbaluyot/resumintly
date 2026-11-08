@@ -44,6 +44,8 @@ export type ResumeState = {
    * Unlike `clearResume`, the recovery copy is kept.
    */
   startBlank: () => void;
+  /** Replaces the whole resume, e.g. with an imported one. Saved like any other edit. */
+  replaceResume: (resume: Resume) => void;
 };
 
 export type ResumeStoreOptions = {
@@ -69,6 +71,17 @@ function withItems<S extends ListSectionKey>(
 
 function isIndexOf(items: readonly unknown[], index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < items.length;
+}
+
+/**
+ * Brings a resume saved or exported under an older `schemaVersion` up to the current one. The
+ * single place future upgrades go; version 1 is current, so it changes nothing. Not to be confused
+ * with persist's store version (`RESUME_STORE_VERSION`).
+ */
+export function migrateResume(data: unknown, fromVersion: number): unknown {
+  // Upgrades for `fromVersion` below the current version go here.
+  void fromVersion;
+  return data;
 }
 
 export function createResumeStore(options: ResumeStoreOptions = {}) {
@@ -150,6 +163,8 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
             return { resume: withItems(state.resume, section, next) };
           }),
 
+        replaceResume: (resume) => set({ resume }),
+
         clearResume: () => {
           // Before the set: removing cancels a pending autosave of the old resume.
           void api.persist.clearStorage();
@@ -175,7 +190,19 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         partialize: (state): PersistedResume => ({ resume: state.resume }),
         // No older versions exist yet, and storage rejects newer ones.
         // Whatever is returned is validated in `merge`.
-        migrate: (persistedState: unknown): unknown => persistedState,
+        // `version` here is the store's, not the resume's `schemaVersion`, which is read from the data.
+        migrate: (persistedState: unknown): unknown => {
+          if (typeof persistedState !== "object" || persistedState === null || !("resume" in persistedState)) {
+            return persistedState;
+          }
+          const { resume } = persistedState;
+          const schemaVersion =
+            typeof resume === "object" && resume !== null && "schemaVersion" in resume ? resume.schemaVersion : undefined;
+          return {
+            ...persistedState,
+            resume: migrateResume(resume, typeof schemaVersion === "number" ? schemaVersion : 1),
+          };
+        },
         // Runs after `migrate`. Must not throw: a throw would leave the store never hydrated.
         merge: (persistedState, currentState) => {
           if (persistedState === undefined) {

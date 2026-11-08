@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResumeStore } from "./resume-store.ts";
+import { createResumeStore, migrateResume } from "./resume-store.ts";
 import { ResumeSchema, createEmptyResume } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
@@ -192,4 +192,17 @@ test("startBlank resets to the empty resume but keeps the accent colour", () => 
     ...empty,
     settings: { ...empty.settings, accentColor: "#1A2B3C" },
   });
+});
+
+test("replaceResume replaces the whole resume", () => {
+  const store = createResumeStore({ initialResume: resumeWithEducation(["a"]) });
+  const next = resumeWithEducation(["x", "y"]);
+  next.header.fullName = "Imported Person";
+  store.getState().replaceResume(next);
+  assert.deepEqual(store.getState().resume, next);
+});
+
+test("migrateResume returns a version 1 resume unchanged", () => {
+  const resume = resumeWithEducation(["a"]);
+  assert.equal(migrateResume(resume, 1), resume);
 });

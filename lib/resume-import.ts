@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RESUME_SCHEMA_VERSION, ResumeSchema } from "./resume-schema.ts";
+import { migrateResume } from "./resume-store.ts";
 import type { Resume } from "./resume-schema.ts";
 
 // An exported resume is a few KB, so a file over this size is not one.
@@ -30,9 +31,8 @@ export async function readResumeFile(file: File): Promise<ImportResult> {
   if (probe.data.schemaVersion > RESUME_SCHEMA_VERSION) {
     return { ok: false, error: "This file is from a newer version of Resumintly. Update the app and try again." };
   }
-  // Migration of older versions goes here, before validation: the schema only accepts
-  // the current version.
-  const parsed = ResumeSchema.safeParse(data);
+  // Migrate before validating: the schema only accepts the current version.
+  const parsed = ResumeSchema.safeParse(migrateResume(data, probe.data.schemaVersion));
   if (!parsed.success) {
     return { ok: false, error: describeIssue(parsed.error.issues[0], data) };
   }
