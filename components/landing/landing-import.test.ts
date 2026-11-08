@@ -94,7 +94,7 @@ test("a file that isn't JSON shows the friendly error and saves nothing", async 
   await unmount();
 });
 
-test("a file that isn't a resume names the problem, and a valid pick later clears nothing it shouldn't", async () => {
+test("a file that isn't a resume names the problem, and a later bad pick replaces the error", async () => {
   const { container, unmount } = await render(inRouter());
   await chooseFile(container, new File([JSON.stringify({ schemaVersion: 1, personal: 5 })], "resume.json"));
   assert.notEqual(textOf(alertOf(container)), "");

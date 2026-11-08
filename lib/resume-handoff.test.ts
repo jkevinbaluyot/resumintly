@@ -38,8 +38,8 @@ function withBlockedSessionStorage(body: () => void) {
     } else {
       Reflect.deleteProperty(globalThis, "sessionStorage");
     }
-}
   }
+}
 
 const resume = { ...createEmptyResume(), header: { ...createEmptyResume().header, fullName: "Ada Lovelace" } };
 
