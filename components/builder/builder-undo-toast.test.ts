@@ -8,6 +8,7 @@ const modules = await loadComponents([join(import.meta.dirname, "builder-undo-to
 const BuilderUndoToast = modules["builder-undo-toast"].BuilderUndoToast as FunctionComponent<{
   shown: boolean;
   backupSaved?: boolean;
+  importSaved?: boolean;
   onUndo: () => void;
   onPauseChange?: (paused: boolean) => void;
 }>;
@@ -15,7 +16,7 @@ const BuilderUndoToast = modules["builder-undo-toast"].BuilderUndoToast as Funct
 after(closeDom);
 
 test("the live region is there with no text while the toast is hidden", async () => {
-  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: false, backupSaved: true, onUndo: () => {} }));
+  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: false, backupSaved: true, importSaved: true, onUndo: () => {} }));
   const status = container.querySelector('[role="status"]');
   assert.ok(status, "no live region");
   assert.equal(textOf(status), "");
@@ -24,7 +25,7 @@ test("the live region is there with no text while the toast is hidden", async ()
 });
 
 test("shown, it says the resume was imported inside the live region, with Undo import outside it", async () => {
-  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {} }));
+  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: true, backupSaved: true, importSaved: true, onUndo: () => {} }));
   const status = container.querySelector('[role="status"]');
   assert.ok(status, "no live region");
   assert.ok(textOf(status).includes("Resume imported."));
@@ -35,7 +36,7 @@ test("shown, it says the resume was imported inside the live region, with Undo i
 
 test("the Undo import button calls onUndo", async () => {
   let calls = 0;
-  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => void (calls += 1) }));
+  const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: true, backupSaved: true, importSaved: true, onUndo: () => void (calls += 1) }));
   const button = container.querySelector("button");
   assert.ok(button, "no button");
   await act(async () => button.click());
@@ -45,7 +46,7 @@ test("the Undo import button calls onUndo", async () => {
 
 test("it says when the previous resume couldn't be backed up", async () => {
   const { container, unmount } = await render(
-    createElement(BuilderUndoToast, { shown: true, backupSaved: false, onUndo: () => {} }),
+    createElement(BuilderUndoToast, { shown: true, backupSaved: false, importSaved: true, onUndo: () => {} }),
   );
   const status = container.querySelector('[role="status"]');
   assert.ok(status, "no live region");
@@ -54,9 +55,19 @@ test("it says when the previous resume couldn't be backed up", async () => {
   await unmount();
 });
 
+test("it says when the imported resume couldn't be saved", async () => {
+  const { container, unmount } = await render(
+    createElement(BuilderUndoToast, { shown: true, backupSaved: true, importSaved: false, onUndo: () => {} }),
+  );
+  const status = container.querySelector('[role="status"]');
+  assert.ok(status, "no live region");
+  assert.ok(textOf(status).includes("Resume imported, but it couldn't be saved in this browser."));
+  await unmount();
+});
+
 test("with a backup saved, it doesn't warn", async () => {
   const { container, unmount } = await render(
-    createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {} }),
+    createElement(BuilderUndoToast, { shown: true, backupSaved: true, importSaved: true, onUndo: () => {} }),
   );
   assert.ok(!textOf(container).includes("couldn't be backed up"));
   await unmount();
@@ -65,7 +76,7 @@ test("with a backup saved, it doesn't warn", async () => {
 test("it reports a pause while focused or hovered, and its end once neither is", async () => {
   const calls: boolean[] = [];
   const { container, unmount } = await render(
-    createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {}, onPauseChange: (paused) => void calls.push(paused) }),
+    createElement(BuilderUndoToast, { shown: true, backupSaved: true, importSaved: true, onUndo: () => {}, onPauseChange: (paused) => void calls.push(paused) }),
   );
   const button = container.querySelector("button");
   const card = button?.parentElement;

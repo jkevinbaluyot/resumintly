@@ -39,6 +39,8 @@ type UndoableImport = {
   imported: Resume;
   /** Whether `previous` was written to localStorage. When it wasn't, the toast says so. */
   backupSaved: boolean;
+  /** Whether `imported` was saved to localStorage. When it wasn't, the toast says so. */
+  importSaved: boolean;
 };
 
 // No-op until later tickets wire each action.
@@ -258,16 +260,18 @@ export function BuilderFrame() {
     // one being replaced as last edited.
     storage.flush();
     let backupSaved = storage.saveBackup(previous);
-    if (!replaceForImport(pendingImport) && backupSaved) {
+    let importSaved = replaceForImport(pendingImport);
+    if (!importSaved && backupSaved) {
       // The backup may be what filled storage. A failed save leaves the saved resume in place, so the
       // backup isn't the only copy: drop it and try saving the import again. If that save fails too,
       // the backup wasn't what stopped it (storage blocked, or an unread value kept from being
       // overwritten), so it is put back.
       storage.clearBackup();
-      backupSaved = storage.flush() ? false : storage.saveBackup(previous);
+      importSaved = storage.flush();
+      backupSaved = importSaved ? false : storage.saveBackup(previous);
     }
     setToastPaused(false);
-    setUndoable({ previous, imported: pendingImport, backupSaved });
+    setUndoable({ previous, imported: pendingImport, backupSaved, importSaved });
     setPendingImport(null);
   }
 
@@ -383,6 +387,7 @@ export function BuilderFrame() {
         ref={toastRef}
         shown={undoable !== null}
         backupSaved={undoable?.backupSaved ?? true}
+        importSaved={undoable?.importSaved ?? true}
         onUndo={handleUndoImport}
         onPauseChange={setToastPaused}
       />

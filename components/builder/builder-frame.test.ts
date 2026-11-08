@@ -1627,6 +1627,7 @@ test("when the backup leaves no room to save the import, the backup is dropped a
   assert.deepEqual(savedResume(), imported, "the import wasn't saved");
   assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
   assert.ok(textOf(container).includes("Your previous resume couldn't be backed up"), "the toast didn't say so");
+  assert.ok(!textOf(container).includes("couldn't be saved"), "the toast said the saved import wasn't saved");
   await clickUndoImport(container);
   assert.deepEqual(resume(), before);
   await unmount();
@@ -1642,6 +1643,7 @@ test("when the import can't be saved even without the backup, the backup is kept
   await clickReplaceImport();
   assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the backup was dropped for nothing");
   assert.ok(!textOf(container).includes("couldn't be backed up"), "the toast warned though the backup was kept");
+  assert.ok(textOf(container).includes("Resume imported, but it couldn't be saved in this browser."), "the toast didn't say the import wasn't saved");
   await unmount();
 });
 
