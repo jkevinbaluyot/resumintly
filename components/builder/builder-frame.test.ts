@@ -1574,6 +1574,27 @@ test("an edit to the imported resume ends the Undo, so it can't be thrown away",
   await unmount();
 });
 
+test("leaving the builder while the toast shows ends the Undo and deletes the backup", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY));
+  await unmount();
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived the builder");
+});
+
+test("leaving the builder after an Undo that couldn't be saved keeps the backup", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  failResumeSaves();
+  await clickUndoImport(container);
+  await unmount();
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY), "the only saved copy was deleted");
+});
+
 test("when the restored resume can't be saved, Undo keeps the backup", async () => {
   const { container, type, resume, unmount } = await renderFrame();
   await type("Ada Lovelace");
