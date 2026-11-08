@@ -68,21 +68,20 @@ export function BuilderFrame() {
   }
 
   /**
-   * Downloads the resume as JSON, then deletes it and goes to the landing page. Disabled until
+   * Downloads the resume as JSON, then deletes it and goes to the landing page. Does nothing until
    * the saved resume is read back, so the example resume is never exported in its place.
    */
   function handleExportAndDelete() {
-    if (leavingRef.current) return;
+    if (leavingRef.current || !store.persist.hasHydrated()) return;
     if (!exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
       // Nothing was deleted; the dialog stays open, saying so.
       setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
     }
   }
 
-  /** Closes the delete dialog, dropping any error from a failed Export & delete. */
+  /** Closes the delete dialog. Any error is dropped when it next opens. */
   function handleCancelDelete() {
     setDeleteOpen(false);
-    setExportError(undefined);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
