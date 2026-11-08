@@ -1647,6 +1647,25 @@ test("when the import can't be saved even without the backup, the backup is kept
   await unmount();
 });
 
+test("when the last edits couldn't be saved, the backup is kept even if dropping it would save the import", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  // The edited resume doesn't fit, and the import fits only without the backup.
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (key === RESUME_STORAGE_KEY && (value.includes("Ada Lovelace") || this.getItem(RESUME_BACKUP_KEY) !== null)) {
+      throw new DOMException("full", "QuotaExceededError");
+    }
+    setItem.call(this, key, value);
+  });
+  await clickReplaceImport();
+  assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the only saved copy of the edits was dropped");
+  assert.ok(textOf(container).includes("couldn't be saved in this browser"), "the toast didn't say the import wasn't saved");
+  await unmount();
+});
+
 test("Export & import downloads the current resume first, then imports the file with a backup and the toast", async () => {
   mock.method(URL, "revokeObjectURL", () => {});
   const { container, type, resume, unmount } = await renderFrame();

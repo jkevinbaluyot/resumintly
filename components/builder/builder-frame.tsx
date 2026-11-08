@@ -257,11 +257,12 @@ export function BuilderFrame() {
     if (leavingRef.current || !pendingImport) return;
     const previous = undoable?.previous ?? store.getState().resume;
     // Save any pending edit first, so that if the import can't be saved, the saved resume is the
-    // one being replaced as last edited.
-    storage.flush();
+    // one being replaced as last edited. If that edit can't be saved, the backup is the only saved
+    // copy of it, so it is never dropped below.
+    const editsSaved = storage.flush();
     let backupSaved = storage.saveBackup(previous);
     let importSaved = replaceForImport(pendingImport);
-    if (!importSaved && backupSaved) {
+    if (!importSaved && backupSaved && editsSaved) {
       // The backup may be what filled storage. A failed save leaves the saved resume in place, so the
       // backup isn't the only copy: drop it and try saving the import again. If that save fails too,
       // the backup wasn't what stopped it (storage blocked, or an unread value kept from being
