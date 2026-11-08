@@ -18,7 +18,7 @@ import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
-import { saveResumeBackup } from "@/lib/resume-backup";
+import { clearResumeBackup, saveResumeBackup } from "@/lib/resume-backup";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
@@ -205,6 +205,18 @@ export function BuilderFrame() {
     setPendingImport(null);
   }
 
+  /**
+   * Puts back the resume the import replaced, from the in-memory copy so it works with blocked storage.
+   * The backup is cleared, as it now equals the resume. The toast goes, so focus moves to Import JSON.
+   */
+  function handleUndoImport() {
+    if (leavingRef.current || !replacedResume) return;
+    replaceResume(replacedResume);
+    clearResumeBackup();
+    focusImportButton();
+    setReplacedResume(null);
+  }
+
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
   function handleExportPdf() {
     window.print();
@@ -281,8 +293,7 @@ export function BuilderFrame() {
         onExportAndImport={handleExportAndImport}
         onReplace={handleReplaceImport}
       />
-      {/* AC "Undo" wires the restore; until then the button does nothing. */}
-      <BuilderUndoToast shown={replacedResume !== null} onUndo={noop} />
+      <BuilderUndoToast shown={replacedResume !== null} onUndo={handleUndoImport} />
       <BuilderStartBlankDialog
         open={startBlankOpen}
         onCancel={() => setStartBlankOpen(false)}
