@@ -4,6 +4,8 @@ import type { Resume } from "./resume-schema.ts";
 
 // An exported resume is a few KB, so a file over this size is not one.
 export const MAX_IMPORT_BYTES = 1024 * 1024;
+// The limit as shown to people, e.g. "1 MB".
+const MAX_IMPORT_SIZE = `${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} MB`;
 
 // Only the version is read here, to tell a newer file from a wrong one before the
 // full schema runs.
@@ -15,7 +17,7 @@ export type ImportResult = { ok: true; resume: Resume } | { ok: false; error: st
 // metadata, so a huge file is never read into memory or parsed.
 export async function readResumeFile(file: File): Promise<ImportResult> {
   if (file.size > MAX_IMPORT_BYTES) {
-    return { ok: false, error: "This file is larger than 1 MB, so it can't be a resume exported from this app." };
+    return { ok: false, error: `This file is larger than ${MAX_IMPORT_SIZE}, so it can't be a resume exported from this app.` };
   }
   let data: unknown;
   try {
@@ -30,8 +32,14 @@ export async function readResumeFile(file: File): Promise<ImportResult> {
   if (probe.data.schemaVersion > RESUME_SCHEMA_VERSION) {
     return { ok: false, error: "This file is from a newer version of Resumintly. Update the app and try again." };
   }
-  // Migrate before validating: the schema only accepts the current version.
-  const migrated = migrateResume(data, probe.data.schemaVersion);
+  // Migrate before validating: the schema only accepts the current version. A failed
+  // upgrade means the file is not a resume this app can read, so it is reported, not thrown.
+  let migrated: unknown;
+  try {
+    migrated = migrateResume(data, probe.data.schemaVersion);
+  } catch {
+    return { ok: false, error: "This file isn't a valid resume, so it couldn't be read." };
+  }
   const parsed = ResumeSchema.safeParse(migrated);
   if (!parsed.success) {
     // Issue paths point into the migrated data, so values are looked up there.
@@ -72,10 +80,17 @@ function valueAt(data: unknown, path: PropertyKey[]): unknown {
 // sets itself are kept; Zod's default wording is replaced.
 function describeIssue(issue: z.core.$ZodIssue, data: unknown): string {
   const prefix = "This file isn't a valid resume:";
-  const location = describeLocation(issue.path);
+  const parentPath = issue.path.slice(0, -1);
   if (issue.code === "custom" || (issue.code === "invalid_format" && issue.format === "regex")) {
-    return `${prefix} ${location}: ${issue.message}`;
+    // The schema's own message already names the field, so only where it sits is added.
+    const message = `${issue.message}.`;
+    return parentPath.length === 0 ? `${prefix} ${message}` : `${prefix} ${describeLocation(parentPath)}: ${message}`;
   }
+  // Ids never show in the editor, so a bad one is reported against its item.
+  if (issue.path.at(-1) === "id" && parentPath.length > 0) {
+    return `${prefix} ${describeLocation(parentPath)} is damaged.`;
+  }
+  const location = describeLocation(issue.path);
   if (issue.code === "invalid_type") {
     if (valueAt(data, issue.path) === undefined) return `${prefix} ${location} is missing.`;
     return `${prefix} ${location} should be ${EXPECTED_TYPE_WORDS[issue.expected] ?? "a different kind of value"}.`;

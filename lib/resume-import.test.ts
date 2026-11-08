@@ -131,16 +131,34 @@ test("a value the app doesn't know is reported in plain words", async () => {
   assert.equal(error, "This file isn't a valid resume: references › mode has a value this app doesn't know.");
 });
 
-test("the schema's own message is kept for a bad accent color", async () => {
+test("the schema's own message is kept for a bad accent color, without naming the field twice", async () => {
   const error = await importBroken([["settings", "accentColor"], "red"]);
-  assert.match(error, /settings › accent color/);
-  assert.match(error, /Accent color must be a hex color like #1A2B3C/);
+  assert.equal(error, "This file isn't a valid resume: settings: Accent color must be a hex color like #1A2B3C.");
 });
 
-test("an unsafe link URL is reported with the schema's message", async () => {
+test("the schema's own message is kept for a bad section order, without naming the field twice", async () => {
+  const error = await importBroken([["settings", "sectionOrder"], ["summary"]]);
+  assert.match(error, /^This file isn't a valid resume: settings: Section order must list each of /);
+  assert.doesNotMatch(error, /section order:/);
+});
+
+test("an unsafe link URL is reported with the schema's message and the link's position", async () => {
   const error = await importBroken([["header", "links"], [{ id: "a", url: "javascript:alert(1)" }]]);
-  assert.match(error, /header › links › item 1 › url/);
-  assert.match(error, /Link must be a web address/);
+  assert.equal(
+    error,
+    "This file isn't a valid resume: header › links › item 1: Link must be a web address (https://…) or a mailto: link.",
+  );
+});
+
+test("a missing or bad item id reports the item as damaged, without naming the id", async () => {
+  assert.equal(
+    await importBroken([["experience", "items", 1, "id"], undefined]),
+    "This file isn't a valid resume: experience › items › item 2 is damaged.",
+  );
+  assert.equal(
+    await importBroken([["header", "links"], [{ id: 7, url: "https://example.com" }]]),
+    "This file isn't a valid resume: header › links › item 1 is damaged.",
+  );
 });
 
 test("only the first problem is reported when there are two", async () => {
