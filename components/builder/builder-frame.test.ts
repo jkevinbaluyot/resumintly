@@ -1847,3 +1847,59 @@ test("when Undo can't save the restored resume, it says so, and a later save del
   assert.equal(alertText(container), null, "the message stayed after the resume was saved");
   await unmount();
 });
+
+// Sets document.visibilityState, as switching apps or tabs does, and fires visibilitychange.
+const setVisibility = async (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  await act(async () => void document.dispatchEvent(new window.Event("visibilitychange")));
+};
+
+test("hiding the page while the toast shows deletes the backup, which is written again when it is shown", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  try {
+    await type("Ada Lovelace");
+    const before = structuredClone(resume());
+    await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+    await clickReplaceImport();
+    await setVisibility("hidden");
+    // A tab killed while hidden fires no pagehide, so nothing else would delete it.
+    assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived the page being hidden");
+    await setVisibility("visible");
+    assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the backup wasn't written again");
+    assert.ok(!textOf(container).includes("couldn't be backed up"));
+    await clickUndoImport(container);
+    assert.deepEqual(resume(), before);
+  } finally {
+    delete (document as { visibilityState?: unknown }).visibilityState;
+    await unmount();
+  }
+});
+
+test("a page restored from the back/forward cache while the toast shows writes the backup again", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  await act(async () => void window.dispatchEvent(new window.Event("pagehide")));
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  await act(async () => void window.dispatchEvent(new window.Event("pageshow")));
+  assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the toast promises a backup that is gone");
+  await unmount();
+});
+
+test("when the backup can't be written again on return, the toast says so", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  await act(async () => void window.dispatchEvent(new window.Event("pagehide")));
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (key === RESUME_BACKUP_KEY) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+  await act(async () => void window.dispatchEvent(new window.Event("pageshow")));
+  assert.ok(textOf(container).includes("Your previous resume couldn't be backed up"), "the toast still promises a backup");
+  await unmount();
+});

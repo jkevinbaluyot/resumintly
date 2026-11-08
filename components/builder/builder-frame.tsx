@@ -135,19 +135,44 @@ export function BuilderFrame() {
   // unmounts nothing) ends the Undo too, which the timer and the subscription below can't do once
   // they are cleaned up or never run, so the backup is deleted here. A ref, as a cleanup keyed on
   // `undoable` would also run on a second import and delete its new backup.
-  const undoLiveRef = useRef(false);
+  const undoRef = useRef<UndoableImport | null>(null);
   useEffect(() => {
-    undoLiveRef.current = undoable !== null;
+    undoRef.current = undoable;
   }, [undoable]);
   useEffect(() => {
+    // Whether the backup of the Undo still offered was deleted when the page was hidden.
+    let stashed = false;
     // The import is saved first (this runs before the provider's own save on leaving), and the
     // backup deleted only once it is: until then, it may be the only saved copy of the last edits.
     function clearLiveBackup() {
-      if (undoLiveRef.current && storage.flush()) storage.clearBackup();
+      if (undoRef.current && storage.flush()) {
+        storage.clearBackup();
+        stashed = true;
+      }
+    }
+    // A hidden page may be killed (mobile browsers do so to backgrounded tabs) with no pagehide, and
+    // one put in the back/forward cache comes back with its toast. So the backup is deleted when the
+    // page is hidden, and written again if it is shown while the Undo is still offered.
+    function rewriteLiveBackup() {
+      const live = undoRef.current;
+      const wasStashed = stashed;
+      stashed = false;
+      if (!wasStashed || !live) return;
+      if (live.backupSaved && !storage.saveBackup(live.previous)) {
+        setUndoable((current) => (current === live ? { ...live, backupSaved: false } : current));
+      }
+    }
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") clearLiveBackup();
+      else rewriteLiveBackup();
     }
     window.addEventListener("pagehide", clearLiveBackup);
+    window.addEventListener("pageshow", rewriteLiveBackup);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       window.removeEventListener("pagehide", clearLiveBackup);
+      window.removeEventListener("pageshow", rewriteLiveBackup);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearLiveBackup();
     };
   }, [storage]);
