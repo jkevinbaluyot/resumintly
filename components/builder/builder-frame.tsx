@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
@@ -39,10 +39,24 @@ export function BuilderFrame() {
   // Why Export & delete last failed, shown in the delete dialog until it is closed.
   const [exportError, setExportError] = useState<string | undefined>(undefined);
   const [startBlankOpen, setStartBlankOpen] = useState(false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const startBlankWasOpen = useRef(false);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
   useBuilderPrintTitle();
+
+  // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
+  // then, so focus would fall to the page. Once the dialog has closed (the dialog's own effect runs
+  // first), move it to the More button that opens the menu.
+  useEffect(() => {
+    if (startBlankOpen) {
+      startBlankWasOpen.current = true;
+    } else if (startBlankWasOpen.current) {
+      startBlankWasOpen.current = false;
+      frameRef.current?.querySelector<HTMLElement>("header button[popovertarget]:not([popovertargetaction])")?.focus();
+    }
+  }, [startBlankOpen]);
 
   /** Asks before the resume is deleted. */
   function handleDelete() {
@@ -99,7 +113,7 @@ export function BuilderFrame() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col print:block">
+    <div ref={frameRef} className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}

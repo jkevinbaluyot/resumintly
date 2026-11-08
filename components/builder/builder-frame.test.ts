@@ -1093,3 +1093,66 @@ test("the start blank dialog's Start blank shows the empty resume in the preview
   assert.deepEqual(savedResume(), blank, "the empty resume wasn't saved");
   await unmount();
 });
+
+// The header's More button, which opens the menu holding Start blank.
+const moreButton = (container: HTMLElement) => {
+  const button = [...container.querySelectorAll("header button")].find((b) => textOf(b) === "More");
+  assert.ok(button, "the header has no More button");
+  return button;
+};
+
+test("the start blank dialog's Cancel closes it, leaves the resume and storage as they were, and focuses More", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  const savedBefore = localStorage.getItem(RESUME_STORAGE_KEY);
+  await clickStartBlank(container);
+  const dialog = dialogNamed("Start a blank resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  const cancel = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Cancel");
+  assert.ok(cancel, "the dialog has no Cancel button");
+  await act(async () => cancel.click());
+  await settle();
+  assert.equal(dialog.open, false);
+  // The menu item that opened the dialog is hidden with its menu, so close() can't focus it.
+  assert.equal(document.activeElement, moreButton(container), "focus isn't on the More button");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), savedBefore, "the saved resume changed");
+  await unmount();
+});
+
+test("Escape closes the start blank dialog, leaves the resume and storage as they were, and focuses More", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Jane Doe");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  const savedBefore = localStorage.getItem(RESUME_STORAGE_KEY);
+  await clickStartBlank(container);
+  const dialog = dialogNamed("Start a blank resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  await pressEscape(dialog);
+  assert.equal(dialog.open, false);
+  assert.equal(document.activeElement, moreButton(container), "focus isn't on the More button");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), savedBefore, "the saved resume changed");
+  await unmount();
+});
+
+test("after the start blank dialog's Start blank, focus is on More", async () => {
+  const { container, unmount } = await renderFrame();
+  await clickStartBlank(container);
+  const dialog = dialogNamed("Start a blank resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  const confirm = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Start blank");
+  assert.ok(confirm, "the dialog has no Start blank button");
+  await act(async () => confirm.click());
+  await settle();
+  assert.equal(document.activeElement, moreButton(container), "focus isn't on the More button");
+  await unmount();
+});
