@@ -427,6 +427,29 @@ test("after clearResume, a raw value that could not be copied to recovery is not
   });
 });
 
+test("startBlank saves the empty resume with the kept accent right away and keeps the recovery copy", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_RECOVERY_KEY, "older bad value");
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+  store.getState().updateSettings({ accentColor: "#1A2B3C" });
+  mock.timers.tick(500);
+
+  store.getState().updateSummary({ text: "Pending edit." });
+  store.getState().startBlank();
+
+  const empty = createEmptyResume();
+  const expected = { ...empty, settings: { ...empty.settings, accentColor: "#1A2B3C" } };
+  assert.deepEqual(store.getState().resume, expected);
+  assert.deepEqual(storedValue(local), { state: { resume: expected }, version: 1 });
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "older bad value");
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: expected }, version: 1 });
+
+  const reloaded = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+  await reloaded.persist.rehydrate();
+  assert.deepEqual(reloaded.getState().resume, expected);
+});
+
 test("clearResume without localStorage resets the resume without crashing", () => {
   const store = createResumeStore({ storage: createResumeStorage(undefined) });
   store.getState().updateHeader({ fullName: "Ada Lovelace" });

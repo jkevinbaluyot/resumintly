@@ -39,6 +39,11 @@ export type ResumeState = {
    * empty resume right away, so the next load opens it rather than the example.
    */
   clearResume: () => void;
+  /**
+   * Resets to the empty resume but keeps the current accent colour, then saves it right away.
+   * Unlike `clearResume`, the recovery copy is kept.
+   */
+  startBlank: () => void;
 };
 
 export type ResumeStoreOptions = {
@@ -150,6 +155,16 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           void api.persist.clearStorage();
           set({ resume: createEmptyResume() });
           // With no `resume` key the next load would open the example, so save the empty one now.
+          storage.flush();
+        },
+
+        startBlank: () => {
+          set((state) => {
+            const empty = createEmptyResume();
+            const { accentColor } = state.resume.settings;
+            return { resume: { ...empty, settings: { ...empty.settings, accentColor } } };
+          });
+          // Save now, replacing any pending autosave of the old resume.
           storage.flush();
         },
       }),

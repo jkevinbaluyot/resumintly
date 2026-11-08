@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
+import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
@@ -26,6 +27,7 @@ export function BuilderFrame() {
   const toolbar = previewToolbarFixture;
   const store = useResumeStoreApi();
   const clearResume = useResumeStore((state) => state.clearResume);
+  const startBlank = useResumeStore((state) => state.startBlank);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
   const hydrated = useResumeStoreHydrated();
@@ -36,10 +38,25 @@ export function BuilderFrame() {
   const leavingRef = useRef(false);
   // Why Export & delete last failed, shown in the delete dialog until it is closed.
   const [exportError, setExportError] = useState<string | undefined>(undefined);
+  const [startBlankOpen, setStartBlankOpen] = useState(false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const startBlankWasOpen = useRef(false);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
   useBuilderPrintTitle();
+
+  // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
+  // then, so focus would fall to the page. Once the dialog has closed (the dialog's own effect runs
+  // first), move it to the More button that opens the menu.
+  useEffect(() => {
+    if (startBlankOpen) {
+      startBlankWasOpen.current = true;
+    } else if (startBlankWasOpen.current) {
+      startBlankWasOpen.current = false;
+      frameRef.current?.querySelector<HTMLElement>("header button[popovertarget]:not([popovertargetaction])")?.focus();
+    }
+  }, [startBlankOpen]);
 
   /** Asks before the resume is deleted. */
   function handleDelete() {
@@ -55,6 +72,12 @@ export function BuilderFrame() {
     clearResume();
     markResumeDeleted();
     router.push("/");
+  }
+
+  /** Replaces the resume with a blank one, keeping its accent colour, and stays in the builder. */
+  function handleConfirmStartBlank() {
+    startBlank();
+    setStartBlankOpen(false);
   }
 
   /**
@@ -90,7 +113,7 @@ export function BuilderFrame() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col print:block">
+    <div ref={frameRef} className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}
@@ -98,7 +121,7 @@ export function BuilderFrame() {
         onImportJson={noop}
         onExportJson={handleExportJson}
         onExportPdf={handleExportPdf}
-        onStartBlank={noop}
+        onStartBlank={() => setStartBlankOpen(true)}
       />
       <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
@@ -144,6 +167,11 @@ export function BuilderFrame() {
         exportAndDeleteDisabled={!hydrated}
         error={exportError}
         onDelete={handleConfirmDelete}
+      />
+      <BuilderStartBlankDialog
+        open={startBlankOpen}
+        onCancel={() => setStartBlankOpen(false)}
+        onConfirm={handleConfirmStartBlank}
       />
     </div>
   );
