@@ -31,9 +31,11 @@ export async function readResumeFile(file: File): Promise<ImportResult> {
     return { ok: false, error: "This file is from a newer version of Resumintly. Update the app and try again." };
   }
   // Migrate before validating: the schema only accepts the current version.
-  const parsed = ResumeSchema.safeParse(migrateResume(data, probe.data.schemaVersion));
+  const migrated = migrateResume(data, probe.data.schemaVersion);
+  const parsed = ResumeSchema.safeParse(migrated);
   if (!parsed.success) {
-    return { ok: false, error: describeIssue(parsed.error.issues[0], data) };
+    // Issue paths point into the migrated data, so values are looked up there.
+    return { ok: false, error: describeIssue(parsed.error.issues[0], migrated) };
   }
   return { ok: true, resume: parsed.data };
 }
