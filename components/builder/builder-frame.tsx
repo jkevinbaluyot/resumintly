@@ -66,9 +66,7 @@ export function BuilderFrame() {
    * the saved resume is read back, so the example resume is never exported in its place.
    */
   function handleExportAndDelete() {
-    try {
-      exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete);
-    } catch {
+    if (!exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
       // Nothing was deleted; the dialog stays open, saying so.
       setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
     }
