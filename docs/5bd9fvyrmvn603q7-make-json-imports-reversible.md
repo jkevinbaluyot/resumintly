@@ -21,7 +21,7 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 - Replace flushes any pending edit, writes the backup, then saves the import. If that save fails while the backup was written, the backup may be what filled storage: it is dropped and the save retried, and the toast says no backup was kept. If the retry fails too, the backup wasn't the cause (storage blocked, or an unread value the storage won't overwrite), so it is written again and kept, and the toast says the import couldn't be saved (`importSaved` on `undoable`). The backup is never dropped when the pending edit couldn't be flushed first, as it is then the only saved copy of that edit. A failed save never overwrites the saved resume, so the previous one is still in the main key.
 - When the backup can't be written, the import still goes ahead and the toast adds that the previous resume couldn't be backed up (`backupSaved` on `undoable`).
 - An import made while the toast still shows keeps the first import's `previous`: Undo goes back to the resume from before the first import, and the 10 s restart.
-- The 10 s stop while the pointer is over the toast or focus is in it (`onPauseChange`), and start again in full once neither is.
+- The 10 s stop while the pointer is over the toast or focus is in it (`onPauseChange`), and start again in full once neither is. A second import doesn't reset the pause, as the pointer may still be on the toast.
 - Delete (`clearResume`, via the storage's `removeItem`) also removes `resume:backup`, so deleting leaves nothing behind.
 - The backup is written synchronously before the replace, because autosave is debounced 500 ms.
 - Only the builder applies imports. The landing page's import button is still unwired and gets no dialog.

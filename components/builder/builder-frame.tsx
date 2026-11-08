@@ -276,7 +276,8 @@ export function BuilderFrame() {
       importSaved = storage.flush();
       backupSaved = importSaved ? false : storage.saveBackup(previous);
     }
-    setToastPaused(false);
+    // The pause isn't reset: a toast already showing may still be hovered or focused, and a hidden
+    // one is never paused.
     setUndoable({ previous, imported: pendingImport, backupSaved, importSaved });
     setPendingImport(null);
   }

@@ -1549,6 +1549,21 @@ test("the pointer over the toast stops its 10 seconds", async () => {
   await unmount();
 });
 
+test("a second import while the pointer is over the toast keeps its 10 seconds stopped", async () => {
+  const { container, unmount } = await renderFrame();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  const card = undoImportButton(container)?.parentElement;
+  assert.ok(card);
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  // Imported from the keyboard, so the pointer stays on the toast.
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  await wait(30_000);
+  assert.ok(undoToastShown(container), "the toast went while hovered");
+  await unmount();
+});
+
 test("Start blank while the toast shows ends the Undo and deletes the backup", async () => {
   const { container, type, unmount } = await renderFrame();
   await type("Ada Lovelace");
