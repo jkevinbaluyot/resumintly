@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
+import { act, createElement, StrictMode, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
@@ -125,7 +125,7 @@ const renderInRouter = (element: ReactElement) => render(createElement(AppRouter
 // Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
 // and `fullName` and `resume` functions that read the full name and the whole resume from the store, and a `setSettings` function that
 // changes the resume's settings through the store.
-async function renderFrame() {
+async function renderFrame({ strict = false } = {}) {
   let updateHeader: ResumeState["updateHeader"] | undefined;
   let updateSettings: ResumeState["updateSettings"] | undefined;
   let storedName: string | undefined;
@@ -137,11 +137,10 @@ async function renderFrame() {
     storedResume = useResumeStore((state) => state.resume);
     return null;
   };
-  const rendered = await renderInRouter(
-    createElement(ResumeStoreProvider, null, createElement(StorageNotice), createElement(BuilderFrame), createElement(Probe)),
-  );
+  const page = createElement(ResumeStoreProvider, null, createElement(StorageNotice), createElement(BuilderFrame), createElement(Probe));
+  const rendered = await renderInRouter(strict ? createElement(StrictMode, null, page) : page);
   await settle();
-  const type = async (fullName: string) => {
+  const type =async (fullName: string) => {
     const update = updateHeader;
     assert.ok(update, "the store is not ready");
     await act(async () => update({ fullName }));
@@ -2018,4 +2017,37 @@ test("Replace on a landing-page import backs up the saved resume, and Undo impor
     assert.deepEqual(savedResume(), saved);
     await unmount();
   });
+});
+
+test("under StrictMode, a landing-page import over a saved resume opens the import dialog once and keeps the saved one", async () => {
+  const saved = namedResume("Ada Lovelace");
+  await withLandingImport(saved, namedResume("Grace Hopper"), async (session) => {
+    const { container, resume, unmount } = await renderFrame({ strict: true });
+    assert.ok(importDialog()?.open, "the import dialog didn't open");
+    assert.equal(document.querySelectorAll("dialog[open]").length, 1, "more than one dialog is open");
+    assert.deepEqual(resume(), saved);
+    assert.ok(previewText(container).includes("Ada Lovelace"));
+    assert.equal(session.getItem("resume:import"), null, "the hand-off wasn't taken");
+    await unmount();
+    assert.deepEqual(savedResume(), saved, "the saved resume changed");
+  });
+});
+
+test("under StrictMode, a landing-page import with no saved resume shows the handed resume", async () => {
+  const handed = namedResume("Grace Hopper");
+  const session = window.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: session });
+  session.setItem("resume:import", JSON.stringify(handed));
+  try {
+    assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null);
+    const { container, resume, unmount } = await renderFrame({ strict: true });
+    assert.deepEqual(resume(), handed);
+    assert.ok(previewText(container).includes("Grace Hopper"));
+    assert.equal(importDialog()?.open ?? false, false, "the import dialog opened");
+    assert.equal(session.getItem("resume:import"), null, "the hand-off wasn't taken");
+    await unmount();
+  } finally {
+    session.clear();
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
 });
