@@ -16,6 +16,7 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 - Export & import reuses Export & delete's helper: `exportThenDelete` became `exportThen` in `lib/export-then.ts` (renamed in its own refactor commit). It uses `downloadValidResume`, and a failed export aborts, writes no backup and shows an error in the dialog, which stays open.
 - Undo restores from an in-memory copy (`replacedResume`), not from storage, so it still works when localStorage is blocked or full. After an Undo the backup is cleared, since it now equals the current resume.
 - `replaceResume` saves right away (`storage.flush()`, like `startBlank`), so the restored resume is written before Undo clears the backup. Waiting for the 500 ms autosave let a crash in that window lose the original resume.
+- When `saveResumeBackup` fails, the import still goes ahead and the toast adds that the previous resume couldn't be backed up (`backupSaved` prop on `BuilderUndoToast`).
 - There is one backup slot; a second import overwrites it and restarts the 10 s timer.
 - Delete (`clearResume`, via the storage's `removeItem`) also removes `resume:backup`, so deleting leaves nothing behind. Start blank keeps it.
 - The backup is written synchronously before the replace, because autosave is debounced 500 ms.
@@ -31,7 +32,6 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 ## Watch out for
 
 - `resume:backup` is effectively write-only: nothing in the app reads it (`readResumeBackup` has no production caller), so after the 10 s or a reload it can't be restored from the UI. A later ticket that wants a "restore backup" option can use it.
-- `saveResumeBackup`'s return value is ignored, and its doc still says the caller reports a failed write; nothing tells the user when no stored backup could be kept.
 - Undo drops any edits made to the imported resume within the 10 s, and after Start blank it brings back the resume from before the import.
 - `focusImportButton` finds the Import JSON button by its visible text; renaming the label breaks focus return (the tests would catch it).
 - The test "Escape closes the import dialog like Cancel, and Replace can't then apply the dropped file" never clicks Replace.

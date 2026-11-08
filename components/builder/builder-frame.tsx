@@ -63,6 +63,8 @@ export function BuilderFrame() {
   // The resume the last import replaced, kept in memory so Undo works even if storage is blocked.
   // Set while the Undo import toast shows; null once it has gone.
   const [replacedResume, setReplacedResume] = useState<Resume | null>(null);
+  // Whether the last import's backup was written to localStorage. When it wasn't, the toast says so.
+  const [backupSaved, setBackupSaved] = useState(true);
   useBuilderPrintTitle();
 
   /** Puts focus on the header's Import JSON button. */
@@ -192,7 +194,7 @@ export function BuilderFrame() {
   function handleReplaceImport() {
     if (leavingRef.current || !pendingImport) return;
     const previous = store.getState().resume;
-    saveResumeBackup(previous);
+    setBackupSaved(saveResumeBackup(previous));
     setReplacedResume(previous);
     replaceResume(pendingImport);
     setPendingImport(null);
@@ -304,7 +306,7 @@ export function BuilderFrame() {
         onReplace={handleReplaceImport}
         error={importExportError}
       />
-      <BuilderUndoToast shown={replacedResume !== null} onUndo={handleUndoImport} />
+      <BuilderUndoToast shown={replacedResume !== null} backupSaved={backupSaved} onUndo={handleUndoImport} />
       <BuilderStartBlankDialog
         open={startBlankOpen}
         onCancel={() => setStartBlankOpen(false)}

@@ -1409,6 +1409,7 @@ test("Replace backs up the previous resume and shows the Undo import toast for 1
   const toast = [...container.querySelectorAll('[role="status"]')].find((s) => textOf(s).includes("Resume imported."));
   assert.ok(toast, "the toast isn't inside a live region");
   assert.ok([...toast.querySelectorAll("button")].some((b) => textOf(b) === "Undo import"));
+  assert.ok(!textOf(toast).includes("couldn't be backed up"), "the toast warned though the backup was written");
 
   await wait(9999);
   assert.ok(undoToastShown(container), "the toast went early");
@@ -1493,6 +1494,10 @@ test("Undo import works when the backup can't be written", async () => {
   });
   await clickReplaceImport();
   assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  assert.ok(
+    textOf(container).includes("Your previous resume couldn't be backed up"),
+    "the toast didn't say no backup was kept",
+  );
   await clickUndoImport(container);
   assert.deepEqual(resume(), before);
   assert.ok(previewText(container).includes("Ada Lovelace"));
