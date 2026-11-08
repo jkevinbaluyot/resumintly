@@ -1510,3 +1510,55 @@ test("Cancel in the import dialog writes no backup and shows no toast", async ()
   assert.ok(!undoToastShown(container));
   await unmount();
 });
+
+test("Export & import downloads the current resume first, then imports the file with a backup and the toast", async () => {
+  mock.method(URL, "revokeObjectURL", () => {});
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  // The store's resume when the download started, and the blob the download was made from.
+  const downloads: { resume: unknown }[] = [];
+  mock.method(window.HTMLAnchorElement.prototype, "click", () => void downloads.push({ resume: structuredClone(resume()) }));
+  const blobs: Blob[] = [];
+  mock.method(URL, "createObjectURL", (blob: Blob) => {
+    blobs.push(blob);
+    return "blob:resume-1";
+  });
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  assert.equal(downloads.length, 0, "a file was downloaded before Export & import");
+
+  await act(async () => importDialogButton("Export & import").click());
+  await settle();
+  assert.equal(downloads.length, 1, "the download didn't start once");
+  assert.deepEqual(downloads[0].resume, before, "the store changed before the download started");
+  assert.deepEqual(JSON.parse(await blobs[0].text()), before, "the file isn't the resume from before the import");
+  assert.deepEqual(resume(), imported);
+  assert.ok(previewText(container).includes("Grace Hopper"));
+  assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before);
+  assert.ok(undoToastShown(container), "the toast didn't show");
+  assert.equal(importDialog()?.open, false, "the dialog stayed open");
+  await unmount();
+});
+
+test("when the export throws, Export & import changes nothing, writes no backup and says so in the dialog", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  assert.equal(dialogAlert(), null, "the dialog shows an error before Export & import was clicked");
+  failDownloads();
+
+  await act(async () => importDialogButton("Export & import").click());
+  await settle();
+  assert.equal(importDialog()?.open, true, "the dialog closed");
+  assert.equal(textOf(dialogAlert()), "Couldn't export your resume, so the file wasn't imported. Try again.");
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.ok(previewText(container).includes("Ada Lovelace"), "the preview changed");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "a backup was written");
+  assert.ok(!undoToastShown(container), "the toast showed");
+  await unmount();
+});

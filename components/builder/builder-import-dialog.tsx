@@ -6,10 +6,12 @@ export type BuilderImportDialogProps = {
   onCancel: () => void;
   onExportAndImport: () => void;
   onReplace: () => void;
+  /** Shown below the body, for when Export & import couldn't export the resume. */
+  error?: string;
 };
 
 /** Asks before an imported file replaces the resume, and offers to export the current one first. */
-export function BuilderImportDialog({ open, onCancel, onExportAndImport, onReplace }: BuilderImportDialogProps) {
+export function BuilderImportDialog({ open, onCancel, onExportAndImport, onReplace, error }: BuilderImportDialogProps) {
   return (
     <ConfirmDialog
       open={open}
@@ -17,6 +19,7 @@ export function BuilderImportDialog({ open, onCancel, onExportAndImport, onRepla
       title="Replace your resume with this file?"
       cancelLabel="Cancel"
       onCancel={onCancel}
+      error={error}
       actions={
         <>
           <button type="button" onClick={onExportAndImport} className={dialogSecondaryAction}>

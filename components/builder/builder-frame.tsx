@@ -47,6 +47,8 @@ export function BuilderFrame() {
   const leavingRef = useRef(false);
   // Why Export & delete last failed, shown in the delete dialog until it is closed.
   const [exportError, setExportError] = useState<string | undefined>(undefined);
+  // Why Export & import last failed, shown in the import dialog until it is closed.
+  const [importExportError, setImportExportError] = useState<string | undefined>(undefined);
   const [startBlankOpen, setStartBlankOpen] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
   const startBlankWasOpen = useRef(false);
@@ -176,6 +178,7 @@ export function BuilderFrame() {
     // The resume was deleted while the file was read: importing it now would save it again.
     if (leavingRef.current) return;
     if (result.ok) {
+      setImportExportError(undefined);
       setPendingImport(result.resume);
     } else {
       setImportError(result.error);
@@ -195,9 +198,15 @@ export function BuilderFrame() {
     setPendingImport(null);
   }
 
-  /** For now replaces the resume like Replace; the export comes in a later change. */
+  /**
+   * Downloads the current resume as JSON, then replaces it like Replace (backup and Undo included).
+   * If the export fails nothing changes and the dialog stays open, saying so.
+   */
   function handleExportAndImport() {
-    handleReplaceImport();
+    if (leavingRef.current || !pendingImport || !store.persist.hasHydrated()) return;
+    if (!exportThen(() => downloadValidResume(store.getState().resume), handleReplaceImport)) {
+      setImportExportError("Couldn't export your resume, so the file wasn't imported. Try again.");
+    }
   }
 
   /** Drops the pending import and leaves the resume as it was. */
@@ -292,6 +301,7 @@ export function BuilderFrame() {
         onCancel={handleCancelImport}
         onExportAndImport={handleExportAndImport}
         onReplace={handleReplaceImport}
+        error={importExportError}
       />
       <BuilderUndoToast shown={replacedResume !== null} onUndo={handleUndoImport} />
       <BuilderStartBlankDialog
