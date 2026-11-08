@@ -1156,3 +1156,148 @@ test("after the start blank dialog's Start blank, focus is on More", async () =>
   assert.equal(document.activeElement, moreButton(container), "focus isn't on the More button");
   await unmount();
 });
+
+test("importing a file exported by the app shows its content in the store and the preview", async () => {
+  const { blobs } = captureDownloads();
+  const { container, type, resume, fullName, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickExportJson(container);
+  const exported = await blobs[0].text();
+  const expected = resume();
+
+  await type("Someone Else");
+  assert.ok(!textOf(container.querySelector('section[aria-label="Preview"]')).includes("Ada Lovelace"));
+
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][aria-label="Import JSON file"]');
+  assert.ok(input, "the frame has no import file input");
+  const picker = mock.method(window.HTMLInputElement.prototype, "click", () => {});
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON");
+  assert.ok(button, "the frame has no Import JSON button");
+  await act(async () => button.click());
+  assert.equal(picker.mock.callCount(), 1, "the button didn't open the file picker");
+
+  const file = new File([exported], "resume.json", { type: "application/json" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await settle();
+
+  assert.equal(fullName(), "Ada Lovelace");
+  assert.deepEqual(resume(), expected);
+  assert.ok(textOf(container.querySelector('section[aria-label="Preview"]')).includes("Ada Lovelace"));
+  await unmount();
+});
+
+// Chooses `file` in the frame's hidden import input, as the browser's picker would.
+const chooseFile = async (container: HTMLElement, file: File) => {
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][aria-label="Import JSON file"]');
+  assert.ok(input, "the frame has no import file input");
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await settle();
+};
+
+const alertText = (container: HTMLElement) => container.querySelector('[role="alert"]')?.textContent ?? null;
+const previewText = (container: HTMLElement) => textOf(container.querySelector('section[aria-label="Preview"]'));
+
+test("importing a file that isn't JSON shows a friendly alert and leaves the resume and preview alone", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  assert.equal(alertText(container), null, "an alert showed before any import");
+
+  await chooseFile(container, new File(["not json {"], "resume.json"));
+  assert.match(alertText(container) ?? "", /isn't valid JSON/);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.ok(previewText(container).includes("Ada Lovelace"), "the preview changed");
+  await unmount();
+});
+
+test("importing a file with the wrong shape names the problem, and a later valid import clears the alert", async () => {
+  const { container, type, fullName, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const invalid = createExampleResume();
+  (invalid.header as { fullName: unknown }).fullName = 42;
+
+  await chooseFile(container, new File([JSON.stringify(invalid)], "resume.json"));
+  assert.match(alertText(container) ?? "", /full name/i);
+  assert.equal(fullName(), "Ada Lovelace");
+
+  const valid = createExampleResume();
+  valid.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(valid)], "resume.json"));
+  assert.equal(alertText(container), null, "the alert stayed after a good import");
+  assert.equal(fullName(), "Grace Hopper");
+  await unmount();
+});
+
+test("importing a file from a newer schema version says so", async () => {
+  const { container, resume, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([JSON.stringify({ ...createExampleResume(), schemaVersion: 2 })], "resume.json"));
+  assert.match(alertText(container) ?? "", /newer version/);
+  assert.deepEqual(resume(), before, "the resume changed");
+  await unmount();
+});
+
+test("an import that finishes after the resume is deleted doesn't bring it back", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  // A slow file: its content arrives only when `finishRead` is called.
+  let finishRead: (text: string) => void = () => {};
+  const file = new File([""], "resume.json");
+  file.text = () => new Promise<string>((resolve) => (finishRead = resolve));
+  await chooseFile(container, file);
+
+  await clickHeaderDelete(container);
+  const dialog = dialogNamed("Delete this resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
+  assert.ok(remove, "the dialog has no Delete button");
+  await act(async () => remove.click());
+  await settle();
+  assert.deepEqual(pushed, ["/"]);
+
+  await act(async () => finishRead(JSON.stringify(imported)));
+  await settle();
+  await wait(AUTOSAVE_DELAY_MS);
+  const empty = createEmptyResume();
+  assert.deepEqual(resume(), empty, "the import replaced the deleted resume");
+  assert.deepEqual(savedResume(), empty, "the import was saved after the delete");
+  await unmount();
+});
+
+test("importing a file over 1 MB is refused with an alert, leaving the resume alone", async () => {
+  const { container, resume, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([new Uint8Array(1024 * 1024 + 1)], "resume.json"));
+  assert.match(alertText(container) ?? "", /1 MB/);
+  assert.deepEqual(resume(), before, "the resume changed");
+  await unmount();
+});
+
+test("the Import JSON button's markup doesn't change with an import error, and no alert shows without one", async () => {
+  const BuilderHeader = modules["builder-header"].BuilderHeader as FunctionComponent<Record<string, unknown>>;
+  const props = { appName: "Resumintly", saveStatus: "saved", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };
+  const importButton = (container: HTMLElement) => [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON")?.outerHTML;
+  const expected =
+    '<button type="button" class="inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium border border-border bg-surface hover:border-subtle"><svg';
+
+  const plain = await renderInRouter(createElement(BuilderHeader, props));
+  assert.ok(importButton(plain.container)?.startsWith(expected), "the Import JSON button's markup changed");
+  assert.equal(plain.container.querySelector('[role="alert"]'), null);
+  const without = importButton(plain.container);
+  await plain.unmount();
+
+  const failed = await renderInRouter(createElement(BuilderHeader, { ...props, importError: "Bad file" }));
+  assert.equal(importButton(failed.container), without);
+  assert.equal(alertText(failed.container), "Bad file");
+  await failed.unmount();
+});

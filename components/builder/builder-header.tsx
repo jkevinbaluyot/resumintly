@@ -9,6 +9,8 @@ export type BuilderHeaderProps = Pick<
 > & {
   appName: string;
   saveStatus: SaveStatus;
+  /** Why the last import failed, in plain words; null or absent when there is nothing to report. */
+  importError?: string | null;
 };
 
 const button = "inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium";
@@ -19,6 +21,7 @@ const menuItem = "flex w-full rounded-lg px-3 py-2 text-left hover:bg-background
 export function BuilderHeader({
   appName,
   saveStatus,
+  importError,
   onDelete,
   onImportJson,
   onExportJson,
@@ -39,6 +42,11 @@ export function BuilderHeader({
         </a>
       </div>
       <div className="flex items-center gap-3">
+        {importError ? (
+          <p role="alert" className="mr-2 text-sm text-danger">
+            {importError}
+          </p>
+        ) : null}
         {saveStatus === "saved" ? (
           <p className="mr-2 flex items-center gap-1.5 text-sm text-accent">
             <Check aria-hidden="true" className="size-4" />

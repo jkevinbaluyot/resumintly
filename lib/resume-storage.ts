@@ -6,7 +6,7 @@ import { ResumeSchema } from "./resume-schema.ts";
 export const RESUME_STORAGE_KEY = "resume";
 /** localStorage key holding the last saved value that could not be restored. */
 export const RESUME_RECOVERY_KEY = "resume:recovery";
-/** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. */
+/** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. Resume format upgrades go in `migrateResume` instead. */
 export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
 export const AUTOSAVE_DELAY_MS = 500;

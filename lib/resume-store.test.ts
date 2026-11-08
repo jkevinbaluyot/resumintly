@@ -193,3 +193,11 @@ test("startBlank resets to the empty resume but keeps the accent colour", () => 
     settings: { ...empty.settings, accentColor: "#1A2B3C" },
   });
 });
+
+test("replaceResume replaces the whole resume", () => {
+  const store = createResumeStore({ initialResume: resumeWithEducation(["a"]) });
+  const next = resumeWithEducation(["x", "y"]);
+  next.header.fullName = "Imported Person";
+  store.getState().replaceResume(next);
+  assert.deepEqual(store.getState().resume, next);
+});

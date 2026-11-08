@@ -8,6 +8,9 @@ export const SectionKeySchema = z.enum(SECTION_KEYS);
 export const TemplateKeySchema = z.enum(TEMPLATE_KEYS);
 export const ReferencesModeSchema = z.enum(REFERENCES_MODES);
 
+/** The resume format version this app reads and writes. */
+export const RESUME_SCHEMA_VERSION = 1;
+
 const DEFAULT_ACCENT_COLOR = "#000000";
 
 export const SettingsSchema = z.object({
@@ -113,7 +116,7 @@ export const ReferencesSchema = z.object({
 });
 
 export const ResumeSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(RESUME_SCHEMA_VERSION),
   settings: SettingsSchema,
   header: HeaderSchema,
   summary: SummarySchema,
@@ -137,13 +140,24 @@ export type Resume = z.infer<typeof ResumeSchema>;
 /** Shape accepted by `ResumeSchema.parse`, before defaults are applied. */
 export type ResumeInput = z.input<typeof ResumeSchema>;
 
+/**
+ * Brings a resume saved or exported under an older `schemaVersion` up to the current one. The
+ * single place future upgrades go; version 1 is current, so it changes nothing. Not to be confused
+ * with persist's store version (`RESUME_STORE_VERSION`).
+ */
+export function migrateResume(data: unknown, fromVersion: number): unknown {
+  // Upgrades for `fromVersion` below the current version go here.
+  void fromVersion;
+  return data;
+}
+
 export function createId(): string {
   return crypto.randomUUID();
 }
 
 export function createEmptyResume(): Resume {
   return {
-    schemaVersion: 1,
+    schemaVersion: RESUME_SCHEMA_VERSION,
     settings: {
       template: "harvard",
       accentColor: DEFAULT_ACCENT_COLOR,
