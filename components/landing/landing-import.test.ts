@@ -1,0 +1,91 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { act, createElement, type FunctionComponent } from "react";
+import { renderToString } from "react-dom/server";
+import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+
+const modules = await loadComponents([
+  join(import.meta.dirname, "landing-import.tsx"),
+  join(import.meta.dirname, "landing-import-button.tsx"),
+]);
+const LandingImport = modules["landing-import"].LandingImport as FunctionComponent;
+
+after(closeDom);
+
+// A Storage that records every write, installed as sessionStorage (Node has none).
+const writes: string[] = [];
+const recordingStorage = {
+  length: 0,
+  clear: () => void writes.push("clear"),
+  getItem: () => null,
+  key: () => null,
+  removeItem: (key: string) => void writes.push(`remove ${key}`),
+  setItem: (key: string) => void writes.push(`set ${key}`),
+} as Storage;
+Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+
+const alertOf = (container: Element) => {
+  const alert = container.querySelector('[role="alert"]');
+  assert.ok(alert, "no alert region");
+  return alert;
+};
+
+const inputOf = (container: Element) => {
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][aria-label="Import JSON file"]');
+  assert.ok(input, "no import file input");
+  return input;
+};
+
+const chooseFile = async (container: Element, file: File) => {
+  const input = inputOf(container);
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await act(async () => {});
+};
+
+test("the alert region is empty before a file is chosen, in the prerender too", async () => {
+  assert.match(renderToString(createElement(LandingImport)), /<p[^>]*role="alert"[^>]*><\/p>/);
+  const { container, unmount } = await render(createElement(LandingImport));
+  assert.equal(textOf(alertOf(container)), "");
+  await unmount();
+});
+
+test("the Import JSON button opens the file picker", async () => {
+  const { container, unmount } = await render(createElement(LandingImport));
+  const input = inputOf(container);
+  let clicks = 0;
+  input.addEventListener("click", () => clicks++);
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON");
+  assert.ok(button, "no Import JSON button");
+  await act(async () => button.click());
+  assert.equal(clicks, 1);
+  await unmount();
+});
+
+test("a file that isn't JSON shows the friendly error and saves nothing", async () => {
+  localStorage.clear();
+  writes.length = 0;
+  const { container, unmount } = await render(createElement(LandingImport));
+  const alert = alertOf(container);
+  await chooseFile(container, new File(["not json"], "resume.json"));
+  assert.equal(alertOf(container), alert, "the alert region was replaced, so the error isn't announced");
+  assert.equal(textOf(alert), "This file isn't valid JSON. Choose a resume file exported from this app.");
+  assert.equal(localStorage.length, 0, "something was saved to localStorage");
+  assert.deepEqual(writes, [], "something was written to sessionStorage");
+  assert.equal(inputOf(container).value, "");
+  await unmount();
+});
+
+test("a file that isn't a resume names the problem, and a valid pick later clears nothing it shouldn't", async () => {
+  const { container, unmount } = await render(createElement(LandingImport));
+  await chooseFile(container, new File([JSON.stringify({ schemaVersion: 1, personal: 5 })], "resume.json"));
+  assert.notEqual(textOf(alertOf(container)), "");
+  assert.equal(localStorage.length, 0);
+  assert.deepEqual(writes, []);
+  await chooseFile(container, new File(["still not json"], "again.json"));
+  assert.match(textOf(alertOf(container)), /valid JSON/);
+  await unmount();
+});
