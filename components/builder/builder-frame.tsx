@@ -91,6 +91,9 @@ export function BuilderFrame() {
   // taken for an edit that ends the Undo.
   const replacingRef = useRef(false);
   const importCountRef = useRef(0);
+  // Set when Undo put the previous resume back but couldn't save it. Its backup is then kept, as the
+  // only saved copy, until a later save of the resume works.
+  const [restoreUnsaved, setRestoreUnsaved] = useState(false);
   useBuilderPrintTitle();
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
@@ -148,6 +151,19 @@ export function BuilderFrame() {
       clearLiveBackup();
     };
   }, [storage]);
+
+  // Once a save works again, the restored resume (or a later edit of it) is saved, so the backup kept
+  // for it has no further use. Listened to synchronously, so that a save made by a new import is
+  // seen before that import writes its own backup.
+  useEffect(() => {
+    if (!restoreUnsaved) return;
+    return storage.subscribe(() => {
+      if (storage.getStatus() === "ok") {
+        storage.clearBackup();
+        setRestoreUnsaved(false);
+      }
+    });
+  }, [restoreUnsaved, storage]);
 
   // Any other change to the imported resume (an edit, Start blank, Delete) ends the Undo, which would
   // otherwise throw that change away without asking.
@@ -267,6 +283,8 @@ export function BuilderFrame() {
    */
   function handleReplaceImport() {
     if (leavingRef.current || !pendingImport) return;
+    // This import's backup replaces any kept for an earlier Undo.
+    setRestoreUnsaved(false);
     const previous = undoable?.previous ?? store.getState().resume;
     // Save any pending edit first, so that if the import can't be saved, the saved resume is the
     // one being replaced as last edited. If that edit can't be saved, the backup is the only saved
@@ -309,12 +327,15 @@ export function BuilderFrame() {
   /**
    * Puts back the resume the import replaced, from the in-memory copy so it works with blocked storage.
    * replaceResume saves it right away. Only if that save worked is the backup deleted: until then it is
-   * the only saved copy of the restored resume. The toast goes, so focus moves to Import JSON.
+   * the only saved copy of the restored resume, and the header says it wasn't saved. The toast goes,
+   * so focus moves to Import JSON.
    */
   function handleUndoImport() {
     if (leavingRef.current || !undoable) return;
     if (replaceForImport(undoable.previous)) {
       storage.clearBackup();
+    } else {
+      setRestoreUnsaved(true);
     }
     importButtonRef.current?.focus();
     closeUndoToast();
@@ -330,7 +351,9 @@ export function BuilderFrame() {
       <BuilderHeader
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}
-        importError={importError}
+        importError={
+          importError ?? (restoreUnsaved ? "Your previous resume is back, but it couldn't be saved in this browser." : null)
+        }
         importButtonRef={importButtonRef}
         onDelete={handleDelete}
         onImportJson={handleImportJson}

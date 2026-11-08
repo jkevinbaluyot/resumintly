@@ -1822,3 +1822,28 @@ for (const [how, leave] of [
     assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the only saved copy of the edits was deleted");
   });
 }
+
+test("when Undo can't save the restored resume, it says so, and a later save deletes the kept backup", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  let full = true;
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (full && key === RESUME_STORAGE_KEY) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+  await clickUndoImport(container);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace");
+  assert.equal(alertText(container), "Your previous resume is back, but it couldn't be saved in this browser.");
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY), "the only saved copy was deleted");
+
+  full = false;
+  await type("Ada King");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.equal((savedResume() as { header: { fullName: string } }).header.fullName, "Ada King");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived a save of the restored resume");
+  assert.equal(alertText(container), null, "the message stayed after the resume was saved");
+  await unmount();
+});
