@@ -38,7 +38,7 @@ export function LandingImport() {
         onChange={handleImportFile}
       />
       {/* Always rendered, so the error is announced when it arrives. */}
-      <p role="alert" className="max-w-sm text-sm text-danger empty:hidden">
+      <p role="alert" className="max-w-sm self-center sm:basis-full text-center text-sm text-danger empty:hidden">
         {importError}
       </p>
     </>

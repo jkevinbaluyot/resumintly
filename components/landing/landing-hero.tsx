@@ -18,7 +18,7 @@ export function LandingHero() {
         </p>
       </div>
       <div className="flex flex-col items-center gap-5">
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
           <LandingPrimaryLink href="/builder">
             <Plus aria-hidden="true" className="size-4" />
             Create new resume
