@@ -1770,3 +1770,38 @@ test("when the export throws, Export & import changes nothing, writes no backup 
   assert.ok(!undoToastShown(container), "the toast showed");
   await unmount();
 });
+
+test("the toast's 10 seconds stop while a second import's dialog is open, so Undo still goes back to the first resume", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const first = createExampleResume();
+  first.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(first)], "resume.json"));
+  await clickReplaceImport();
+  const second = createExampleResume();
+  second.header.fullName = "Alan Turing";
+  await chooseFile(container, new File([JSON.stringify(second)], "resume.json"));
+  await wait(30_000);
+  assert.ok(undoToastShown(container), "the toast went while the dialog was open");
+  assert.equal(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null")?.header.fullName, "Ada Lovelace", "the backup was deleted behind the dialog");
+  await clickReplaceImport();
+  await clickUndoImport(container);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace");
+  await unmount();
+});
+
+test("cancelling a second import's dialog starts the toast's 10 seconds again", async () => {
+  const { container, unmount } = await renderFrame();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await wait(30_000);
+  await act(async () => importDialogButton("Cancel").click());
+  await settle();
+  await wait(9999);
+  assert.ok(undoToastShown(container), "the 10 seconds didn't start again");
+  await wait(1);
+  assert.ok(!undoToastShown(container));
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  await unmount();
+});

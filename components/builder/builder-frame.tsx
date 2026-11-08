@@ -79,6 +79,7 @@ export function BuilderFrame() {
   const importInput = useRef<HTMLInputElement>(null);
   // The validated resume from the chosen file, held while the import dialog asks what to do with it.
   const [pendingImport, setPendingImport] = useState<Resume | null>(null);
+  const importOpen = pendingImport !== null;
   const importWasOpen = useRef(false);
   // Set while the Undo import toast shows; null once it has gone.
   const [undoable, setUndoable] = useState<UndoableImport | null>(null);
@@ -117,13 +118,15 @@ export function BuilderFrame() {
     closeUndoToast();
   });
 
-  // Ends the Undo after 10 s, unless the toast is hovered or focused, which restarts the 10 s once it
-  // isn't. A new import sets a new object, which restarts them too.
+  // Ends the Undo after 10 s, unless the toast is hovered or focused, or a second import's dialog is
+  // open (ending it behind the dialog would make that import undo to the first one, losing the resume
+  // from before it), which restarts the 10 s once they aren't. A new import sets a new object, which
+  // restarts them too.
   useEffect(() => {
-    if (!undoable || toastPaused) return;
+    if (!undoable || toastPaused || importOpen) return;
     const timer = setTimeout(endUndo, UNDO_TOAST_MS);
     return () => clearTimeout(timer);
-  }, [undoable, toastPaused]);
+  }, [undoable, toastPaused, importOpen]);
 
   // Leaving the builder (e.g. for the privacy page) or the page (closing or reloading the tab, which
   // unmounts nothing) ends the Undo too, which the timer and the subscription below can't do once
@@ -169,7 +172,6 @@ export function BuilderFrame() {
 
   // The file picker took focus from the Import JSON button, so close() has nowhere to hand it back to.
   // Once the dialog has closed (the dialog's own effect runs first), put it back on that button.
-  const importOpen = pendingImport !== null;
   useEffect(() => {
     if (importOpen) {
       importWasOpen.current = true;
