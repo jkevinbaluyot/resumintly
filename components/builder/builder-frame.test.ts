@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-start-blank-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -1182,6 +1182,7 @@ test("importing a file exported by the app shows its content in the store and th
     input.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await settle();
+  await clickReplaceImport();
 
   assert.equal(fullName(), "Ada Lovelace");
   assert.deepEqual(resume(), expected);
@@ -1200,8 +1201,93 @@ const chooseFile = async (container: HTMLElement, file: File) => {
   await settle();
 };
 
+// The import dialog, and its button named `label`.
+const importDialog = () => dialogNamed("Replace your resume with this file?");
+const importDialogButton = (label: string) => {
+  const button = [...(importDialog()?.querySelectorAll("button") ?? [])].find((b) => textOf(b) === label);
+  assert.ok(button, `the import dialog has no ${label} button`);
+  return button;
+};
+// Clicks Replace in the import dialog, which a valid file opens.
+const clickReplaceImport = async () => {
+  const button = importDialogButton("Replace");
+  await act(async () => button.click());
+  await settle();
+};
+
 const alertText = (container: HTMLElement) => container.querySelector('[role="alert"]')?.textContent ?? null;
 const previewText = (container: HTMLElement) => textOf(container.querySelector('section[aria-label="Preview"]'));
+
+test("a valid file opens the import dialog before anything changes", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  const savedBefore = localStorage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(importDialog()?.open, false, "the dialog was open before a file was chosen");
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  assert.equal(importDialog()?.open, true, "the dialog didn't open");
+  assert.deepEqual([...(importDialog()?.querySelectorAll("button") ?? [])].map(textOf), ["Cancel", "Export & import", "Replace"]);
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.ok(previewText(container).includes("Ada Lovelace"), "the preview changed");
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), savedBefore, "the saved resume changed");
+  await unmount();
+});
+
+test("the import dialog's Cancel closes it, changes nothing and focuses Import JSON", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  const savedBefore = localStorage.getItem(RESUME_STORAGE_KEY);
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+
+  const cancel = importDialogButton("Cancel");
+  await act(async () => cancel.click());
+  await settle();
+  assert.equal(importDialog()?.open, false, "the dialog stayed open");
+  const importButton = [...container.querySelectorAll("header button")].find((b) => textOf(b) === "Import JSON");
+  assert.equal(document.activeElement, importButton, "focus isn't on Import JSON");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.ok(previewText(container).includes("Ada Lovelace"), "the preview changed");
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), savedBefore, "the saved resume changed");
+  await unmount();
+});
+
+test("Escape closes the import dialog like Cancel, and Replace can't then apply the dropped file", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  const savedBefore = localStorage.getItem(RESUME_STORAGE_KEY);
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  const dialog = importDialog();
+  assert.ok(dialog?.open, "the dialog didn't open");
+
+  await pressEscape(dialog);
+  assert.equal(dialog.open, false);
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(resume(), before, "the resume changed");
+  assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), savedBefore, "the saved resume changed");
+  await unmount();
+});
+
+test("a file that isn't valid shows the alert and no import dialog", async () => {
+  const { container, unmount } = await renderFrame();
+  await chooseFile(container, new File(["not json {"], "resume.json"));
+  assert.match(alertText(container) ?? "", /isn't valid JSON/);
+  assert.equal(importDialog()?.open, false, "the dialog opened for an invalid file");
+  await unmount();
+});
 
 test("importing a file that isn't JSON shows a friendly alert and leaves the resume and preview alone", async () => {
   const { container, type, resume, unmount } = await renderFrame();
@@ -1229,6 +1315,7 @@ test("importing a file with the wrong shape names the problem, and a later valid
   const valid = createExampleResume();
   valid.header.fullName = "Grace Hopper";
   await chooseFile(container, new File([JSON.stringify(valid)], "resume.json"));
+  await clickReplaceImport();
   assert.equal(alertText(container), null, "the alert stayed after a good import");
   assert.equal(fullName(), "Grace Hopper");
   await unmount();

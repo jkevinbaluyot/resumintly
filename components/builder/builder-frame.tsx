@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
+import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
@@ -17,6 +18,7 @@ import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
 import { readResumeFile } from "@/lib/resume-import";
+import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
 
 // No-op until later tickets wire each action.
@@ -48,6 +50,9 @@ export function BuilderFrame() {
   const [pageCount, setPageCount] = useState<number | undefined>(1);
   const [importError, setImportError] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
+  // The validated resume from the chosen file, held while the import dialog asks what to do with it.
+  const [pendingImport, setPendingImport] = useState<Resume | null>(null);
+  const importWasOpen = useRef(false);
   useBuilderPrintTitle();
 
   // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
@@ -61,6 +66,19 @@ export function BuilderFrame() {
       frameRef.current?.querySelector<HTMLElement>("header button[popovertarget]:not([popovertargetaction])")?.focus();
     }
   }, [startBlankOpen]);
+
+  // The file picker took focus from the Import JSON button, so close() has nowhere to hand it back to.
+  // Once the dialog has closed (the dialog's own effect runs first), put it back on that button.
+  const importOpen = pendingImport !== null;
+  useEffect(() => {
+    if (importOpen) {
+      importWasOpen.current = true;
+    } else if (importWasOpen.current) {
+      importWasOpen.current = false;
+      const buttons = frameRef.current?.querySelectorAll<HTMLElement>("header button") ?? [];
+      [...buttons].find((button) => button.textContent?.trim() === "Import JSON")?.focus();
+    }
+  }, [importOpen]);
 
   /** Asks before the resume is deleted. */
   function handleDelete() {
@@ -117,7 +135,7 @@ export function BuilderFrame() {
   }
 
   /**
-   * Reads the chosen file and, if it is a valid resume, replaces the current one. Does nothing until
+   * Reads the chosen file and, if it is a valid resume, asks what to do with it. Does nothing until
    * the saved resume is read back, as that read would overwrite the import, and drops the file if
    * the resume is deleted before it is read.
    */
@@ -132,10 +150,27 @@ export function BuilderFrame() {
     // The resume was deleted while the file was read: importing it now would save it again.
     if (leavingRef.current) return;
     if (result.ok) {
-      replaceResume(result.resume);
+      setPendingImport(result.resume);
     } else {
       setImportError(result.error);
     }
+  }
+
+  /** Replaces the resume with the pending import. */
+  function handleReplaceImport() {
+    if (leavingRef.current || !pendingImport) return;
+    replaceResume(pendingImport);
+    setPendingImport(null);
+  }
+
+  /** For now replaces the resume like Replace; the export comes in a later change. */
+  function handleExportAndImport() {
+    handleReplaceImport();
+  }
+
+  /** Drops the pending import and leaves the resume as it was. */
+  function handleCancelImport() {
+    setPendingImport(null);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
@@ -207,6 +242,12 @@ export function BuilderFrame() {
         exportAndDeleteDisabled={!hydrated}
         error={exportError}
         onDelete={handleConfirmDelete}
+      />
+      <BuilderImportDialog
+        open={importOpen}
+        onCancel={handleCancelImport}
+        onExportAndImport={handleExportAndImport}
+        onReplace={handleReplaceImport}
       />
       <BuilderStartBlankDialog
         open={startBlankOpen}
