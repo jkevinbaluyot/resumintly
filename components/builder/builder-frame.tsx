@@ -260,10 +260,11 @@ export function BuilderFrame() {
     let backupSaved = storage.saveBackup(previous);
     if (!replaceForImport(pendingImport) && backupSaved) {
       // The backup may be what filled storage. A failed save leaves the saved resume in place, so the
-      // backup isn't the only copy: drop it and try saving the import again.
+      // backup isn't the only copy: drop it and try saving the import again. If that save fails too,
+      // the backup wasn't what stopped it (storage blocked, or an unread value kept from being
+      // overwritten), so it is put back.
       storage.clearBackup();
-      backupSaved = false;
-      storage.flush();
+      backupSaved = storage.flush() ? false : storage.saveBackup(previous);
     }
     setToastPaused(false);
     setUndoable({ previous, imported: pendingImport, backupSaved });

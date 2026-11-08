@@ -1632,6 +1632,19 @@ test("when the backup leaves no room to save the import, the backup is dropped a
   await unmount();
 });
 
+test("when the import can't be saved even without the backup, the backup is kept", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  failResumeSaves();
+  await clickReplaceImport();
+  assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the backup was dropped for nothing");
+  assert.ok(!textOf(container).includes("couldn't be backed up"), "the toast warned though the backup was kept");
+  await unmount();
+});
+
 test("Export & import downloads the current resume first, then imports the file with a backup and the toast", async () => {
   mock.method(URL, "revokeObjectURL", () => {});
   const { container, type, resume, unmount } = await renderFrame();
