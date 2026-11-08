@@ -12,11 +12,6 @@ type ParsedConstruct = { token?: InlineToken; end: number };
 // The longest run of asterisks that can be a marker: `***` is bold and italic.
 const MAX_MARKER_RUN = 3;
 
-// `[text](url)`. The text has no unescaped brackets, so a link can't hold another link, and a
-// backslash takes the next character with it, so `\]` doesn't end the text. The parentheses in the
-// url come in pairs, so `/a_(b)` keeps its closing one.
-const LINK_SOURCE = /^\[((?:\\[\s\S]|[^[\]\\])*)\]\(((?:[^()]|\([^()]*\))*)\)/;
-
 // A backslash before a character that would otherwise be Markdown: the character shows as typed.
 // A backslash before anything else is just a backslash.
 const ESCAPE = /\\([\\*[\]])/g;
@@ -49,12 +44,67 @@ function textToken(text: string): InlineToken {
   return { type: "text", text: text.replace(ESCAPE, "$1") };
 }
 
-// The `[text](url)` source at `start`, if there is one, and where it ends.
-function matchLinkSource(text: string, start: number): { label: string; href: string; end: number } | undefined {
-  const match = LINK_SOURCE.exec(text.slice(start));
-  if (!match) return undefined;
-  const [whole, label, href] = match;
-  return { label, href, end: start + whole.length };
+// Where each bracket and parenthesis closes, found in one pass so that no `[` or `(` rescans the text
+// after it.
+type LinkScan = {
+  // For a `[` at an index, the index of its matching `]`, or -1. Escaped brackets don't count.
+  bracketEnd: Int32Array;
+  // For a `(` at an index, the index of its matching `)`, or -1.
+  parenEnd: Int32Array;
+  // At an index, how many `[` before it start a `[text](url)` shape.
+  shapesBefore: Int32Array;
+};
+
+// Pairs brackets and parentheses with stacks. A backslash takes the next character with it for
+// brackets, so `\]` closes nothing. A url has no escapes: its parentheses come in pairs, so
+// `/a_(b)` keeps its closing one.
+function scanLinks(text: string): LinkScan {
+  const bracketEnd = new Int32Array(text.length).fill(-1);
+  const parenEnd = new Int32Array(text.length).fill(-1);
+  const shapesBefore = new Int32Array(text.length + 1);
+  if (!text.includes("[")) return { bracketEnd, parenEnd, shapesBefore };
+  const openBrackets: number[] = [];
+  const openParens: number[] = [];
+  let escaped = false;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character === "(") {
+      openParens.push(index);
+    } else if (character === ")") {
+      const open = openParens.pop();
+      if (open !== undefined) parenEnd[open] = index;
+    }
+    if (escaped) {
+      escaped = false;
+    } else if (character === "\\") {
+      escaped = true;
+    } else if (character === "[") {
+      openBrackets.push(index);
+    } else if (character === "]") {
+      const open = openBrackets.pop();
+      if (open !== undefined) bracketEnd[open] = index;
+    }
+  }
+  for (let index = 0; index < text.length; index++) {
+    const close = bracketEnd[index];
+    const isShape = text[index] === "[" && close >= 0 && text[close + 1] === "(" && parenEnd[close + 1] >= 0;
+    shapesBefore[index + 1] = shapesBefore[index] + (isShape ? 1 : 0);
+  }
+  return { bracketEnd, parenEnd, shapesBefore };
+}
+
+// The `[text](url)` source at `start`, if there is one, and where it ends. The text can hold balanced
+// brackets but not another link: such a source is none, so the inner link can still form.
+function matchLinkSource(
+  text: string,
+  start: number,
+  links: LinkScan,
+): { label: string; href: string; end: number } | undefined {
+  const close = links.bracketEnd[start];
+  if (close < 0 || text[close + 1] !== "(") return undefined;
+  const urlEnd = links.parenEnd[close + 1];
+  if (urlEnd < 0 || links.shapesBefore[close] - links.shapesBefore[start + 1] > 0) return undefined;
+  return { label: text.slice(start + 1, close), href: text.slice(close + 2, urlEnd), end: urlEnd + 1 };
 }
 
 // Whether a url can be a link: it parses as absolute, so it has a scheme, that scheme is http, https
@@ -94,14 +144,20 @@ function flanks(inner: string, outer: string): boolean {
 // `noCloser` remembers: a later scan of the same text can't find one either, so unclosed markers
 // don't each rescan the rest of it.
 // Link source is skipped whole, so the asterisks in its text or url close nothing outside it.
-function findCloserEnd(text: string, from: number, size: number, noCloser: Set<number>): number {
+function findCloserEnd(
+  text: string,
+  from: number,
+  size: number,
+  noCloser: Set<number>,
+  links: LinkScan,
+): number {
   if (noCloser.has(size)) return -1;
   let next = nextConstruct(text, from);
   while (next) {
     const { index, run } = next;
     const closes = run === size || run === MAX_MARKER_RUN;
     if (closes && flanks(characterBefore(text, index), characterAt(text, index + run))) return index + run;
-    next = nextConstruct(text, run === 0 ? (matchLinkSource(text, index)?.end ?? index + 1) : index + run);
+    next = nextConstruct(text, run === 0 ? (matchLinkSource(text, index, links)?.end ?? index + 1) : index + run);
   }
   noCloser.add(size);
   return -1;
@@ -109,8 +165,8 @@ function findCloserEnd(text: string, from: number, size: number, noCloser: Set<n
 
 // The link source at `start`. A link's text can hold bold and italic. Source that makes no link, for
 // blank text or a url that can't be one, has no token: it stays text, with nothing parsed inside it.
-function parseLink(text: string, start: number): ParsedConstruct {
-  const source = matchLinkSource(text, start);
+function parseLink(text: string, start: number, links: LinkScan): ParsedConstruct {
+  const source = matchLinkSource(text, start, links);
   if (!source) return { end: start + 1 };
   if (source.label.trim() === "" || !isLinkUrl(source.href)) return { end: source.end };
   return { token: { type: "link", href: source.href, children: parseInlineMarkdown(source.label) }, end: source.end };
@@ -118,13 +174,19 @@ function parseLink(text: string, start: number): ParsedConstruct {
 
 // The bold or italic span opened by the run of asterisks at `start`. A marker has to flank the text
 // it wraps, so a run before a space opens nothing.
-function parseSpan(text: string, start: number, run: number, noCloser: Set<number>): ParsedConstruct {
+function parseSpan(
+  text: string,
+  start: number,
+  run: number,
+  noCloser: Set<number>,
+  links: LinkScan,
+): ParsedConstruct {
   const contentStart = start + run;
   if (run > MAX_MARKER_RUN || !flanks(characterAt(text, contentStart), characterBefore(text, start))) {
     return { end: contentStart };
   }
-  const strongEnd = run === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser);
-  const emEnd = run === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser);
+  const strongEnd = run === 1 ? -1 : findCloserEnd(text, contentStart, 2, noCloser, links);
+  const emEnd = run === 2 ? -1 : findCloserEnd(text, contentStart, 1, noCloser, links);
   if (strongEnd === -1 && emEnd === -1) return { end: contentStart };
   // In `***`, the marker that closes last wraps the other: `***a** b*` is italic around the bold.
   if (strongEnd >= emEnd) {
@@ -140,11 +202,12 @@ function parseSpan(text: string, start: number, run: number, noCloser: Set<numbe
 export function parseInlineMarkdown(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   const noCloser = new Set<number>();
+  const links = scanLinks(text);
   let textStart = 0;
   let next = nextConstruct(text, 0);
   while (next) {
     const { index, run } = next;
-    const { token, end } = run === 0 ? parseLink(text, index) : parseSpan(text, index, run, noCloser);
+    const { token, end } = run === 0 ? parseLink(text, index, links) : parseSpan(text, index, run, noCloser, links);
     if (token) {
       if (index > textStart) tokens.push(textToken(text.slice(textStart, index)));
       tokens.push(token);

@@ -198,3 +198,40 @@ test("the rendered elements have no style attribute", async () => {
   assert.equal(container.querySelector("[style]"), null);
   await unmount();
 });
+
+test("[Paper [1]](https://a.com) links Paper [1] to https://a.com", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[Paper [1]](https://a.com)");
+  const links = [...container.querySelectorAll("a")];
+  assert.equal(links.length, 1);
+  assert.equal(textOf(links[0]), "Paper [1]");
+  assert.equal(links[0].getAttribute("href"), "https://a.com");
+  assert.equal(textOf(container), "Paper [1]");
+  await unmount();
+});
+
+test("a url with nested parentheses keeps all of them in the href", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[x](https://a.com/a_(b_(c)))");
+  const links = [...container.querySelectorAll("a")];
+  assert.equal(links.length, 1);
+  assert.equal(textOf(links[0]), "x");
+  assert.equal(links[0].getAttribute("href"), "https://a.com/a_(b_(c))");
+  assert.equal(textOf(container), "x");
+  await unmount();
+});
+
+test("a rejected link with nested parentheses shows as typed, with its asterisks", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[x](javascript:*a*((1)))");
+  assert.equal(container.textContent, "[x](javascript:*a*((1)))");
+  assert.equal(container.querySelector("a"), null);
+  assert.equal(container.querySelector("em"), null);
+  await unmount();
+});
+
+test("a link with a link in its text leaves only the inner link", async () => {
+  const { container, unmount } = await renderInlineMarkdown("[a [b](https://b.com) c](https://a.com)");
+  const links = [...container.querySelectorAll("a")];
+  assert.deepEqual(links.map(textOf), ["b"]);
+  assert.equal(links[0].getAttribute("href"), "https://b.com");
+  assert.equal(container.textContent, "[a b c](https://a.com)");
+  await unmount();
+});

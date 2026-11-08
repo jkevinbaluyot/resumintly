@@ -136,6 +136,32 @@ for (const [input, tokens] of [
     em(link("https://b.com", text("b"))),
     text("](https://a.com)"),
   ]],
+  // Balanced brackets in the text and balanced parentheses in the url, at any depth
+  ["[Paper [1]](https://a.com)", [link("https://a.com", text("Paper [1]"))]],
+  ["[a [b [c]]](https://a.com)", [link("https://a.com", text("a [b [c]]"))]],
+  ["[a [b] c [d]](https://a.com)", [link("https://a.com", text("a [b] c [d]"))]],
+  ["[x](https://a.com/a_(b_(c)))", [link("https://a.com/a_(b_(c))", text("x"))]],
+  ["[x](https://a.com/(((a))))", [link("https://a.com/(((a)))", text("x"))]],
+  ["[x](https://a.com/(a)(b)) after", [link("https://a.com/(a)(b)", text("x")), text(" after")]],
+  // An escaped bracket doesn't count towards the balance
+  ["[a \\[ b](https://a.com)", [link("https://a.com", text("a [ b"))]],
+  ["[a [b\\]](https://a.com)", [text("[a "), link("https://a.com", text("b]"))]],
+  ["[a [b\\]] c](https://a.com)", [link("https://a.com", text("a [b]] c"))]],
+  ["[a [b] \\]](https://a.com)", [link("https://a.com", text("a [b] ]"))]],
+  ["[x](https://a.com/\\(b))", [link("https://a.com/\\(b)", text("x"))]],
+  // Brackets and parentheses next to a link
+  ["[Paper [1]](https://a.com) [b](https://b.com)", [
+    link("https://a.com", text("Paper [1]")),
+    text(" "),
+    link("https://b.com", text("b")),
+  ]],
+  ["[[a](https://a.com)](https://b.com)", [text("["), link("https://a.com", text("a")), text("](https://b.com)")]],
+  ["[a [b [c](https://c.com)]](https://a.com)", [
+    text("[a [b "),
+    link("https://c.com", text("c")),
+    text("]](https://a.com)"),
+  ]],
+  ["(see [x](https://a.com/(b)))", [text("(see "), link("https://a.com/(b)", text("x")), text(")")]],
   // Markers inside a url are not parsed
   ["[x](https://a.com/*a*)", [link("https://a.com/*a*", text("x"))]],
   ["[x](https://a.com/**a**)", [link("https://a.com/**a**", text("x"))]],
@@ -253,6 +279,16 @@ for (const input of [
   '[x](https://a.com "*title*")',
   "[x](java\tscript:*a*)",
   "[x](\u0001javascript:*a*)",
+  // Unbalanced brackets or parentheses make no link
+  "[x](https://a.com/(b)",
+  "[a b]](https://a.com)",
+  "[x](https://a.com/((b)",
+  "[x]((https://a.com)",
+  // A rejected well-formed source stays literal at any depth, with no Markdown inside it
+  "[x](javascript:*a*((1)))",
+  "[x](javascript:*a*(((1)(2))))",
+  "[*x*](javascript:*a*((1)))",
+  "[a [1]](javascript:*a*((1)))",
   // Or inside one with blank text
   "[ ](https://a.com/*a*)",
 ]) {
@@ -269,6 +305,18 @@ for (const [name, unit] of [
   ["escaped asterisks", "\\*a "],
   ["escaped brackets", "\\[a\\]("],
   ["unclosed markers between escapes", "*a \\* "],
+  ["unmatched brackets", "a [ ] ]"],
+  ["nested brackets", "[[[a]]] "],
+  ["opening parentheses after a label", "[a]((("],
+  ["opening parentheses", "[a]("],
+  ["double opening parentheses", "[a](("],
+  ["closing parentheses", "[a](b)) "],
+  ["unclosed links around a link", "[a [b](https://b.com) "],
+  ["unclosed links with escapes", "[a \\[b](https://b.com) \\] "],
+  ["opening brackets", "["],
+  ["opening brackets and escapes", "[\\[ \\]"],
+  ["labels holding labels", "[a [b] "],
+  ["markers around unclosed links", "*[a [b](https://b.com) "],
 ] as const) {
   test(`parseInlineMarkdown stays fast on 112 KB of ${name}`, () => {
     const input = unit.repeat(Math.ceil((112 * 1024) / unit.length));
