@@ -103,24 +103,32 @@ test("a normal visit shows an empty live region", async () => {
   );
 });
 
-test("Dismiss hides the notice", async () => {
+test("Dismiss hides the notice and moves focus to <main>", async () => {
+  // The page renders <main tabIndex={-1}> after the notice.
+  const main = document.createElement("main");
+  main.tabIndex = -1;
+  document.body.append(main);
   await withSessionStorage(
     () => memoryStorage({ [DELETED_NOTICE_KEY]: "1" }),
     async () => {
       const { container, unmount } = await render(createElement(LandingDeletedNotice));
       await act(async () => {});
-      const dismiss = container.querySelector('button[aria-label="Dismiss"]');
-      assert.ok(dismiss instanceof window.HTMLButtonElement, "no Dismiss button");
+      const dismiss = container.querySelector('button[aria-label="Dismiss notice"]');
+      assert.ok(dismiss instanceof window.HTMLButtonElement, "no Dismiss notice button");
       assert.equal(dismiss.type, "button");
       for (const svg of dismiss.querySelectorAll("svg")) {
         assert.equal(svg.getAttribute("aria-hidden"), "true", "the dismiss icon isn't hidden from screen readers");
       }
+      dismiss.focus();
       await act(async () => dismiss.click());
       assert.equal(textOf(statusOf(container)), "");
       assert.equal(container.querySelector("button"), null);
+      assert.notEqual(document.activeElement, document.body, "focus fell to <body>");
+      assert.equal(document.activeElement, main, "focus didn't move to <main>");
       await unmount();
     },
   );
+  main.remove();
 });
 
 test("with sessionStorage blocked, the page renders without the notice and without errors", async () => {

@@ -26,9 +26,14 @@ export function LandingDeletedNotice() {
           <p>Your resume was deleted from this browser.</p>
           <button
             type="button"
-            aria-label="Dismiss"
-            onClick={() => setShown(false)}
-            className="rounded-md p-1 text-muted hover:text-foreground"
+            aria-label="Dismiss notice"
+            onClick={() => {
+              // The button unmounts with the notice; hand focus to the page's <main>
+              // (tabIndex={-1} in app/page.tsx) so it doesn't fall back to <body>.
+              document.querySelector<HTMLElement>("main")?.focus();
+              setShown(false);
+            }}
+            className="rounded-md p-1 text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
