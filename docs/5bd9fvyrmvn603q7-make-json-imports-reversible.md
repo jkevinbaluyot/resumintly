@@ -40,4 +40,3 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 - A page restored from the back/forward cache after `pagehide` still shows the toast, and Undo works from memory, but the backup is gone.
 - The test "Escape closes the import dialog like Cancel, and Replace can't then apply the dropped file" never clicks Replace.
 - The editor pane still renders fixture data, so "restored in the editor" is proven through the store and the preview.
-- `docs/0su6qg7umvrnc9rg-offer-export-delete-in-delete-dialog.md` still names `lib/export-then-delete.ts` and `exportThenDelete`; the code now uses `lib/export-then.ts` and `exportThen`.

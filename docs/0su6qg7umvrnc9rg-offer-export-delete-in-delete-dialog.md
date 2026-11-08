@@ -12,7 +12,7 @@ The delete dialog's Export & delete button now downloads the resume as JSON (nam
 
 ## Why it's built this way
 
-- The order lives in `exportThenDelete(exportStep, deleteStep)` in `lib/`, as the ticket asked, so it is tested with `node:test`. It catches only the export: it returns `false` and deletes nothing when the export throws, and lets a throw from the delete step through, as the download has already started by then.
+- The order lives in `exportThenDelete(exportStep, deleteStep)` in `lib/` (since renamed `exportThen(exportStep, thenStep)` in `lib/export-then.ts`, and shared with Export & import), as the ticket asked, so it is tested with `node:test`. It catches only the export: it returns `false` and deletes nothing when the export throws, and lets a throw from the delete step through, as the download has already started by then.
 - Export & delete checks the resume with `ResumeSchema.safeParse` before downloading (`downloadValidResume`). A resume that fails counts as a failed export, so it is never deleted in exchange for a file that can't be imported back. `downloadResume` is unchanged, so Export JSON still downloads without checking.
 - The button is disabled until hydration, and the handler also checks `hasHydrated()` itself. Before that, the store holds the example resume, and exporting it, then deleting, would lose the user's real resume.
 - Both dialog actions run once (`leavingRef`) and close the dialog. `router.push` doesn't unmount the builder at once, so a quick second click used to download the now-empty resume and go to `/` again.
@@ -21,7 +21,7 @@ The delete dialog's Export & delete button now downloads the resume as JSON (nam
 
 ## Key files
 
-- `lib/export-then-delete.ts`: `exportThenDelete`, `downloadValidResume`
+- `lib/export-then.ts`: `exportThen`, `downloadValidResume`
 - `components/builder/builder-frame.tsx`: `handleExportAndDelete`, `handleConfirmDelete`
 - `components/confirm-dialog.tsx`: the optional `error` alert
 
