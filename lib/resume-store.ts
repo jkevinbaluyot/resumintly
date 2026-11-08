@@ -1,6 +1,6 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { createEmptyResume, createId } from "./resume-schema.ts";
+import { createEmptyResume, createId, migrateResume } from "./resume-schema.ts";
 import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
 import {
   PersistedResumeSchema,
@@ -71,17 +71,6 @@ function withItems<S extends ListSectionKey>(
 
 function isIndexOf(items: readonly unknown[], index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < items.length;
-}
-
-/**
- * Brings a resume saved or exported under an older `schemaVersion` up to the current one. The
- * single place future upgrades go; version 1 is current, so it changes nothing. Not to be confused
- * with persist's store version (`RESUME_STORE_VERSION`).
- */
-export function migrateResume(data: unknown, fromVersion: number): unknown {
-  // Upgrades for `fromVersion` below the current version go here.
-  void fromVersion;
-  return data;
 }
 
 export function createResumeStore(options: ResumeStoreOptions = {}) {

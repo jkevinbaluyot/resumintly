@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResumeStore, migrateResume } from "./resume-store.ts";
+import { createResumeStore } from "./resume-store.ts";
 import { ResumeSchema, createEmptyResume } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
@@ -200,9 +200,4 @@ test("replaceResume replaces the whole resume", () => {
   next.header.fullName = "Imported Person";
   store.getState().replaceResume(next);
   assert.deepEqual(store.getState().resume, next);
-});
-
-test("migrateResume returns a version 1 resume unchanged", () => {
-  const resume = resumeWithEducation(["a"]);
-  assert.equal(migrateResume(resume, 1), resume);
 });

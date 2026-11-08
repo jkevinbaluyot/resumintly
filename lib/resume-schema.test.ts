@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { ResumeSchema, createEmptyResume, createId, isSafeLinkUrl } from "./resume-schema.ts";
+import { ResumeSchema, createEmptyResume, createId, isSafeLinkUrl, migrateResume } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
 // The draft data model from the spec, written out by hand only to check the
@@ -386,4 +386,9 @@ test("createId returns a non-empty string that differs between calls", () => {
   assert.equal(typeof first, "string");
   assert.ok(first.length > 0);
   assert.notEqual(first, second);
+});
+
+test("migrateResume returns a version 1 resume unchanged", () => {
+  const resume = createEmptyResume();
+  assert.equal(migrateResume(resume, 1), resume);
 });

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { RESUME_SCHEMA_VERSION, ResumeSchema } from "./resume-schema.ts";
-import { migrateResume } from "./resume-store.ts";
+import { RESUME_SCHEMA_VERSION, ResumeSchema, migrateResume } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
 
 // An exported resume is a few KB, so a file over this size is not one.

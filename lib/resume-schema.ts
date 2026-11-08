@@ -140,6 +140,17 @@ export type Resume = z.infer<typeof ResumeSchema>;
 /** Shape accepted by `ResumeSchema.parse`, before defaults are applied. */
 export type ResumeInput = z.input<typeof ResumeSchema>;
 
+/**
+ * Brings a resume saved or exported under an older `schemaVersion` up to the current one. The
+ * single place future upgrades go; version 1 is current, so it changes nothing. Not to be confused
+ * with persist's store version (`RESUME_STORE_VERSION`).
+ */
+export function migrateResume(data: unknown, fromVersion: number): unknown {
+  // Upgrades for `fromVersion` below the current version go here.
+  void fromVersion;
+  return data;
+}
+
 export function createId(): string {
   return crypto.randomUUID();
 }
