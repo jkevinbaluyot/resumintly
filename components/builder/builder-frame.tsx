@@ -122,19 +122,24 @@ export function BuilderFrame() {
     return () => clearTimeout(timer);
   }, [undoable, toastPaused]);
 
-  // Leaving the builder (e.g. for the privacy page) ends the Undo too, which the timer and the
-  // subscription below can't do once they are cleaned up, so the backup is deleted here. A ref, as
-  // a cleanup keyed on `undoable` would also run on a second import and delete its new backup.
+  // Leaving the builder (e.g. for the privacy page) or the page (closing or reloading the tab, which
+  // unmounts nothing) ends the Undo too, which the timer and the subscription below can't do once
+  // they are cleaned up or never run, so the backup is deleted here. A ref, as a cleanup keyed on
+  // `undoable` would also run on a second import and delete its new backup.
   const undoLiveRef = useRef(false);
   useEffect(() => {
     undoLiveRef.current = undoable !== null;
   }, [undoable]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    function clearLiveBackup() {
       if (undoLiveRef.current) storage.clearBackup();
-    },
-    [storage],
-  );
+    }
+    window.addEventListener("pagehide", clearLiveBackup);
+    return () => {
+      window.removeEventListener("pagehide", clearLiveBackup);
+      clearLiveBackup();
+    };
+  }, [storage]);
 
   // Any other change to the imported resume (an edit, Start blank, Delete) ends the Undo, which would
   // otherwise throw that change away without asking.

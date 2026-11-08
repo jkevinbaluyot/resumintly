@@ -1584,6 +1584,29 @@ test("leaving the builder while the toast shows ends the Undo and deletes the ba
   assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived the builder");
 });
 
+test("closing or reloading the tab while the toast shows deletes the backup", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY));
+  await act(async () => void window.dispatchEvent(new window.Event("pagehide")));
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived the page");
+  await unmount();
+});
+
+test("closing the tab after the toast has gone leaves storage alone", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  failResumeSaves();
+  await clickUndoImport(container);
+  await act(async () => void window.dispatchEvent(new window.Event("pagehide")));
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY), "the only saved copy was deleted");
+  await unmount();
+});
+
 test("leaving the builder after an Undo that couldn't be saved keeps the backup", async () => {
   const { container, type, unmount } = await renderFrame();
   await type("Ada Lovelace");
