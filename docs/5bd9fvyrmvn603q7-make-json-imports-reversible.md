@@ -15,6 +15,7 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 - The dialog mirrors the delete dialog (`builder-delete-dialog.tsx` on `ConfirmDialog`). Focus trapping comes from the native `showModal()`, and Escape is routed to Cancel by `ConfirmDialog`, which is unchanged and still shared with Delete and Start blank.
 - Export & import reuses Export & delete's helper: `exportThenDelete` became `exportThen` in `lib/export-then.ts` (renamed in its own refactor commit). It uses `downloadValidResume`, and a failed export aborts, writes no backup and shows an error in the dialog, which stays open.
 - Undo restores from an in-memory copy (`replacedResume`), not from storage, so it still works when localStorage is blocked or full. After an Undo the backup is cleared, since it now equals the current resume.
+- `replaceResume` saves right away (`storage.flush()`, like `startBlank`), so the restored resume is written before Undo clears the backup. Waiting for the 500 ms autosave let a crash in that window lose the original resume.
 - There is one backup slot; a second import overwrites it and restarts the 10 s timer.
 - Delete (`clearResume`, via the storage's `removeItem`) also removes `resume:backup`, so deleting leaves nothing behind. Start blank keeps it.
 - The backup is written synchronously before the replace, because autosave is debounced 500 ms.

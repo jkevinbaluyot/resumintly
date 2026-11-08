@@ -216,7 +216,8 @@ export function BuilderFrame() {
 
   /**
    * Puts back the resume the import replaced, from the in-memory copy so it works with blocked storage.
-   * The backup is cleared, as it now equals the resume. The toast goes, so focus moves to Import JSON.
+   * replaceResume saves it right away, and only then is the backup cleared, as it now equals the resume.
+   * The toast goes, so focus moves to Import JSON.
    */
   function handleUndoImport() {
     if (leavingRef.current || !replacedResume) return;

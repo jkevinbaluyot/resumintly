@@ -1466,13 +1466,16 @@ test("Undo import restores the previous resume in the store, preview and saved c
   await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
   await clickReplaceImport();
   assert.ok(previewText(container).includes("Grace Hopper"));
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), imported, "the import wasn't saved");
   await clickUndoImport(container);
 
   assert.deepEqual(resume(), before);
   assert.ok(previewText(container).includes("Ada Lovelace"));
   assert.ok(!previewText(container).includes("Grace Hopper"));
-  await wait(AUTOSAVE_DELAY_MS);
-  assert.deepEqual(savedResume(), before, "the previous resume wasn't saved");
+  // Saved at once, as the backup is already gone: a crash within the autosave delay would lose it.
+  assert.deepEqual(savedResume(), before, "the previous resume wasn't saved right away");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup was kept");
   assert.ok(!undoToastShown(container), "the toast stayed");
   assert.equal(focusedText(), "Import JSON");
   await unmount();

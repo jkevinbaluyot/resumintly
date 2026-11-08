@@ -44,7 +44,7 @@ export type ResumeState = {
    * Unlike `clearResume`, the recovery copy is kept.
    */
   startBlank: () => void;
-  /** Replaces the whole resume, e.g. with an imported one. Saved like any other edit. */
+  /** Replaces the whole resume, e.g. with an imported one or the one an import replaced. Saved right away. */
   replaceResume: (resume: Resume) => void;
 };
 
@@ -171,7 +171,12 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
             return { resume: withItems(state.resume, section, next) };
           }),
 
-        replaceResume: (resume) => set({ resume }),
+        replaceResume: (resume) => {
+          set({ resume });
+          // Save now: an import's undo clears the backup straight after, so the restored resume must
+          // not wait for the autosave delay, which a crash could cut short.
+          storage.flush();
+        },
 
         clearResume: () => {
           // Before the set: removing cancels a pending autosave of the old resume.

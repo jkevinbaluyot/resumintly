@@ -462,6 +462,20 @@ test("startBlank saves the empty resume with the kept accent right away and keep
   assert.deepEqual(reloaded.getState().resume, expected);
 });
 
+test("replaceResume saves the new resume right away", () => {
+  const local = createFakeStorage();
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+  const next = createEmptyResume();
+  next.header.fullName = "Imported Person";
+
+  store.getState().updateSummary({ text: "Pending edit." });
+  store.getState().replaceResume(next);
+
+  assert.deepEqual(storedValue(local), { state: { resume: next }, version: 1 });
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: next }, version: 1 });
+});
+
 test("clearResume without localStorage resets the resume without crashing", () => {
   const store = createResumeStore({ storage: createResumeStorage(undefined) });
   store.getState().updateHeader({ fullName: "Ada Lovelace" });
