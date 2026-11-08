@@ -1564,6 +1564,21 @@ test("a second import while the pointer is over the toast keeps its 10 seconds s
   await unmount();
 });
 
+test("a second import while the toast shows replaces its message, so screen readers announce it again", async () => {
+  const { container, unmount } = await renderFrame();
+  const message = () => [...container.querySelectorAll('[role="status"]')].find((s) => textOf(s).includes("Resume imported."))?.firstElementChild;
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  const first = message();
+  assert.ok(first, "no message in the live region");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  const second = message();
+  assert.ok(second, "no message in the live region");
+  assert.notEqual(second, first, "the live region's content didn't change, so nothing is announced");
+  await unmount();
+});
+
 test("Start blank while the toast shows ends the Undo and deletes the backup", async () => {
   const { container, type, unmount } = await renderFrame();
   await type("Ada Lovelace");

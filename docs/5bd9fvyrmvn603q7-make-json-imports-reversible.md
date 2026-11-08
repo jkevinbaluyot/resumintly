@@ -22,6 +22,7 @@ A valid file chosen with Import JSON no longer replaces the resume straight away
 - When the backup can't be written, the import still goes ahead and the toast adds that the previous resume couldn't be backed up (`backupSaved` on `undoable`).
 - An import made while the toast still shows keeps the first import's `previous`: Undo goes back to the resume from before the first import, and the 10 s restart.
 - The 10 s stop while the pointer is over the toast or focus is in it (`onPauseChange`), and start again in full once neither is. A second import doesn't reset the pause, as the pointer may still be on the toast.
+- Each import gets an `id`, passed to the toast as `importId` and used as the key of its message, so the live region's content is replaced and a second import with the same text is announced again.
 - Delete (`clearResume`, via the storage's `removeItem`) also removes `resume:backup`, so deleting leaves nothing behind.
 - The backup is written synchronously before the replace, because autosave is debounced 500 ms.
 - Only the builder applies imports. The landing page's import button is still unwired and gets no dialog.

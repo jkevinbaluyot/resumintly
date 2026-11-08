@@ -41,6 +41,8 @@ type UndoableImport = {
   backupSaved: boolean;
   /** Whether `imported` was saved to localStorage. When it wasn't, the toast says so. */
   importSaved: boolean;
+  /** Counts imports, so the toast's message is announced again for an import made while it shows. */
+  id: number;
 };
 
 // No-op until later tickets wire each action.
@@ -87,6 +89,7 @@ export function BuilderFrame() {
   // True while this frame itself replaces the resume for an import or its Undo, so that change isn't
   // taken for an edit that ends the Undo.
   const replacingRef = useRef(false);
+  const importCountRef = useRef(0);
   useBuilderPrintTitle();
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
@@ -278,7 +281,8 @@ export function BuilderFrame() {
     }
     // The pause isn't reset: a toast already showing may still be hovered or focused, and a hidden
     // one is never paused.
-    setUndoable({ previous, imported: pendingImport, backupSaved, importSaved });
+    importCountRef.current += 1;
+    setUndoable({ previous, imported: pendingImport, backupSaved, importSaved, id: importCountRef.current });
     setPendingImport(null);
   }
 
@@ -395,6 +399,7 @@ export function BuilderFrame() {
         shown={undoable !== null}
         backupSaved={undoable?.backupSaved ?? true}
         importSaved={undoable?.importSaved ?? true}
+        importId={undoable?.id ?? 0}
         onUndo={handleUndoImport}
         onPauseChange={setToastPaused}
       />

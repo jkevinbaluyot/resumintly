@@ -9,6 +9,11 @@ export type BuilderUndoToastProps = {
   backupSaved: boolean;
   /** Whether the imported resume was saved in localStorage. When it wasn't, the toast says so. */
   importSaved: boolean;
+  /**
+   * Changes with each import. The message is replaced when it does, so screen readers announce an
+   * import made while the toast shows even when the text is the same.
+   */
+  importId?: number;
   /** Called when the user clicks Undo import. */
   onUndo: () => void;
   /** Called with true while the pointer is over the toast or focus is in it, and false once neither is. */
@@ -22,7 +27,7 @@ export type BuilderUndoToastProps = {
  * in the live region, which is always rendered so screen readers announce the text when it arrives;
  * the Undo import button sits beside it, so it isn't read out as part of the message.
  */
-export function BuilderUndoToast({ shown, backupSaved, importSaved, onUndo, onPauseChange, ref }: BuilderUndoToastProps) {
+export function BuilderUndoToast({ shown, backupSaved, importSaved, importId, onUndo, onPauseChange, ref }: BuilderUndoToastProps) {
   const hovered = useRef(false);
   const focused = useRef(false);
 
@@ -67,8 +72,12 @@ export function BuilderUndoToast({ shown, backupSaved, importSaved, onUndo, onPa
         onBlur={handleBlur}
       >
         <p role="status">
-          {shown && (importSaved ? "Resume imported." : "Resume imported, but it couldn't be saved in this browser.")}
-          {shown && !backupSaved && " Your previous resume couldn't be backed up in this browser, so undo it now if you need it."}
+          {shown && (
+            <span key={importId}>
+              {importSaved ? "Resume imported." : "Resume imported, but it couldn't be saved in this browser."}
+              {!backupSaved && " Your previous resume couldn't be backed up in this browser, so undo it now if you need it."}
+            </span>
+          )}
         </p>
         {shown && (
           <button
