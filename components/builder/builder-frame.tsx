@@ -46,6 +46,7 @@ export function BuilderFrame() {
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
+  const [importError, setImportError] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   useBuilderPrintTitle();
 
@@ -125,9 +126,12 @@ export function BuilderFrame() {
     // Cleared so that choosing the same file again still fires a change.
     input.value = "";
     if (!file || !store.persist.hasHydrated()) return;
+    setImportError(null);
     const result = await readResumeFile(file);
     if (result.ok) {
       replaceResume(result.resume);
+    } else {
+      setImportError(result.error);
     }
   }
 
@@ -141,6 +145,7 @@ export function BuilderFrame() {
       <BuilderHeader
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}
+        importError={importError}
         onDelete={handleDelete}
         onImportJson={handleImportJson}
         onExportJson={handleExportJson}
