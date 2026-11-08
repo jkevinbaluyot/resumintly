@@ -10,8 +10,8 @@ export type ConfirmDialogProps = {
   cancelLabel: string;
   onCancel: () => void;
   actions: ReactNode;
-  /** Shown as an alert between the body and the buttons. Nothing is shown when unset. */
-  error?: ReactNode;
+  /** Shown as an alert between the body and the buttons. Nothing is shown when unset or empty. */
+  error?: string;
 };
 
 const action = "inline-flex items-center gap-2 rounded-xl px-3.75 text-dialog-action";
