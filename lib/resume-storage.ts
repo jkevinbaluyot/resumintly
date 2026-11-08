@@ -6,6 +6,8 @@ import { ResumeSchema } from "./resume-schema.ts";
 export const RESUME_STORAGE_KEY = "resume";
 /** localStorage key holding the last saved value that could not be restored. */
 export const RESUME_RECOVERY_KEY = "resume:recovery";
+/** localStorage key holding the resume an import replaced, so the import can be undone. */
+export const RESUME_BACKUP_KEY = "resume:backup";
 /** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. Resume format upgrades go in `migrateResume` instead. */
 export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
@@ -207,7 +209,7 @@ export function createResumeStorage(
       cancel();
       timer = setTimeout(flush, delayMs);
     },
-    // Deleting the resume also deletes its recovery copy, so nothing of it is left behind.
+    // Deleting the resume also deletes its recovery copy and import backup, so nothing of it is left behind.
     removeItem: (name) => {
       cancel();
       pending = undefined;
@@ -217,6 +219,7 @@ export function createResumeStorage(
       attempt((storage) => {
         storage.removeItem(name);
         storage.removeItem(RESUME_RECOVERY_KEY);
+        storage.removeItem(RESUME_BACKUP_KEY);
         setStatus("ok");
       });
     },

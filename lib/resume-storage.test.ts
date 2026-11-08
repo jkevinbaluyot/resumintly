@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
+import { RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
 import { createEmptyResume } from "./resume-schema.ts";
 import { exampleResume } from "./example-resume.ts";
@@ -385,6 +385,18 @@ test("clearResume resets to the empty resume, saves it and deletes the recovery 
   const reloaded = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   await reloaded.persist.rehydrate();
   assert.deepEqual(reloaded.getState().resume, createEmptyResume());
+});
+
+test("clearResume deletes the import backup, startBlank keeps it", () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_BACKUP_KEY, "backup");
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  store.getState().startBlank();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), "backup");
+
+  store.getState().clearResume();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), null);
 });
 
 test("edits after clearResume are saved again", () => {
