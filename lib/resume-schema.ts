@@ -8,6 +8,9 @@ export const SectionKeySchema = z.enum(SECTION_KEYS);
 export const TemplateKeySchema = z.enum(TEMPLATE_KEYS);
 export const ReferencesModeSchema = z.enum(REFERENCES_MODES);
 
+/** The resume format version this app reads and writes. */
+export const RESUME_SCHEMA_VERSION = 1;
+
 const DEFAULT_ACCENT_COLOR = "#000000";
 
 export const SettingsSchema = z.object({
@@ -113,7 +116,7 @@ export const ReferencesSchema = z.object({
 });
 
 export const ResumeSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(RESUME_SCHEMA_VERSION),
   settings: SettingsSchema,
   header: HeaderSchema,
   summary: SummarySchema,
@@ -143,7 +146,7 @@ export function createId(): string {
 
 export function createEmptyResume(): Resume {
   return {
-    schemaVersion: 1,
+    schemaVersion: RESUME_SCHEMA_VERSION,
     settings: {
       template: "harvard",
       accentColor: DEFAULT_ACCENT_COLOR,
