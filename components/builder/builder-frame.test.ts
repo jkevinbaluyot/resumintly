@@ -1244,6 +1244,35 @@ test("importing a file from a newer schema version says so", async () => {
   await unmount();
 });
 
+test("an import that finishes after the resume is deleted doesn't bring it back", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  // A slow file: its content arrives only when `finishRead` is called.
+  let finishRead: (text: string) => void = () => {};
+  const file = new File([""], "resume.json");
+  file.text = () => new Promise<string>((resolve) => (finishRead = resolve));
+  await chooseFile(container, file);
+
+  await clickHeaderDelete(container);
+  const dialog = dialogNamed("Delete this resume?");
+  assert.ok(dialog?.open, "the dialog didn't open");
+  const remove = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Delete");
+  assert.ok(remove, "the dialog has no Delete button");
+  await act(async () => remove.click());
+  await settle();
+  assert.deepEqual(pushed, ["/"]);
+
+  await act(async () => finishRead(JSON.stringify(imported)));
+  await settle();
+  await wait(AUTOSAVE_DELAY_MS);
+  const empty = createEmptyResume();
+  assert.deepEqual(resume(), empty, "the import replaced the deleted resume");
+  assert.deepEqual(savedResume(), empty, "the import was saved after the delete");
+  await unmount();
+});
+
 test("importing a file over 1 MB is refused with an alert, leaving the resume alone", async () => {
   const { container, resume, type, unmount } = await renderFrame();
   await type("Ada Lovelace");

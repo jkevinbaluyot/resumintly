@@ -118,7 +118,8 @@ export function BuilderFrame() {
 
   /**
    * Reads the chosen file and, if it is a valid resume, replaces the current one. Does nothing until
-   * the saved resume is read back, as that read would overwrite the import.
+   * the saved resume is read back, as that read would overwrite the import, and drops the file if
+   * the resume is deleted before it is read.
    */
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -128,6 +129,8 @@ export function BuilderFrame() {
     if (!file || !store.persist.hasHydrated()) return;
     setImportError(null);
     const result = await readResumeFile(file);
+    // The resume was deleted while the file was read: importing it now would save it again.
+    if (leavingRef.current) return;
     if (result.ok) {
       replaceResume(result.resume);
     } else {
