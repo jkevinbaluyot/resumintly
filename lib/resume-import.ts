@@ -16,7 +16,7 @@ export async function readResumeFile(file: File): Promise<ImportResult> {
   try {
     data = JSON.parse(await file.text());
   } catch {
-    return { ok: false, error: "This file isn't a resume. Choose a JSON file exported from this app." };
+    return { ok: false, error: "This file isn't valid JSON. Choose a resume file exported from this app." };
   }
   const parsed = ResumeSchema.safeParse(data);
   if (!parsed.success) {

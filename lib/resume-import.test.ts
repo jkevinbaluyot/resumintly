@@ -28,6 +28,21 @@ test("a file over 1 MB is rejected before its content is read", async () => {
   assert.equal(reads(), 0);
 });
 
+const notJsonCases: [string, BlobPart][] = [
+  ["plain text", "Jane Doe, software engineer"],
+  ["truncated JSON", JSON.stringify(createEmptyResume()).slice(0, 40)],
+  ["an empty file", ""],
+  ["binary bytes", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe])],
+];
+
+for (const [name, content] of notJsonCases) {
+  test(`${name} is rejected with a friendly not-JSON error`, async () => {
+    const result = await readResumeFile(new File([content], "r.json"));
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /isn't valid JSON/);
+  });
+}
+
 test("a file of exactly 1 MB is not rejected for its size", async () => {
   const json = JSON.stringify(createEmptyResume());
   const { file, reads } = spyFile(json + " ".repeat(MAX_IMPORT_BYTES - json.length));
