@@ -440,6 +440,20 @@ test("/ Import JSON is a button named by its visible label", () => {
   assert.doesNotMatch(openingTag, /\bdisabled\b/, "Import JSON is disabled");
 });
 
+test("/ hero keeps its markup with the import wired: hidden file input and an empty alert", () => {
+  const main = homeMain();
+  const create = main.indexOf(controlLabelled(main, "Create new resume"));
+  const button = main.indexOf(controlLabelled(main, "Import JSON"));
+  const input = main.match(/<input\b[^>]*\btype="file"[^>]*>/);
+  assert.ok(input, "the hero has no file input");
+  assert.match(input[0], /aria-label="Import JSON file"/, "the file input has no label");
+  assert.match(input[0], /\bclass="[^"]*\bhidden\b/, "the file input is not hidden");
+  const alert = main.match(/<p\b[^>]*\brole="alert"[^>]*>[\s\S]*?<\/p>/);
+  assert.ok(alert, "the hero has no error alert region");
+  assert.match(alert[0], /^<p\b[^>]*>\s*<\/p>$/, "the import error region is not empty in the prerender");
+  assert.ok(create < button && button < main.indexOf(input[0]) && main.indexOf(input[0]) < main.indexOf(alert[0]), "hero controls are out of order");
+});
+
 test("/ stacks the calls to action and shrinks the heading below the sm breakpoint", () => {
   const main = homeMain();
   const create = controlLabelled(main, "Create new resume");
