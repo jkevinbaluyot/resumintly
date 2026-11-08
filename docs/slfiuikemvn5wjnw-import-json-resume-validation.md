@@ -15,7 +15,9 @@ The builder's Import JSON button opens a file picker (`.json`). A chosen file go
 - `readResumeFile` has no React or store dependency, so the landing page's import button can call it as is. It returns `{ ok: true, resume } | { ok: false, error }` and never throws.
 - The version is probed with a small Zod schema before the full schema runs, as `ResumeSchema` only accepts `schemaVersion: RESUME_SCHEMA_VERSION` (now an exported constant in `lib/resume-schema.ts`); otherwise a newer file would read as a plain schema failure.
 - `migrateResume(data, fromVersion)` in `lib/resume-schema.ts` is the one place resume upgrades go. It is keyed on the resume's `schemaVersion`, not the persist store version. The store runs the saved resume through it in persist's `merge`, not `migrate`: persist calls `migrate` only when the store version changes, so a `schemaVersion` bump alone would never reach it. It is the identity today.
-- Plain-words errors: messages the schema sets itself (accent color, link URL) are kept; Zod's default wording is replaced. Paths read as lowercase words, array items from 1.
+- Plain-words errors: messages the schema sets itself (accent color, section order, link URL) are kept, prefixed only with where the field sits, as the message already names it; Zod's default wording is replaced. Paths read as lowercase words, array items from 1. A bad item `id` reports the item as damaged, since ids never show in the editor.
+- `migrateResume` is wrapped in a try/catch on import, as on load, so a failed upgrade is an import error, not a rejected promise.
+- The handler drops a file whose read finishes after the resume was deleted (`leavingRef`), so the import can't save it back.
 - The file input is hidden and rendered by the frame, outside the header, and the error is an optional `importError` prop, so the button markup is unchanged. The handler follows `handleExportJson`: it reads the store at event time and does nothing before the saved resume is read back.
 - The editor pane still shows fixture data at this point, so the round trip is proven through the store, the preview and the full name.
 
