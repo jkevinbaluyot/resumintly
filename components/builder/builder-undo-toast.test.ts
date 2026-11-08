@@ -9,6 +9,7 @@ const BuilderUndoToast = modules["builder-undo-toast"].BuilderUndoToast as Funct
   shown: boolean;
   backupSaved?: boolean;
   onUndo: () => void;
+  onPauseChange?: (paused: boolean) => void;
 }>;
 
 after(closeDom);
@@ -22,12 +23,13 @@ test("the live region is there with no text while the toast is hidden", async ()
   await unmount();
 });
 
-test("shown, it says the resume was imported inside the live region", async () => {
+test("shown, it says the resume was imported inside the live region, with Undo import outside it", async () => {
   const { container, unmount } = await render(createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {} }));
   const status = container.querySelector('[role="status"]');
   assert.ok(status, "no live region");
   assert.ok(textOf(status).includes("Resume imported."));
-  assert.equal(textOf(status.querySelector("button")), "Undo import");
+  assert.equal(status.querySelector("button"), null, "the button is read out with the message");
+  assert.equal(textOf(container.querySelector("button")), "Undo import");
   await unmount();
 });
 
@@ -57,5 +59,22 @@ test("with a backup saved, it doesn't warn", async () => {
     createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {} }),
   );
   assert.ok(!textOf(container).includes("couldn't be backed up"));
+  await unmount();
+});
+
+test("it reports a pause while focused or hovered, and its end once neither is", async () => {
+  const calls: boolean[] = [];
+  const { container, unmount } = await render(
+    createElement(BuilderUndoToast, { shown: true, backupSaved: true, onUndo: () => {}, onPauseChange: (paused) => void calls.push(paused) }),
+  );
+  const button = container.querySelector("button");
+  const card = button?.parentElement;
+  assert.ok(button && card);
+  await act(async () => button.focus());
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })));
+  assert.deepEqual(calls, [true, true, true], "leaving with focus still inside ended the pause");
+  await act(async () => button.blur());
+  assert.deepEqual(calls, [true, true, true, false]);
   await unmount();
 });

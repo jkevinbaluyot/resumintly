@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
@@ -12,19 +12,34 @@ import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
-import { useResumeStore, useResumeStoreApi, useResumeStoreHydrated, useStorageStatus } from "@/components/resume-store-provider";
+import {
+  useResumeStorage,
+  useResumeStore,
+  useResumeStoreApi,
+  useResumeStoreHydrated,
+  useStorageStatus,
+} from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { downloadResume } from "@/lib/resume-export";
-import { clearResumeBackup, saveResumeBackup } from "@/lib/resume-backup";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
 
 // How long the Undo import toast stays, and so how long an import can be undone.
 const UNDO_TOAST_MS = 10_000;
+
+/** An import that can still be undone, while the Undo import toast shows. */
+type UndoableImport = {
+  /** The resume from before the import, kept in memory so Undo works even if storage is blocked. */
+  previous: Resume;
+  /** The imported resume. Once the store holds anything else, the import can no longer be undone. */
+  imported: Resume;
+  /** Whether `previous` was written to localStorage. When it wasn't, the toast says so. */
+  backupSaved: boolean;
+};
 
 // No-op until later tickets wire each action.
 const noop = () => {};
@@ -34,6 +49,7 @@ export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
   const store = useResumeStoreApi();
+  const storage = useResumeStorage();
   const clearResume = useResumeStore((state) => state.clearResume);
   const startBlank = useResumeStore((state) => state.startBlank);
   const replaceResume = useResumeStore((state) => state.replaceResume);
@@ -60,31 +76,60 @@ export function BuilderFrame() {
   // The validated resume from the chosen file, held while the import dialog asks what to do with it.
   const [pendingImport, setPendingImport] = useState<Resume | null>(null);
   const importWasOpen = useRef(false);
-  // The resume the last import replaced, kept in memory so Undo works even if storage is blocked.
   // Set while the Undo import toast shows; null once it has gone.
-  const [replacedResume, setReplacedResume] = useState<Resume | null>(null);
-  // Whether the last import's backup was written to localStorage. When it wasn't, the toast says so.
-  const [backupSaved, setBackupSaved] = useState(true);
+  const [undoable, setUndoable] = useState<UndoableImport | null>(null);
+  // True while the pointer is over the toast or focus is in it, which stops its 10 s.
+  const [toastPaused, setToastPaused] = useState(false);
+  const toastRef = useRef<HTMLDivElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
+  // True while this frame itself replaces the resume for an import or its Undo, so that change isn't
+  // taken for an edit that ends the Undo.
+  const replacingRef = useRef(false);
   useBuilderPrintTitle();
 
-  /** Puts focus on the header's Import JSON button. */
-  function focusImportButton() {
-    const buttons = frameRef.current?.querySelectorAll<HTMLElement>("header button") ?? [];
-    [...buttons].find((button) => button.textContent?.trim() === "Import JSON")?.focus();
+  /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
+  function replaceForImport(resume: Resume): boolean {
+    replacingRef.current = true;
+    try {
+      return replaceResume(resume);
+    } finally {
+      replacingRef.current = false;
+    }
   }
 
-  // Hides the toast after 10 s. A new import sets a new object, which restarts the timer. If focus is
-  // in the toast as it goes, it moves to Import JSON rather than falling to the page.
+  /** Hides the toast. If focus is in it, focus moves to Import JSON rather than falling to the page. */
+  function closeUndoToast() {
+    if (toastRef.current?.contains(document.activeElement)) {
+      importButtonRef.current?.focus();
+    }
+    setToastPaused(false);
+    setUndoable(null);
+  }
+
+  /** Ends the chance to undo: the backup has no further use, so it is deleted with the toast. */
+  const endUndo = useEffectEvent(() => {
+    storage.clearBackup();
+    closeUndoToast();
+  });
+
+  // Ends the Undo after 10 s, unless the toast is hovered or focused, which restarts the 10 s once it
+  // isn't. A new import sets a new object, which restarts them too.
   useEffect(() => {
-    if (!replacedResume) return;
-    const timer = setTimeout(() => {
-      if (frameRef.current?.querySelector('[role="status"]')?.contains(document.activeElement)) {
-        focusImportButton();
-      }
-      setReplacedResume(null);
-    }, UNDO_TOAST_MS);
+    if (!undoable || toastPaused) return;
+    const timer = setTimeout(endUndo, UNDO_TOAST_MS);
     return () => clearTimeout(timer);
-  }, [replacedResume]);
+  }, [undoable, toastPaused]);
+
+  // Any other change to the imported resume (an edit, Start blank, Delete) ends the Undo, which would
+  // otherwise throw that change away without asking.
+  useEffect(() => {
+    if (!undoable) return;
+    return store.subscribe((state) => {
+      if (!replacingRef.current && state.resume !== undoable.imported) {
+        endUndo();
+      }
+    });
+  }, [undoable, store]);
 
   // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
   // then, so focus would fall to the page. Once the dialog has closed (the dialog's own effect runs
@@ -106,7 +151,7 @@ export function BuilderFrame() {
       importWasOpen.current = true;
     } else if (importWasOpen.current) {
       importWasOpen.current = false;
-      focusImportButton();
+      importButtonRef.current?.focus();
     }
   }, [importOpen]);
 
@@ -189,14 +234,25 @@ export function BuilderFrame() {
 
   /**
    * Backs up the resume (synchronously, as the autosave is debounced), replaces it with the pending
-   * import and shows the Undo import toast.
+   * import and shows the Undo import toast. An import made while the toast still shows is undone back
+   * to the resume from before the first one, which nothing has changed since, so that one isn't lost.
    */
   function handleReplaceImport() {
     if (leavingRef.current || !pendingImport) return;
-    const previous = store.getState().resume;
-    setBackupSaved(saveResumeBackup(previous));
-    setReplacedResume(previous);
-    replaceResume(pendingImport);
+    const previous = undoable?.previous ?? store.getState().resume;
+    // Save any pending edit first, so that if the import can't be saved, the saved resume is the
+    // one being replaced as last edited.
+    storage.flush();
+    let backupSaved = storage.saveBackup(previous);
+    if (!replaceForImport(pendingImport) && backupSaved) {
+      // The backup may be what filled storage. A failed save leaves the saved resume in place, so the
+      // backup isn't the only copy: drop it and try saving the import again.
+      storage.clearBackup();
+      backupSaved = false;
+      storage.flush();
+    }
+    setToastPaused(false);
+    setUndoable({ previous, imported: pendingImport, backupSaved });
     setPendingImport(null);
   }
 
@@ -218,15 +274,16 @@ export function BuilderFrame() {
 
   /**
    * Puts back the resume the import replaced, from the in-memory copy so it works with blocked storage.
-   * replaceResume saves it right away, and only then is the backup cleared, as it now equals the resume.
-   * The toast goes, so focus moves to Import JSON.
+   * replaceResume saves it right away. Only if that save worked is the backup deleted: until then it is
+   * the only saved copy of the restored resume. The toast goes, so focus moves to Import JSON.
    */
   function handleUndoImport() {
-    if (leavingRef.current || !replacedResume) return;
-    replaceResume(replacedResume);
-    clearResumeBackup();
-    focusImportButton();
-    setReplacedResume(null);
+    if (leavingRef.current || !undoable) return;
+    if (replaceForImport(undoable.previous)) {
+      storage.clearBackup();
+    }
+    importButtonRef.current?.focus();
+    closeUndoToast();
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
@@ -240,6 +297,7 @@ export function BuilderFrame() {
         appName={data.appName}
         saveStatus={saveStatus(storageStatus)}
         importError={importError}
+        importButtonRef={importButtonRef}
         onDelete={handleDelete}
         onImportJson={handleImportJson}
         onExportJson={handleExportJson}
@@ -306,7 +364,13 @@ export function BuilderFrame() {
         onReplace={handleReplaceImport}
         error={importExportError}
       />
-      <BuilderUndoToast shown={replacedResume !== null} backupSaved={backupSaved} onUndo={handleUndoImport} />
+      <BuilderUndoToast
+        ref={toastRef}
+        shown={undoable !== null}
+        backupSaved={undoable?.backupSaved ?? true}
+        onUndo={handleUndoImport}
+        onPauseChange={setToastPaused}
+      />
       <BuilderStartBlankDialog
         open={startBlankOpen}
         onCancel={() => setStartBlankOpen(false)}

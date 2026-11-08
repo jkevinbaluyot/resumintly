@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import Link from "next/link";
 import { ArrowUpToLine, Check, Download, Ellipsis, File, Trash2 } from "lucide-react";
 import type { BuilderFrameEvents, SaveStatus } from "@/lib/builder-fixture";
@@ -11,6 +11,8 @@ export type BuilderHeaderProps = Pick<
   saveStatus: SaveStatus;
   /** Why the last import failed, in plain words; null or absent when there is nothing to report. */
   importError?: string | null;
+  /** Set to the Import JSON button, so focus can be put back on it. */
+  importButtonRef?: Ref<HTMLButtonElement>;
 };
 
 const button = "inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium";
@@ -22,6 +24,7 @@ export function BuilderHeader({
   appName,
   saveStatus,
   importError,
+  importButtonRef,
   onDelete,
   onImportJson,
   onExportJson,
@@ -65,7 +68,7 @@ export function BuilderHeader({
           Delete
         </button>
         <div role="separator" aria-orientation="vertical" className="mx-1 h-7 w-px bg-border" />
-        <button type="button" onClick={onImportJson} className={outlined}>
+        <button ref={importButtonRef} type="button" onClick={onImportJson} className={outlined}>
           <ArrowUpToLine aria-hidden="true" className="size-4" />
           Import JSON
         </button>

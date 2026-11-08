@@ -1390,6 +1390,23 @@ test("the Import JSON button's markup doesn't change with an import error, and n
 });
 
 const undoToastShown = (container: HTMLElement) => textOf(container).includes("Undo import");
+const undoImportButton = (container: HTMLElement) =>
+  [...container.querySelectorAll("button")].find((b) => textOf(b) === "Undo import");
+const clickUndoImport = async (container: HTMLElement) => {
+  const button = undoImportButton(container);
+  assert.ok(button, "no Undo import button");
+  await act(async () => button.click());
+  await settle();
+};
+const focusedText = () => textOf(document.activeElement);
+// Makes saving the resume itself fail, as a full localStorage would, while other keys still save.
+const failResumeSaves = () => {
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (key === RESUME_STORAGE_KEY) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+};
 
 test("Replace backs up the previous resume and shows the Undo import toast for 10 seconds", async () => {
   const { container, type, resume, unmount } = await renderFrame();
@@ -1408,7 +1425,8 @@ test("Replace backs up the previous resume and shows the Undo import toast for 1
   assert.ok(previewText(container).includes("Grace Hopper"));
   const toast = [...container.querySelectorAll('[role="status"]')].find((s) => textOf(s).includes("Resume imported."));
   assert.ok(toast, "the toast isn't inside a live region");
-  assert.ok([...toast.querySelectorAll("button")].some((b) => textOf(b) === "Undo import"));
+  assert.equal(toast.querySelector("button"), null, "the Undo import button is read out as part of the message");
+  assert.ok(undoImportButton(container), "no Undo import button");
   assert.ok(!textOf(toast).includes("couldn't be backed up"), "the toast warned though the backup was written");
 
   await wait(9999);
@@ -1416,11 +1434,12 @@ test("Replace backs up the previous resume and shows the Undo import toast for 1
   await wait(1);
   assert.ok(!undoToastShown(container), "the toast stayed");
   assert.ok(![...container.querySelectorAll('[role="status"]')].some((s) => textOf(s).includes("Resume imported.")));
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "the backup outlived the toast");
   await unmount();
 });
 
-test("a second import restarts the toast's 10 seconds and overwrites the backup", async () => {
-  const { container, type, unmount } = await renderFrame();
+test("a second import restarts the toast's 10 seconds, and Undo goes back to the resume from before the first", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
   await type("Ada Lovelace");
   const first = createExampleResume();
   first.header.fullName = "Grace Hopper";
@@ -1431,11 +1450,11 @@ test("a second import restarts the toast's 10 seconds and overwrites the backup"
   second.header.fullName = "Alan Turing";
   await chooseFile(container, new File([JSON.stringify(second)], "resume.json"));
   await clickReplaceImport();
-  assert.equal(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null").header.fullName, "Grace Hopper");
+  assert.equal(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null").header.fullName, "Ada Lovelace");
   await wait(9999);
   assert.ok(undoToastShown(container), "the timer wasn't restarted");
-  await wait(1);
-  assert.ok(!undoToastShown(container));
+  await clickUndoImport(container);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace");
   await unmount();
 });
 
@@ -1449,13 +1468,6 @@ test("Cancel in the import dialog writes no backup and shows no toast", async ()
   await unmount();
 });
 
-const clickUndoImport = async (container: HTMLElement) => {
-  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Undo import");
-  assert.ok(button, "no Undo import button");
-  await act(async () => button.click());
-  await settle();
-};
-const focusedText = () => textOf(document.activeElement);
 
 test("Undo import restores the previous resume in the store, preview and saved copy, and hides the toast", async () => {
   const { container, type, resume, unmount } = await renderFrame();
@@ -1505,17 +1517,97 @@ test("Undo import works when the backup can't be written", async () => {
   await unmount();
 });
 
-test("focus inside the toast moves to Import JSON when its 10 seconds end", async () => {
+test("focus in the toast stops its 10 seconds, which start again once focus leaves", async () => {
   const { container, unmount } = await renderFrame();
   await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
   await clickReplaceImport();
-  const undo = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Undo import");
+  const undo = undoImportButton(container);
   assert.ok(undo);
-  undo.focus();
-  assert.equal(document.activeElement, undo);
+  await act(async () => undo.focus());
+  await wait(30_000);
+  assert.ok(undoToastShown(container), "the toast went while focused");
+  await act(async () => undo.blur());
+  await wait(9999);
+  assert.ok(undoToastShown(container), "the 10 seconds didn't start again");
+  await wait(1);
+  assert.ok(!undoToastShown(container));
+  await unmount();
+});
+
+test("the pointer over the toast stops its 10 seconds", async () => {
+  const { container, unmount } = await renderFrame();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  const card = undoImportButton(container)?.parentElement;
+  assert.ok(card);
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await wait(30_000);
+  assert.ok(undoToastShown(container), "the toast went while hovered");
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })));
   await wait(10_000);
   assert.ok(!undoToastShown(container));
-  assert.equal(focusedText(), "Import JSON");
+  await unmount();
+});
+
+test("Start blank while the toast shows ends the Undo and deletes the backup", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  assert.ok(localStorage.getItem(RESUME_BACKUP_KEY));
+  await act(async () => dialogNamed("Start a blank resume?")?.querySelectorAll("button").forEach((b) => {
+    if (textOf(b) === "Start blank") b.click();
+  }));
+  await settle();
+  assert.ok(!undoToastShown(container), "Undo is still offered after Start blank");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  await unmount();
+});
+
+test("an edit to the imported resume ends the Undo, so it can't be thrown away", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  await type("Grace Hopper");
+  assert.ok(!undoToastShown(container), "Undo is still offered after an edit");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  await unmount();
+});
+
+test("when the restored resume can't be saved, Undo keeps the backup", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await clickReplaceImport();
+  failResumeSaves();
+  await clickUndoImport(container);
+  assert.deepEqual(resume(), before);
+  assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null"), before, "the only saved copy was deleted");
+  await unmount();
+});
+
+test("when the backup leaves no room to save the import, the backup is dropped and the import saved", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  // Storage holds the resume or the backup, not both.
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (key === RESUME_STORAGE_KEY && this.getItem(RESUME_BACKUP_KEY) !== null) {
+      throw new DOMException("full", "QuotaExceededError");
+    }
+    setItem.call(this, key, value);
+  });
+  await clickReplaceImport();
+  assert.deepEqual(savedResume(), imported, "the import wasn't saved");
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  assert.ok(textOf(container).includes("Your previous resume couldn't be backed up"), "the toast didn't say so");
+  await clickUndoImport(container);
+  assert.deepEqual(resume(), before);
   await unmount();
 });
 

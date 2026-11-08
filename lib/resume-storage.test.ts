@@ -680,3 +680,43 @@ test("clearResume after a failed read saves the empty resume with no recovery co
     version: 1,
   });
 });
+
+test("saveBackup keeps the resume under the backup key, replacing an earlier one, and clearBackup deletes it", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.saveBackup(exampleResume), true);
+  assert.equal(storage.saveBackup(createEmptyResume()), true);
+  assert.deepEqual(JSON.parse(local.getItem(RESUME_BACKUP_KEY) ?? "null"), createEmptyResume());
+  storage.clearBackup();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), null);
+});
+
+test("a backup that can't be written returns false without throwing or changing the status", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const denied = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  local.setItem = denied;
+  local.removeItem = denied;
+  assert.equal(storage.saveBackup(exampleResume), false);
+  assert.doesNotThrow(() => storage.clearBackup());
+  assert.equal(storage.getStatus(), "ok");
+  const missing = createResumeStorage(undefined);
+  assert.equal(missing.saveBackup(exampleResume), false);
+  assert.doesNotThrow(() => missing.clearBackup());
+});
+
+test("flush returns whether the resume is saved", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.flush(), true, "nothing pending counts as saved");
+  const setItem = local.setItem;
+  local.setItem = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  storage.setItem(RESUME_STORAGE_KEY, { state: { resume: exampleResume }, version: 1 });
+  assert.equal(storage.flush(), false);
+  local.setItem = setItem;
+  assert.equal(storage.flush(), true);
+});

@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useRef, type FocusEvent, type Ref } from "react";
+
 export type BuilderUndoToastProps = {
   /** Whether the message and its Undo import button are visible. */
   shown: boolean;
@@ -5,21 +9,66 @@ export type BuilderUndoToastProps = {
   backupSaved: boolean;
   /** Called when the user clicks Undo import. */
   onUndo: () => void;
+  /** Called with true while the pointer is over the toast or focus is in it, and false once neither is. */
+  onPauseChange?: (paused: boolean) => void;
+  /** Set to the toast's outer element, so the caller can tell whether focus is in it. */
+  ref?: Ref<HTMLDivElement>;
 };
 
 /**
- * Tells the user their resume was replaced by an import and offers to undo it. The live region
- * is always rendered, so screen readers announce the text when it arrives.
+ * Tells the user their resume was replaced by an import and offers to undo it. Only the message is
+ * in the live region, which is always rendered so screen readers announce the text when it arrives;
+ * the Undo import button sits beside it, so it isn't read out as part of the message.
  */
-export function BuilderUndoToast({ shown, backupSaved, onUndo }: BuilderUndoToastProps) {
+export function BuilderUndoToast({ shown, backupSaved, onUndo, onPauseChange, ref }: BuilderUndoToastProps) {
+  const hovered = useRef(false);
+  const focused = useRef(false);
+
+  // A hidden toast is neither hovered nor focused, whatever the last events said.
+  useEffect(() => {
+    if (!shown) {
+      hovered.current = false;
+      focused.current = false;
+    }
+  }, [shown]);
+
+  function report() {
+    onPauseChange?.(hovered.current || focused.current);
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    focused.current = false;
+    report();
+  }
+
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4 print:hidden">
-      {shown && (
-        <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-lg">
-          <p>
-            Resume imported.
-            {!backupSaved && " Your previous resume couldn't be backed up in this browser, so undo it now if you need it."}
-          </p>
+    <div ref={ref} className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4 print:hidden">
+      <div
+        className={
+          shown
+            ? "pointer-events-auto flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-lg"
+            : undefined
+        }
+        onMouseEnter={() => {
+          hovered.current = true;
+          report();
+        }}
+        onMouseLeave={() => {
+          hovered.current = false;
+          report();
+        }}
+        onFocus={() => {
+          focused.current = true;
+          report();
+        }}
+        onBlur={handleBlur}
+      >
+        <p role="status">
+          {shown && "Resume imported."}
+          {shown && !backupSaved && " Your previous resume couldn't be backed up in this browser, so undo it now if you need it."}
+        </p>
+        {shown && (
           <button
             type="button"
             onClick={onUndo}
@@ -27,8 +76,8 @@ export function BuilderUndoToast({ shown, backupSaved, onUndo }: BuilderUndoToas
           >
             Undo import
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
