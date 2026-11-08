@@ -11,6 +11,7 @@ import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-tit
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreApi, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
@@ -38,9 +39,10 @@ export function BuilderFrame() {
     setDeleteOpen(true);
   }
 
-  /** Deletes the resume from this browser, then goes to the landing page. */
+  /** Deletes the resume from this browser, then goes to the landing page, which says so. */
   function handleConfirmDelete() {
     clearResume();
+    markResumeDeleted();
     router.push("/");
   }
 

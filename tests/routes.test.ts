@@ -368,6 +368,20 @@ test("/ renders the site header and footer as on /privacy", () => {
   assert.ok(html.indexOf(main) < html.indexOf(footer), "the footer should come after <main>");
 });
 
+// The deleted notice is read from sessionStorage after load, so a normal visit to / is
+// prerendered with its live region empty; the notice itself is tested in components/landing/.
+test("/ prerenders an empty live region for the deleted notice, and no notice", () => {
+  const html = pageHtml("index.html");
+  const regions = html.match(/<div\b[^>]*\brole="status"[^>]*>[\s\S]*?<\/div>/g) ?? [];
+  assert.equal(regions.length, 1, "out/index.html should have exactly one role=\"status\" region");
+  assert.match(regions[0], /^<div\b[^>]*>\s*<\/div>$/, "the deleted notice's live region is not empty");
+  const header = firstElement("index.html", headerPattern, "<header>", html);
+  const main = firstElement("index.html", mainPattern, "<main>", html);
+  const at = html.indexOf(regions[0]);
+  assert.ok(html.indexOf(header) < at && at < html.indexOf(main), "the live region is not between the header and <main>");
+  assert.doesNotMatch(textOf(html), /resume was deleted/i, "out/index.html shows the deleted notice");
+});
+
 test("/ hero shows the heading, intro, both calls to action and the privacy note in order", () => {
   const main = homeMain();
   const h1 = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
