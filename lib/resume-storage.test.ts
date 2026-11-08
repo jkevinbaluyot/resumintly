@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
+import { RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 import { createResumeStore } from "./resume-store.ts";
 import { createEmptyResume } from "./resume-schema.ts";
 import { exampleResume } from "./example-resume.ts";
@@ -387,6 +387,18 @@ test("clearResume resets to the empty resume, saves it and deletes the recovery 
   assert.deepEqual(reloaded.getState().resume, createEmptyResume());
 });
 
+test("clearResume deletes the import backup, startBlank keeps it", () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_BACKUP_KEY, "backup");
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+
+  store.getState().startBlank();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), "backup");
+
+  store.getState().clearResume();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), null);
+});
+
 test("edits after clearResume are saved again", () => {
   const local = createFakeStorage();
   const store = createResumeStore({ storage: createResumeStorage(local) });
@@ -448,6 +460,20 @@ test("startBlank saves the empty resume with the kept accent right away and keep
   const reloaded = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
   await reloaded.persist.rehydrate();
   assert.deepEqual(reloaded.getState().resume, expected);
+});
+
+test("replaceResume saves the new resume right away", () => {
+  const local = createFakeStorage();
+  const store = createResumeStore({ initialResume: exampleResume, storage: createResumeStorage(local) });
+  const next = createEmptyResume();
+  next.header.fullName = "Imported Person";
+
+  store.getState().updateSummary({ text: "Pending edit." });
+  store.getState().replaceResume(next);
+
+  assert.deepEqual(storedValue(local), { state: { resume: next }, version: 1 });
+  mock.timers.tick(500);
+  assert.deepEqual(storedValue(local), { state: { resume: next }, version: 1 });
 });
 
 test("clearResume without localStorage resets the resume without crashing", () => {
@@ -653,4 +679,44 @@ test("clearResume after a failed read saves the empty resume with no recovery co
     state: { resume: createEmptyResume() },
     version: 1,
   });
+});
+
+test("saveBackup keeps the resume under the backup key, replacing an earlier one, and clearBackup deletes it", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.saveBackup(exampleResume), true);
+  assert.equal(storage.saveBackup(createEmptyResume()), true);
+  assert.deepEqual(JSON.parse(local.getItem(RESUME_BACKUP_KEY) ?? "null"), createEmptyResume());
+  storage.clearBackup();
+  assert.equal(local.getItem(RESUME_BACKUP_KEY), null);
+});
+
+test("a backup that can't be written returns false without throwing or changing the status", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const denied = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  local.setItem = denied;
+  local.removeItem = denied;
+  assert.equal(storage.saveBackup(exampleResume), false);
+  assert.doesNotThrow(() => storage.clearBackup());
+  assert.equal(storage.getStatus(), "ok");
+  const missing = createResumeStorage(undefined);
+  assert.equal(missing.saveBackup(exampleResume), false);
+  assert.doesNotThrow(() => missing.clearBackup());
+});
+
+test("flush returns whether the resume is saved", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.flush(), true, "nothing pending counts as saved");
+  const setItem = local.setItem;
+  local.setItem = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  storage.setItem(RESUME_STORAGE_KEY, { state: { resume: exampleResume }, version: 1 });
+  assert.equal(storage.flush(), false);
+  local.setItem = setItem;
+  assert.equal(storage.flush(), true);
 });

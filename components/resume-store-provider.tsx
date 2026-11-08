@@ -55,6 +55,11 @@ export function useResumeStoreApi(): ResumeStore {
   return useResumeStoreContext().store;
 }
 
+/** The storage the resume is saved to, for the import backup and to check that a save worked. */
+export function useResumeStorage(): ResumeStorage {
+  return useResumeStoreContext().storage;
+}
+
 /** Reads a slice of the resume store. Pass a narrow selector. */
 export function useResumeStore<T>(selector: (state: ResumeState) => T): T {
   return useStore(useResumeStoreApi(), selector);

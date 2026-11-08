@@ -1,11 +1,13 @@
 import { z } from "zod";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
-import { ResumeSchema } from "./resume-schema.ts";
+import { ResumeSchema, type Resume } from "./resume-schema.ts";
 
 /** localStorage key holding the saved resume. */
 export const RESUME_STORAGE_KEY = "resume";
 /** localStorage key holding the last saved value that could not be restored. */
 export const RESUME_RECOVERY_KEY = "resume:recovery";
+/** localStorage key holding the resume an import replaced, so the import can be undone. */
+export const RESUME_BACKUP_KEY = "resume:backup";
 /** Version of the persisted shape. Bump it, and handle the old version in the store's `migrate`, when it changes. Resume format upgrades go in `migrateResume` instead. */
 export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
@@ -25,8 +27,18 @@ export type PersistedResume = z.infer<typeof PersistedResumeSchema>;
  * version is read back as `UNREADABLE_VALUE`, which fails that validation.
  */
 export type ResumeStorage = PersistStorage<unknown> & {
-  /** Writes a pending save right away instead of waiting for the delay. */
-  flush: () => void;
+  /**
+   * Writes a pending save right away instead of waiting for the delay. Returns whether the resume
+   * is saved: false while an edit is still waiting to be written (storage blocked, full or unread).
+   */
+  flush: () => boolean;
+  /**
+   * Keeps `resume` under the import backup key, replacing any earlier backup. Returns whether it was
+   * written. A failure doesn't change the status, which is about saving the resume itself.
+   */
+  saveBackup: (resume: Resume) => boolean;
+  /** Deletes the import backup. Does nothing when storage can't be reached. */
+  clearBackup: () => void;
   /**
    * Copies the raw value last read from storage to the recovery key, so the next
    * autosave does not lose it. Call it when that value cannot be restored.
@@ -131,18 +143,18 @@ export function createResumeStorage(
     }
   }
 
-  function flush() {
+  function flush(): boolean {
     cancel();
     if (pending === undefined) {
-      return;
+      return true;
     }
     if (unreadName !== undefined && !retryFailedRead(unreadName)) {
       // Keep the edit pending in memory: writing it now could lose a value never read.
-      return;
+      return false;
     }
     if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
       // Keep the edit pending in memory: writing it now would lose the raw value.
-      return;
+      return false;
     }
     const { name, value } = pending;
     attempt((storage) => {
@@ -151,6 +163,27 @@ export function createResumeStorage(
       pending = undefined;
       setStatus("ok");
     });
+    return pending === undefined;
+  }
+
+  function saveBackup(resume: Resume): boolean {
+    if (storage === undefined) {
+      return false;
+    }
+    try {
+      storage.setItem(RESUME_BACKUP_KEY, JSON.stringify(resume));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearBackup() {
+    try {
+      storage?.removeItem(RESUME_BACKUP_KEY);
+    } catch {
+      // Nothing to clear if storage can't be reached.
+    }
   }
 
   /**
@@ -207,7 +240,7 @@ export function createResumeStorage(
       cancel();
       timer = setTimeout(flush, delayMs);
     },
-    // Deleting the resume also deletes its recovery copy, so nothing of it is left behind.
+    // Deleting the resume also deletes its recovery copy and import backup, so nothing of it is left behind.
     removeItem: (name) => {
       cancel();
       pending = undefined;
@@ -217,10 +250,13 @@ export function createResumeStorage(
       attempt((storage) => {
         storage.removeItem(name);
         storage.removeItem(RESUME_RECOVERY_KEY);
+        storage.removeItem(RESUME_BACKUP_KEY);
         setStatus("ok");
       });
     },
     flush,
+    saveBackup,
+    clearBackup,
     keepForRecovery,
     getStatus: () => status,
     subscribe: (listener) => {
