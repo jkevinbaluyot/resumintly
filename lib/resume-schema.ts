@@ -27,6 +27,9 @@ export const SettingsSchema = z.object({
   ),
 });
 
+/** A URL scheme at the start of a string, captured without its colon. */
+export const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
 const SAFE_LINK_SCHEMES = ["http", "https", "mailto"];
 
 /**
@@ -37,7 +40,7 @@ const SAFE_LINK_SCHEMES = ["http", "https", "mailto"];
  */
 export function isSafeLinkUrl(url: string): boolean {
   const normalized = url.replace(/^[\u0000- ]+/, "").replace(/[\t\n\r]/g, "");
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1];
+  const scheme = URL_SCHEME.exec(normalized)?.[1];
   return scheme === undefined || SAFE_LINK_SCHEMES.includes(scheme.toLowerCase());
 }
 

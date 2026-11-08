@@ -1,4 +1,4 @@
-import { isSafeLinkUrl, type HeaderLink } from "./resume-schema.ts";
+import { URL_SCHEME, isSafeLinkUrl, type HeaderLink } from "./resume-schema.ts";
 
 // The href for a header link. Stored urls stay as typed; a url without a
 // scheme gets `mailto:` if it is an email address, else `https://`, here at
@@ -8,7 +8,7 @@ import { isSafeLinkUrl, type HeaderLink } from "./resume-schema.ts";
 export function linkHref(url: string): string | undefined {
   const trimmed = url.trim();
   if (trimmed === "" || !isSafeLinkUrl(trimmed)) return undefined;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed.replace(/^(https?:)(?!\/\/)[/\\]*/i, "$1//");
+  if (URL_SCHEME.test(trimmed)) return trimmed.replace(/^(https?:)(?!\/\/)[/\\]*/i, "$1//");
   if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(trimmed)) return `mailto:${trimmed}`;
   return `https://${trimmed.replace(/^\/\//, "")}`;
 }
