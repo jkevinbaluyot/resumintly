@@ -1926,3 +1926,96 @@ test("a resume handed over from the landing page opens as it is when none is sav
     Reflect.deleteProperty(globalThis, "sessionStorage");
   }
 });
+
+// Runs `body` with `imported` handed over from the landing page and `saved` saved in this browser.
+async function withLandingImport(
+  saved: ReturnType<typeof createEmptyResume>,
+  imported: ReturnType<typeof createEmptyResume>,
+  body: (session: Storage) => Promise<void>,
+) {
+  const session = window.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: session });
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  session.setItem("resume:import", JSON.stringify(imported));
+  try {
+    await body(session);
+  } finally {
+    session.clear();
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+}
+
+const namedResume = (fullName: string) => {
+  const resume = createEmptyResume();
+  return { ...resume, header: { ...resume.header, fullName } };
+};
+
+test("a resume handed over from the landing page waits in the import dialog over a saved one", async () => {
+  const saved = namedResume("Ada Lovelace");
+  const handed = namedResume("Grace Hopper");
+  await withLandingImport(saved, handed, async (session) => {
+    const { container, resume, unmount } = await renderFrame();
+    assert.ok(importDialog()?.open, "the import dialog didn't open");
+    assert.deepEqual(resume(), saved, "the saved resume was replaced before the user confirmed");
+    assert.ok(previewText(container).includes("Ada Lovelace"));
+    assert.ok(!previewText(container).includes("Grace Hopper"));
+    assert.equal(session.getItem("resume:import"), null, "the hand-off wasn't taken");
+    assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "a backup was written before Replace");
+    assert.deepEqual(savedResume(), saved);
+    await unmount();
+    assert.deepEqual(savedResume(), saved, "the saved resume changed");
+  });
+});
+
+for (const [how, dismiss] of [
+  [
+    "Cancel",
+    async () => {
+      const button = importDialogButton("Cancel");
+      await act(async () => button.click());
+      await settle();
+    },
+  ],
+  [
+    "Escape",
+    async () => {
+      const dialog = importDialog();
+      assert.ok(dialog);
+      await pressEscape(dialog);
+    },
+  ],
+] as const) {
+  test(`${how} on a landing-page import keeps the saved resume and writes no backup`, async () => {
+    const saved = namedResume("Ada Lovelace");
+    await withLandingImport(saved, namedResume("Grace Hopper"), async () => {
+      const { container, resume, unmount } = await renderFrame();
+      await dismiss();
+      assert.equal(importDialog()?.open ?? false, false, "the dialog stayed open");
+      assert.deepEqual(resume(), saved);
+      assert.ok(previewText(container).includes("Ada Lovelace"));
+      assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+      assert.ok(!undoToastShown(container));
+      await unmount();
+      assert.deepEqual(savedResume(), saved);
+    });
+  });
+}
+
+test("Replace on a landing-page import backs up the saved resume, and Undo import restores it", async () => {
+  const saved = namedResume("Ada Lovelace");
+  const handed = namedResume("Grace Hopper");
+  await withLandingImport(saved, handed, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    await clickReplaceImport();
+    assert.deepEqual(resume(), handed);
+    assert.ok(previewText(container).includes("Grace Hopper"));
+    const backup = localStorage.getItem(RESUME_BACKUP_KEY);
+    assert.ok(backup, "no backup was written");
+    assert.deepEqual(JSON.parse(backup), saved);
+    assert.ok(undoToastShown(container), "no Undo import toast");
+    await clickUndoImport(container);
+    assert.deepEqual(resume(), saved);
+    assert.deepEqual(savedResume(), saved);
+    await unmount();
+  });
+});
