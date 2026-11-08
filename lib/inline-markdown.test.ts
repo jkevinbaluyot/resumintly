@@ -230,6 +230,11 @@ for (const [input, tokens] of [
   ["*[a*](javascript:y)", [text("*[a*](javascript:y)")]],
   ["[*a](javascript:y)*", [text("[*a](javascript:y)*")]],
   ["*[a*](javascript:y)*", [em(text("[a*](javascript:y)"))]],
+  // A rejected link source shows exactly as typed, backslashes included
+  ["[x](javascript:\\*a\\*)", [text("[x](javascript:\\*a\\*)")]],
+  ["[\\*x](javascript:a)", [text("[\\*x](javascript:a)")]],
+  ["*a [b](javascript:\\*) c*", [em(text("a [b](javascript:\\*) c"))]],
+  ["5\\*3 [x](javascript:\\*)", [text("5*3 [x](javascript:\\*)")]],
   // HTML is text, and so are its entities
   ["**<script>**", [strong(text("<script>"))]],
   ["[<script>](https://a.com)", [link("https://a.com", text("<script>"))]],

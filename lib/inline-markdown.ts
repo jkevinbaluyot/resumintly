@@ -40,8 +40,8 @@ function nextConstruct(text: string, from: number): { index: number; run: number
   return match && { index: match.index, run: match[0] === "[" ? 0 : match[0].length };
 }
 
-function textToken(text: string): InlineToken {
-  return { type: "text", text: text.replace(ESCAPE, "$1") };
+function unescape(text: string): string {
+  return text.replace(ESCAPE, "$1");
 }
 
 // Where each bracket and parenthesis closes, found in one pass so that no `[` or `(` rescans the text
@@ -164,11 +164,14 @@ function findCloserEnd(
 }
 
 // The link source at `start`. A link's text can hold bold and italic. Source that makes no link, for
-// blank text or a url that can't be one, has no token: it stays text, with nothing parsed inside it.
+// blank text or a url that can't be one, is a text token of the source as typed: nothing is parsed or
+// unescaped inside it.
 function parseLink(text: string, start: number, links: LinkScan): ParsedConstruct {
   const source = matchLinkSource(text, start, links);
   if (!source) return { end: start + 1 };
-  if (source.label.trim() === "" || !isLinkUrl(source.href)) return { end: source.end };
+  if (source.label.trim() === "" || !isLinkUrl(source.href)) {
+    return { token: { type: "text", text: text.slice(start, source.end) }, end: source.end };
+  }
   return { token: { type: "link", href: source.href, children: parseInlineMarkdown(source.label) }, end: source.end };
 }
 
@@ -201,6 +204,13 @@ function parseSpan(
 // HTML included, stays in text tokens as typed.
 export function parseInlineMarkdown(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
+  // Adjacent text joins into one token: unescaped, except rejected link source, which stays as typed.
+  // Pieces are joined once, so a long run of rejected sources doesn't concatenate quadratically.
+  let pieces: string[] = [];
+  const flushText = () => {
+    if (pieces.length > 0) tokens.push({ type: "text", text: pieces.join("") });
+    pieces = [];
+  };
   const noCloser = new Set<number>();
   const links = scanLinks(text);
   let textStart = 0;
@@ -209,12 +219,18 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
     const { index, run } = next;
     const { token, end } = run === 0 ? parseLink(text, index, links) : parseSpan(text, index, run, noCloser, links);
     if (token) {
-      if (index > textStart) tokens.push(textToken(text.slice(textStart, index)));
-      tokens.push(token);
+      if (index > textStart) pieces.push(unescape(text.slice(textStart, index)));
+      if (token.type === "text") {
+        pieces.push(token.text);
+      } else {
+        flushText();
+        tokens.push(token);
+      }
       textStart = end;
     }
     next = nextConstruct(text, end);
   }
-  if (textStart < text.length) tokens.push(textToken(text.slice(textStart)));
+  if (textStart < text.length) pieces.push(unescape(text.slice(textStart)));
+  flushText();
   return tokens;
 }
