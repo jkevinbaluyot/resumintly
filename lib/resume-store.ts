@@ -73,6 +73,25 @@ function isIndexOf(items: readonly unknown[], index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < items.length;
 }
 
+/**
+ * Upgrades the saved resume from its own `schemaVersion` (1 when missing) to the current one.
+ * Returns the value unchanged when it has no resume, or undefined when an upgrade fails, so
+ * validation then rejects it.
+ */
+function migrateSavedResume(persistedState: unknown): unknown {
+  if (typeof persistedState !== "object" || persistedState === null || !("resume" in persistedState)) {
+    return persistedState;
+  }
+  const { resume } = persistedState;
+  const schemaVersion =
+    typeof resume === "object" && resume !== null && "schemaVersion" in resume ? resume.schemaVersion : undefined;
+  try {
+    return { ...persistedState, resume: migrateResume(resume, typeof schemaVersion === "number" ? schemaVersion : 1) };
+  } catch {
+    return undefined;
+  }
+}
+
 export function createResumeStore(options: ResumeStoreOptions = {}) {
   const storage = options.storage ?? createResumeStorage(getLocalStorage());
   return createStore<ResumeState>()(
@@ -177,28 +196,16 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         version: RESUME_STORE_VERSION,
         storage,
         partialize: (state): PersistedResume => ({ resume: state.resume }),
-        // No older versions exist yet, and storage rejects newer ones.
-        // Whatever is returned is validated in `merge`.
-        // `version` here is the store's, not the resume's `schemaVersion`, which is read from the data.
-        migrate: (persistedState: unknown): unknown => {
-          if (typeof persistedState !== "object" || persistedState === null || !("resume" in persistedState)) {
-            return persistedState;
-          }
-          const { resume } = persistedState;
-          const schemaVersion =
-            typeof resume === "object" && resume !== null && "schemaVersion" in resume ? resume.schemaVersion : undefined;
-          return {
-            ...persistedState,
-            resume: migrateResume(resume, typeof schemaVersion === "number" ? schemaVersion : 1),
-          };
-        },
-        // Runs after `migrate`. Must not throw: a throw would leave the store never hydrated.
+        // No older store versions exist yet, and storage rejects newer ones. Persist calls this only
+        // when the store version changes, so resume upgrades (keyed on `schemaVersion`) run in `merge`.
+        migrate: (persistedState: unknown): unknown => persistedState,
+        // Runs after `migrate`, on every load. Must not throw: a throw would leave the store never hydrated.
         merge: (persistedState, currentState) => {
           if (persistedState === undefined) {
             // Nothing saved keeps the current resume.
             return currentState;
           }
-          const parsed = PersistedResumeSchema.safeParse(persistedState);
+          const parsed = PersistedResumeSchema.safeParse(migrateSavedResume(persistedState));
           if (!parsed.success) {
             storage.keepForRecovery();
             return { ...currentState, resume: createEmptyResume() };
