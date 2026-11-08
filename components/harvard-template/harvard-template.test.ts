@@ -202,6 +202,36 @@ test("a link in the summary or a bullet goes to its URL", async () => {
   await unmount();
 });
 
+test("rendering unescapes the text shown but leaves the resume as typed", async () => {
+  const typed = String.raw`5\*3 and **a** \[b\]`;
+  const resume = withFreeText(typed);
+  const before = structuredClone(resume);
+  const { container, unmount } = await renderTemplate(resume);
+  for (const element of freeTextOf(container)) {
+    assert.equal(textOf(element), "5*3 and a [b]");
+  }
+  assert.deepEqual(resume, before);
+  await unmount();
+});
+
+test("a header link and a free-text link render the same anchor attributes", async () => {
+  const resume = withFreeText("See [site](https://a.com)");
+  resume.header = { ...resume.header, links: [{ id: "l1", url: "https://github.com/x" }] };
+  const { container, unmount } = await renderTemplate(resume);
+  const attributes = (link: Element) => [link.getAttribute("class"), link.getAttribute("target"), link.getAttribute("rel")];
+  const header = container.querySelector("header a");
+  assert.ok(header, "no header link");
+  assert.match(header.className, /(^|\s)underline(\s|$)/);
+  assert.equal(header.getAttribute("target"), "_blank");
+  assert.equal(header.getAttribute("rel"), "noopener noreferrer");
+  for (const element of freeTextOf(container)) {
+    const link = element.querySelector("a");
+    assert.ok(link, "a free-text link is missing");
+    assert.deepEqual(attributes(link), attributes(header));
+  }
+  await unmount();
+});
+
 test("unsafe input in the summary or a bullet shows as typed, with no link or script", async () => {
   for (const text of [
     "<script>alert(1)</script>",

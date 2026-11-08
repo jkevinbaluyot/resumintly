@@ -51,6 +51,17 @@ test("updateSummary and updateSettings merge their fields", () => {
   assert.equal(settings.template, "harvard");
 });
 
+test("summary and bullet text keep their backslashes and markers as typed", () => {
+  const typed = String.raw`5\*3 and **a** [x](https://a.com)`;
+  const store = createResumeStore();
+  store.getState().updateSummary({ text: typed });
+  const id = store.getState().addItem("experience");
+  store.getState().updateItem("experience", id, { bullets: [typed] });
+  const { resume } = store.getState();
+  assert.equal(resume.summary.text, typed);
+  assert.deepEqual(resume.experience.items.find((item) => item.id === id)?.bullets, [typed]);
+});
+
 test("setSectionVisible toggles a section's visibility", () => {
   const store = createResumeStore();
   store.getState().setSectionVisible("skills", false);
