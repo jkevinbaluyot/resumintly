@@ -983,3 +983,43 @@ for (const [how, dismiss] of [
     await unmount();
   });
 }
+
+test("a second click on Export & delete before the page is left downloads nothing more and doesn't go to / again", async () => {
+  const { names } = captureDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+
+  // Both clicks land before React re-renders, as a double-click can.
+  const button = exportAndDeleteButton();
+  await act(async () => {
+    button.click();
+    button.click();
+  });
+  await settle();
+  assert.equal(names.length, 1, "the now-empty resume was downloaded as well");
+  assert.match(names[0], /^resume-Ada-Lovelace-/);
+  assert.equal(push.mock.callCount(), 1);
+  assert.equal(document.querySelector("dialog")?.open, false, "the dialog stayed open while the page is left");
+  await unmount();
+});
+
+test("a second click on the dialog's Delete before the page is left doesn't go to / again", async () => {
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  const remove = [...(document.querySelector("dialog")?.querySelectorAll("button") ?? [])].find(
+    (b) => textOf(b) === "Delete",
+  );
+  assert.ok(remove, "the dialog has no Delete button");
+
+  await act(async () => {
+    remove.click();
+    remove.click();
+  });
+  await settle();
+  assert.equal(push.mock.callCount(), 1);
+  assert.equal(document.querySelector("dialog")?.open, false, "the dialog stayed open while the page is left");
+  await unmount();
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
@@ -31,6 +31,9 @@ export function BuilderFrame() {
   const hydrated = useResumeStoreHydrated();
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Set once the resume is deleted, so a second click before the page is left can't delete again
+  // or export the now-empty resume.
+  const leavingRef = useRef(false);
   // Why Export & delete last failed, shown in the delete dialog until it is closed.
   const [exportError, setExportError] = useState<string | undefined>(undefined);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
@@ -44,8 +47,11 @@ export function BuilderFrame() {
     setDeleteOpen(true);
   }
 
-  /** Deletes the resume from this browser, then goes to the landing page, which says so. */
+  /** Deletes the resume from this browser, then goes to the landing page, which says so. Runs once. */
   function handleConfirmDelete() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setDeleteOpen(false);
     clearResume();
     markResumeDeleted();
     router.push("/");
@@ -66,6 +72,7 @@ export function BuilderFrame() {
    * the saved resume is read back, so the example resume is never exported in its place.
    */
   function handleExportAndDelete() {
+    if (leavingRef.current) return;
     if (!exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
       // Nothing was deleted; the dialog stays open, saying so.
       setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
