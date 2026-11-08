@@ -720,3 +720,18 @@ test("flush returns whether the resume is saved", () => {
   local.setItem = setItem;
   assert.equal(storage.flush(), true);
 });
+
+test("hasSavedResume is true only when the last read found a saved resume", async () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.hasSavedResume(), false);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), false);
+
+  local.setItem(RESUME_STORAGE_KEY, validSaved);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), true);
+
+  storage.removeItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), false);
+});

@@ -44,6 +44,8 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * autosave does not lose it. Call it when that value cannot be restored.
    */
   keepForRecovery: () => void;
+  /** Whether the last read found a saved resume. False before any read, and after the resume is deleted. */
+  hasSavedResume: () => boolean;
   /** Whether the last access to localStorage worked. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
@@ -258,6 +260,7 @@ export function createResumeStorage(
     saveBackup,
     clearBackup,
     keepForRecovery,
+    hasSavedResume: () => lastRead !== null,
     getStatus: () => status,
     subscribe: (listener) => {
       listeners.add(listener);
