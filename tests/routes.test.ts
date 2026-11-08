@@ -382,7 +382,7 @@ test("/ prerenders an empty live region for the deleted notice, and no notice", 
   assert.doesNotMatch(textOf(html), /resume was deleted/i, "out/index.html shows the deleted notice");
 });
 
-test("/ hero shows the heading, intro,both calls to action and the privacy note in order", () => {
+test("/ hero shows the heading, intro, both calls to action and the privacy note in order", () => {
   const main = homeMain();
   const h1 = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/);
   assert.ok(h1, "<main> in out/index.html has no <h1>");
