@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createExampleResume } from "./example-resume.ts";
-import { downloadValidResume, exportThenDelete } from "./export-then-delete.ts";
+import { downloadValidResume, exportThen } from "./export-then.ts";
 import { ResumeSchema, type Resume } from "./resume-schema.ts";
 
 test("exports, then deletes, and says the export worked", () => {
   const steps: string[] = [];
-  const exported = exportThenDelete(
+  const exported = exportThen(
     () => void steps.push("export"),
     () => void steps.push("delete"),
   );
@@ -16,7 +16,7 @@ test("exports, then deletes, and says the export worked", () => {
 
 test("an export that throws skips the delete and says the export failed", () => {
   const steps: string[] = [];
-  const exported = exportThenDelete(
+  const exported = exportThen(
     () => {
       throw new Error("export failed");
     },
@@ -30,7 +30,7 @@ test("a delete that throws passes its error on, as the export has already starte
   const failure = new Error("delete failed");
   assert.throws(
     () =>
-      exportThenDelete(
+      exportThen(
         () => {},
         () => {
           throw failure;

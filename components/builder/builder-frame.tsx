@@ -16,7 +16,7 @@ import { useResumeStore, useResumeStoreApi, useResumeStoreHydrated, useStorageSt
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
-import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
+import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { downloadResume } from "@/lib/resume-export";
 import { clearResumeBackup, saveResumeBackup } from "@/lib/resume-backup";
 import { readResumeFile } from "@/lib/resume-import";
@@ -144,7 +144,7 @@ export function BuilderFrame() {
    */
   function handleExportAndDelete() {
     if (leavingRef.current || !store.persist.hasHydrated()) return;
-    if (!exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
+    if (!exportThen(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
       // Nothing was deleted; the dialog stays open, saying so.
       setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
     }
