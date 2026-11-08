@@ -34,7 +34,53 @@ export async function readResumeFile(file: File): Promise<ImportResult> {
   // the current version.
   const parsed = ResumeSchema.safeParse(data);
   if (!parsed.success) {
-    return { ok: false, error: "This file isn't a resume exported from this app." };
+    return { ok: false, error: describeIssue(parsed.error.issues[0], data) };
   }
   return { ok: true, resume: parsed.data };
+}
+
+const EXPECTED_TYPE_WORDS: Record<string, string> = {
+  string: "text",
+  number: "a number",
+  int: "a whole number",
+  boolean: "true or false",
+  array: "a list",
+  object: "a group of fields",
+};
+
+// "fullName" -> "full name"; array positions are shown from 1.
+function describeLocation(path: PropertyKey[]): string {
+  if (path.length === 0) return "the file";
+  return path
+    .map((key) =>
+      typeof key === "number" ? `item ${key + 1}` : String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase(),
+    )
+    .join(" › ");
+}
+
+function valueAt(data: unknown, path: PropertyKey[]): unknown {
+  let value = data;
+  for (const key of path) {
+    if (typeof value !== "object" || value === null) return undefined;
+    value = Reflect.get(value, key);
+  }
+  return value;
+}
+
+// Turns the first schema issue into a sentence a person can act on. Messages the schema
+// sets itself are kept; Zod's default wording is replaced.
+function describeIssue(issue: z.core.$ZodIssue, data: unknown): string {
+  const prefix = "This file isn't a valid resume:";
+  const location = describeLocation(issue.path);
+  if (issue.code === "custom" || (issue.code === "invalid_format" && issue.format === "regex")) {
+    return `${prefix} ${location}: ${issue.message}`;
+  }
+  if (issue.code === "invalid_type") {
+    if (valueAt(data, issue.path) === undefined) return `${prefix} ${location} is missing.`;
+    return `${prefix} ${location} should be ${EXPECTED_TYPE_WORDS[issue.expected] ?? "a different kind of value"}.`;
+  }
+  if (issue.code === "invalid_value") {
+    return `${prefix} ${location} has a value this app doesn't know.`;
+  }
+  return `${prefix} ${location} is not valid.`;
 }

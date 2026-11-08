@@ -90,3 +90,70 @@ test("an exported version 1 resume still imports", async () => {
   assert.equal(result.ok, true);
   if (result.ok) assert.deepEqual(result.resume, resume);
 });
+
+type Edit = [path: (string | number)[], value: unknown];
+
+// Imports the example resume after `edits` have broken a copy of it. A value of
+// undefined drops the field from the file.
+async function importBroken(...edits: Edit[]): Promise<string> {
+  const copy: unknown = JSON.parse(JSON.stringify(createExampleResume()));
+  for (const [path, value] of edits) {
+    let target: unknown = copy;
+    for (const key of path.slice(0, -1)) target = Reflect.get(target as object, key);
+    Reflect.set(target as object, path[path.length - 1], value);
+  }
+  const result = await readResumeFile(new File([JSON.stringify(copy)], "r.json"));
+  assert.equal(result.ok, false);
+  return result.ok ? "" : result.error;
+}
+
+test("a missing field is reported by its location in plain words", async () => {
+  const error = await importBroken([["header", "fullName"], undefined]);
+  assert.equal(error, "This file isn't a valid resume: header › full name is missing.");
+});
+
+test("a field of the wrong type says what it should be", async () => {
+  assert.equal(
+    await importBroken([["header", "email"], 42]),
+    "This file isn't a valid resume: header › email should be text.",
+  );
+  assert.match(await importBroken([["skills", "items"], "x"]), /skills › items should be a list\./);
+  assert.match(await importBroken([["summary", "visible"], "yes"]), /summary › visible should be true or false\./);
+});
+
+test("an array item is shown with a 1-based position", async () => {
+  const error = await importBroken([["experience", "items", 1, "title"], 7]);
+  assert.equal(error, "This file isn't a valid resume: experience › items › item 2 › title should be text.");
+});
+
+test("a value the app doesn't know is reported in plain words", async () => {
+  const error = await importBroken([["references", "mode"], "sometimes"]);
+  assert.equal(error, "This file isn't a valid resume: references › mode has a value this app doesn't know.");
+});
+
+test("the schema's own message is kept for a bad accent color", async () => {
+  const error = await importBroken([["settings", "accentColor"], "red"]);
+  assert.match(error, /settings › accent color/);
+  assert.match(error, /Accent color must be a hex color like #1A2B3C/);
+});
+
+test("an unsafe link URL is reported with the schema's message", async () => {
+  const error = await importBroken([["header", "links"], [{ id: "a", url: "javascript:alert(1)" }]]);
+  assert.match(error, /header › links › item 1 › url/);
+  assert.match(error, /Link must be a web address/);
+});
+
+test("only the first problem is reported when there are two", async () => {
+  const error = await importBroken([["header", "fullName"], undefined], [["skills", "items"], "x"]);
+  assert.match(error, /header › full name/);
+  assert.doesNotMatch(error, /skills/);
+});
+
+test("error messages never show Zod jargon", async () => {
+  const errors = [
+    await importBroken([["header"], undefined]),
+    await importBroken([["header", "email"], 42]),
+    await importBroken([["references", "mode"], "x"]),
+  ];
+  for (const error of errors) assert.doesNotMatch(error, /Invalid input|expected|received|\[|\{/);
+});
