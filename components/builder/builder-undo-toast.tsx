@@ -1,8 +1,15 @@
+export type BuilderUndoToastProps = {
+  /** Whether the message and its Undo import button are visible. */
+  shown: boolean;
+  /** Called when the user clicks Undo import. */
+  onUndo: () => void;
+};
+
 /**
  * Tells the user their resume was replaced by an import and offers to undo it. The live region
  * is always rendered, so screen readers announce the text when it arrives.
  */
-export function BuilderUndoToast({ shown, onUndo }: { shown: boolean; onUndo: () => void }) {
+export function BuilderUndoToast({ shown, onUndo }: BuilderUndoToastProps) {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4 print:hidden">
       {shown && (
