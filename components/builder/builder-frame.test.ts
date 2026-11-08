@@ -1903,3 +1903,26 @@ test("when the backup can't be written again on return, the toast says so", asyn
   assert.ok(textOf(container).includes("Your previous resume couldn't be backed up"), "the toast still promises a backup");
   await unmount();
 });
+
+test("a resume handed over from the landing page opens as it is when none is saved", async () => {
+  const session = window.sessionStorage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: session });
+  const handed = { ...createEmptyResume(), header: { ...createEmptyResume().header, fullName: "Grace Hopper" } };
+  session.setItem("resume:import", JSON.stringify(handed));
+  try {
+    assert.equal(localStorage.getItem(RESUME_STORAGE_KEY), null);
+    const { container, resume, fullName, unmount } = await renderFrame();
+    assert.equal(fullName(), "Grace Hopper");
+    assert.deepEqual(resume(), handed);
+    assert.ok(previewText(container).includes("Grace Hopper"));
+    assert.equal(importDialog()?.open ?? false, false, "the import dialog opened");
+    assert.equal(session.getItem("resume:import"), null, "the hand-off wasn't taken");
+    assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "a backup was kept");
+    assert.deepEqual(pushed, []);
+    await unmount();
+    assert.deepEqual(JSON.parse(localStorage.getItem(RESUME_STORAGE_KEY) ?? "null").state.resume, handed);
+  } finally {
+    session.clear();
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+});

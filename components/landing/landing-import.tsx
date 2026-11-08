@@ -1,11 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent } from "react";
 import { LandingImportButton } from "@/components/landing/landing-import-button";
+import { stashImport } from "@/lib/resume-handoff";
 import { readResumeFile } from "@/lib/resume-import";
 
-/** The landing page's Import JSON button with its file picker and the error for a file that can't be imported. */
+/** The landing page's Import JSON button with its file picker: a valid file is opened in the builder, any other shows why it can't be. */
 export function LandingImport() {
+  const router = useRouter();
   const importInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -14,7 +17,10 @@ export function LandingImport() {
     importInput.current?.click();
   }
 
-  /** Reads the chosen file and shows why it can't be imported, if it can't. */
+  /**
+   * Reads the chosen file. A valid resume is handed to the builder, which asks before replacing a
+   * saved one; if it can't be handed over, or the file isn't a resume, the page stays and says why.
+   */
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -23,7 +29,13 @@ export function LandingImport() {
     if (!file) return;
     setImportError(null);
     const result = await readResumeFile(file);
-    if (!result.ok) setImportError(result.error);
+    if (!result.ok) {
+      setImportError(result.error);
+    } else if (stashImport(result.resume)) {
+      router.push("/builder");
+    } else {
+      setImportError("Couldn't open this file in the builder, because this browser isn't letting the page store it.");
+    }
   }
 
   return (

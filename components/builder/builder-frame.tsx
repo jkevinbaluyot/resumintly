@@ -24,6 +24,7 @@ import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { downloadResume } from "@/lib/resume-export";
+import { takeImport } from "@/lib/resume-handoff";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
@@ -223,6 +224,25 @@ export function BuilderFrame() {
       importButtonRef.current?.focus();
     }
   }, [importOpen]);
+
+  // Opens the resume imported on the landing page, once the saved resume is read back (that read
+  // would overwrite it). With none saved there is nothing to lose, so it is opened as it is;
+  // otherwise it waits in the import dialog, like a file chosen here. The hand-off is taken, so
+  // the second run under StrictMode finds nothing; the state is set in a microtask, which that
+  // run doesn't cancel.
+  useEffect(() => {
+    if (!hydrated || leavingRef.current) return;
+    const imported = takeImport();
+    if (!imported) return;
+    if (storage.hasSavedResume()) {
+      queueMicrotask(() => {
+        setImportExportError(undefined);
+        setPendingImport(imported);
+      });
+    } else {
+      replaceResume(imported);
+    }
+  }, [hydrated, storage, replaceResume]);
 
   /** Asks before the resume is deleted. */
   function handleDelete() {

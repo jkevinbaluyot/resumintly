@@ -1,8 +1,10 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { act, createElement, type FunctionComponent } from "react";
 import { renderToString } from "react-dom/server";
+import { createEmptyResume } from "../../lib/resume-schema.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const modules = await loadComponents([
@@ -12,6 +14,19 @@ const modules = await loadComponents([
 const LandingImport = modules["landing-import"].LandingImport as FunctionComponent;
 
 after(closeDom);
+
+// The paths the component sent the browser to through the App Router's router.
+const pushed: string[] = [];
+const router = {
+  push: (href: string) => void pushed.push(href),
+  replace: () => {},
+  back: () => {},
+  forward: () => {},
+  refresh: () => {},
+  prefetch: () => {},
+  bfcacheId: "test",
+};
+const inRouter = () => createElement(AppRouterContext.Provider, { value: router }, createElement(LandingImport));
 
 // A Storage that records every write, installed as sessionStorage (Node has none).
 const writes: string[] = [];
@@ -47,14 +62,14 @@ const chooseFile = async (container: Element, file: File) => {
 };
 
 test("the alert region is empty before a file is chosen, in the prerender too", async () => {
-  assert.match(renderToString(createElement(LandingImport)), /<p[^>]*role="alert"[^>]*><\/p>/);
-  const { container, unmount } = await render(createElement(LandingImport));
+  assert.match(renderToString(inRouter()), /<p[^>]*role="alert"[^>]*><\/p>/);
+  const { container, unmount } = await render(inRouter());
   assert.equal(textOf(alertOf(container)), "");
   await unmount();
 });
 
 test("the Import JSON button opens the file picker", async () => {
-  const { container, unmount } = await render(createElement(LandingImport));
+  const { container, unmount } = await render(inRouter());
   const input = inputOf(container);
   let clicks = 0;
   input.addEventListener("click", () => clicks++);
@@ -68,7 +83,7 @@ test("the Import JSON button opens the file picker", async () => {
 test("a file that isn't JSON shows the friendly error and saves nothing", async () => {
   localStorage.clear();
   writes.length = 0;
-  const { container, unmount } = await render(createElement(LandingImport));
+  const { container, unmount } = await render(inRouter());
   const alert = alertOf(container);
   await chooseFile(container, new File(["not json"], "resume.json"));
   assert.equal(alertOf(container), alert, "the alert region was replaced, so the error isn't announced");
@@ -80,7 +95,7 @@ test("a file that isn't JSON shows the friendly error and saves nothing", async 
 });
 
 test("a file that isn't a resume names the problem, and a valid pick later clears nothing it shouldn't", async () => {
-  const { container, unmount } = await render(createElement(LandingImport));
+  const { container, unmount } = await render(inRouter());
   await chooseFile(container, new File([JSON.stringify({ schemaVersion: 1, personal: 5 })], "resume.json"));
   assert.notEqual(textOf(alertOf(container)), "");
   assert.equal(localStorage.length, 0);
@@ -88,4 +103,38 @@ test("a file that isn't a resume names the problem, and a valid pick later clear
   await chooseFile(container, new File(["still not json"], "again.json"));
   assert.match(textOf(alertOf(container)), /valid JSON/);
   await unmount();
+});
+
+const exported = { ...createEmptyResume(), header: { ...createEmptyResume().header, fullName: "Ada Lovelace" } };
+
+test("a valid file is handed to the builder through sessionStorage and opens /builder", async () => {
+  const stored = new Map<string, string>();
+  const storage = { ...recordingStorage, setItem: (key: string, value: string) => void stored.set(key, value) } as Storage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage });
+  pushed.length = 0;
+  localStorage.clear();
+  const { container, unmount } = await render(inRouter());
+  await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
+  assert.deepEqual(pushed, ["/builder"]);
+  assert.deepEqual(JSON.parse(stored.get("resume:import") ?? "null"), exported);
+  assert.equal(textOf(alertOf(container)), "");
+  assert.equal(localStorage.length, 0, "the landing page saved the resume itself");
+  await unmount();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+});
+
+test("when sessionStorage is blocked, a valid file shows an error and stays on /", async () => {
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    get: () => {
+      throw new DOMException("Access denied", "SecurityError");
+    },
+  });
+  pushed.length = 0;
+  const { container, unmount } = await render(inRouter());
+  await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
+  assert.deepEqual(pushed, []);
+  assert.match(textOf(alertOf(container)), /Couldn't open this file in the builder/);
+  await unmount();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
 });
