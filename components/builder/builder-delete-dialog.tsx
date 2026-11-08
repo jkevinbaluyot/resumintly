@@ -8,6 +8,8 @@ export type BuilderDeleteDialogProps = DeleteDialogData &
     open?: boolean;
     /** Greys out Export & delete, for while the export it needs isn't available. */
     exportAndDeleteDisabled?: boolean;
+    /** Shown below the body, for when Export & delete couldn't export the resume. */
+    error?: string;
   };
 
 /** Asks before the resume is deleted, naming whose it is, and offers to export it first. */
@@ -15,6 +17,7 @@ export function BuilderDeleteDialog({
   fullName,
   open,
   exportAndDeleteDisabled = false,
+  error,
   onCancel,
   onExportAndDelete,
   onDelete,
@@ -27,6 +30,7 @@ export function BuilderDeleteDialog({
       title="Delete this resume?"
       cancelLabel="Cancel"
       onCancel={onCancel}
+      error={error}
       actions={
         <>
           <button

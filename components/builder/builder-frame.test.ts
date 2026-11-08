@@ -123,13 +123,16 @@ const router = {
 const renderInRouter = (element: ReactElement) => render(createElement(AppRouterContext.Provider, { value: router }, element));
 
 // Renders the builder frame under the storage notice, as the builder page does, with a `type` function that edits the full name as the editor would
-// and `fullName` and `resume` functions that read the full name and the whole resume from the store.
+// and `fullName` and `resume` functions that read the full name and the whole resume from the store, and a `setSettings` function that
+// changes the resume's settings through the store.
 async function renderFrame() {
   let updateHeader: ResumeState["updateHeader"] | undefined;
+  let updateSettings: ResumeState["updateSettings"] | undefined;
   let storedName: string | undefined;
   let storedResume: ResumeState["resume"] | undefined;
   const Probe = () => {
     updateHeader = useResumeStore((state) => state.updateHeader);
+    updateSettings = useResumeStore((state) => state.updateSettings);
     storedName = useResumeStore((state) => state.resume.header.fullName);
     storedResume = useResumeStore((state) => state.resume);
     return null;
@@ -143,9 +146,14 @@ async function renderFrame() {
     assert.ok(update, "the store is not ready");
     await act(async () => update({ fullName }));
   };
+  const setSettings = async (patch: Parameters<ResumeState["updateSettings"]>[0]) => {
+    const update = updateSettings;
+    assert.ok(update, "the store is not ready");
+    await act(async () => update(patch));
+  };
   const fullName = () => storedName;
   const resume = () => storedResume;
-  return { ...rendered, type, fullName, resume };
+  return { ...rendered, type, setSettings, fullName, resume };
 }
 
 // The toolbar's page counter, "Page n of N".
@@ -553,20 +561,6 @@ test("the header's Delete button doesn't ask through window.confirm, and leaves 
   await unmount();
 });
 
-test("the delete dialog's Export & delete button is disabled", async () => {
-  const { container, unmount } = await renderFrame();
-  const button = container.querySelector('button[aria-label="Delete resume"]');
-  assert.ok(button instanceof window.HTMLButtonElement, "the header has no Delete resume button");
-  await act(async () => button.click());
-  await settle();
-  const dialog = document.querySelector("dialog");
-  assert.ok(dialog, "no dialog was rendered");
-  const exportAndDelete = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
-  assert.ok(exportAndDelete, "the dialog has no Export & delete button");
-  assert.equal(exportAndDelete.disabled, true, "Export & delete is enabled");
-  await unmount();
-});
-
 // Clicks the header's Delete button, the one named by its aria-label (the dialog has its own Delete).
 const clickHeaderDelete = async (container: HTMLElement) => {
   const button = container.querySelector('button[aria-label="Delete resume"]');
@@ -574,6 +568,58 @@ const clickHeaderDelete = async (container: HTMLElement) => {
   await act(async () => button.click());
   await settle();
 };
+
+// The delete dialog's Export & delete button.
+const exportAndDeleteButton = () => {
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  const button = [...dialog.querySelectorAll("button")].find((b) => textOf(b) === "Export & delete");
+  assert.ok(button, "the dialog has no Export & delete button");
+  return button;
+};
+
+test("the delete dialog's Export & delete downloads one .json file named as Export JSON names it", async () => {
+  const { blobs, names, hrefs } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+  assert.ok(document.querySelector("dialog")?.open, "the dialog didn't open");
+  assert.equal(names.length, 0, "a download started before the click");
+
+  const button = exportAndDeleteButton();
+  assert.equal(button.disabled, false, "Export & delete is disabled");
+  await act(async () => button.click());
+  await settle();
+  assert.equal(names.length, 1);
+  assert.deepEqual(hrefs, ["blob:resume-1"], "the link doesn't point at the file");
+  assert.match(names[0], /^resume-Ada-Lovelace-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(blobs.length, 1);
+  assert.equal(blobs[0].type, "application/json");
+  await unmount();
+});
+
+test("the delete dialog's Export & delete is disabled until the saved resume is read back", async () => {
+  const resume = createExampleResume();
+  resume.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // sees the button while the store still holds the example resume.
+  let disabledWhileLoading: boolean | undefined;
+  const CheckWhileLoading = () => {
+    useLayoutEffect(() => {
+      disabledWhileLoading = exportAndDeleteButton().disabled;
+    }, []);
+    return null;
+  };
+  const { unmount } = await renderInRouter(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(CheckWhileLoading)),
+  );
+  await settle();
+  assert.equal(disabledWhileLoading, true, "Export & delete was enabled before the saved resume was read back");
+  assert.equal(exportAndDeleteButton().disabled, false, "Export & delete stayed disabled");
+  await unmount();
+});
 
 test("clicking Delete opens the delete dialog as a modal, naming the resume's owner in bold", async () => {
   // Only showModal() makes the page behind inert, so the dialog must open through it.
@@ -783,4 +829,197 @@ test("when sessionStorage is blocked, the delete dialog's Delete still removes t
   } finally {
     Reflect.deleteProperty(globalThis, "sessionStorage");
   }
+});
+
+test("the delete dialog's Export & delete starts the download, then removes the saved resume, then goes to /", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  localStorage.setItem(RESUME_RECOVERY_KEY, "an earlier unreadable save");
+  // What storage held when the download started and when the browser was sent away, in that
+  // order. The link's click is replaced, as jsdom would try to navigate; push is patched before
+  // the render, as useRouter() hands out a copy of the router.
+  const steps: { step: string; saved: unknown; recovery: string | null }[] = [];
+  const record = (step: string) =>
+    steps.push({ step, saved: savedResume(), recovery: localStorage.getItem(RESUME_RECOVERY_KEY) });
+  mock.method(URL, "createObjectURL", () => "blob:resume-1");
+  mock.method(URL, "revokeObjectURL", () => {});
+  mock.method(window.HTMLAnchorElement.prototype, "click", () => record("download"));
+  mock.method(router, "push", (href: string) => {
+    record("push");
+    pushed.push(href);
+  });
+  const { container, resume, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  assert.ok(document.querySelector("dialog")?.open, "the dialog didn't open");
+
+  const button = exportAndDeleteButton();
+  await act(async () => button.click());
+  await settle();
+  const empty = createEmptyResume();
+  assert.deepEqual(
+    steps.map(({ step }) => step),
+    ["download", "push"],
+    "the download didn't start once, before the browser left",
+  );
+  assert.deepEqual(steps[0].saved, saved, "the saved resume was replaced before the download started");
+  assert.equal(steps[0].recovery, "an earlier unreadable save", "the recovery copy was removed before the download started");
+  assert.deepEqual(pushed, ["/"]);
+  assert.deepEqual(resume(), empty, "the store still holds the old resume");
+  assert.deepEqual(steps[1].saved, empty, "the browser left before the saved resume was replaced");
+  assert.equal(steps[1].recovery, null, "the browser left before the recovery copy was removed");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), empty, "the old resume was saved back");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), null);
+  await unmount();
+});
+
+test("the file Export & delete downloads is the resume as edited, and passes the schema", async () => {
+  const { blobs } = captureDownloads();
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  assert.equal(blobs.length, 1);
+  const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
+  assert.ok(result.success, "the file doesn't pass the schema");
+  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.header.fullName, "Ada Lovelace");
+  await unmount();
+});
+
+const EXPORT_ERROR = "Couldn't export your resume, so it wasn't deleted. Try again.";
+
+// The alert inside the delete dialog, or null when it shows none.
+const dialogAlert = () => document.querySelector('dialog [role="alert"]');
+
+test("Export & delete downloads nothing and keeps the resume when it doesn't pass the schema", async () => {
+  const { names } = captureDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, type, setSettings, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await setSettings({ accentColor: "red" });
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume();
+  assert.ok(saved, "the edited resume wasn't saved");
+  await clickHeaderDelete(container);
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  assert.deepEqual(names, [], "a file was downloaded");
+  assert.equal(push.mock.callCount(), 0, "the browser left the builder");
+  assert.equal(document.querySelector("dialog")?.open, true, "the dialog closed");
+  assert.equal(textOf(dialogAlert()), EXPORT_ERROR);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace", "the store's resume was cleared");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), saved, "the saved resume changed");
+  await unmount();
+});
+
+// Makes the download throw, as a browser that can't make a URL for the file would.
+const failDownloads = () =>
+  mock.method(URL, "createObjectURL", () => {
+    throw new Error("no URL for the file");
+  });
+
+test("when the export throws, Export & delete keeps the resume and the dialog open, and says so in the dialog", async () => {
+  failDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume();
+  assert.ok(saved, "the edited resume wasn't saved");
+  await clickHeaderDelete(container);
+  assert.equal(dialogAlert(), null, "the dialog shows an error before Export & delete was clicked");
+
+  await act(async () => exportAndDeleteButton().click());
+  await settle();
+  assert.equal(push.mock.callCount(), 0, "the browser left the builder");
+  assert.equal(document.querySelector("dialog")?.open, true, "the dialog closed");
+  assert.equal(textOf(dialogAlert()), EXPORT_ERROR);
+  assert.equal(resume()?.header.fullName, "Ada Lovelace", "the store's resume was cleared");
+  await wait(AUTOSAVE_DELAY_MS);
+  assert.deepEqual(savedResume(), saved, "the saved resume changed");
+  await unmount();
+});
+
+// Closes the open delete dialog with its Cancel button.
+const clickCancel = async () => {
+  const cancel = [...(document.querySelector("dialog")?.querySelectorAll("button") ?? [])].find(
+    (b) => textOf(b) === "Cancel",
+  );
+  assert.ok(cancel, "the dialog has no Cancel button");
+  await act(async () => cancel.click());
+  await settle();
+};
+
+// Closes the open delete dialog with Escape.
+const escapeDialog = async () => {
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog, "no dialog was rendered");
+  await pressEscape(dialog);
+};
+
+for (const [how, dismiss] of [
+  ["Cancel", clickCancel],
+  ["Escape", escapeDialog],
+] as const) {
+  test(`after a failed Export & delete, ${how} then Delete opens the dialog with no error`, async () => {
+    failDownloads();
+    const { container, unmount } = await renderFrame();
+    await clickHeaderDelete(container);
+    await act(async () => exportAndDeleteButton().click());
+    await settle();
+    assert.ok(dialogAlert(), "the failed export showed no error");
+
+    await dismiss();
+    await clickHeaderDelete(container);
+    assert.equal(document.querySelector("dialog")?.open, true, "the dialog didn't open again");
+    assert.equal(dialogAlert(), null, "the old error is still shown");
+    await unmount();
+  });
+}
+
+test("a second click on Export & delete before the page is left downloads nothing more and doesn't go to / again", async () => {
+  const { names } = captureDownloads();
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  await clickHeaderDelete(container);
+
+  // Both clicks land before React re-renders, as a double-click can.
+  const button = exportAndDeleteButton();
+  await act(async () => {
+    button.click();
+    button.click();
+  });
+  await settle();
+  assert.equal(names.length, 1, "the now-empty resume was downloaded as well");
+  assert.match(names[0], /^resume-Ada-Lovelace-/);
+  assert.equal(push.mock.callCount(), 1);
+  assert.equal(document.querySelector("dialog")?.open, false, "the dialog stayed open while the page is left");
+  await unmount();
+});
+
+test("a second click on the dialog's Delete before the page is left doesn't go to / again", async () => {
+  const push = mock.method(router, "push", (href: string) => void pushed.push(href));
+  const { container, unmount } = await renderFrame();
+  await clickHeaderDelete(container);
+  const remove = [...(document.querySelector("dialog")?.querySelectorAll("button") ?? [])].find(
+    (b) => textOf(b) === "Delete",
+  );
+  assert.ok(remove, "the dialog has no Delete button");
+
+  await act(async () => {
+    remove.click();
+    remove.click();
+  });
+  await settle();
+  assert.equal(push.mock.callCount(), 1);
+  assert.equal(document.querySelector("dialog")?.open, false, "the dialog stayed open while the page is left");
+  await unmount();
 });

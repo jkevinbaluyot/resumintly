@@ -18,7 +18,7 @@ const modules = await loadComponents([
   join(import.meta.dirname, "builder-delete-dialog.tsx"),
 ]);
 const BuilderDeleteDialog = modules["builder-delete-dialog"].BuilderDeleteDialog as FunctionComponent<
-  DeleteDialogData & DeleteDialogEvents & { exportAndDeleteDisabled?: boolean }
+  DeleteDialogData & DeleteDialogEvents & { exportAndDeleteDisabled?: boolean; error?: string }
 >;
 
 after(closeDom);
@@ -175,6 +175,76 @@ for (const file of ["builder-delete-dialog.tsx", join("..", "confirm-dialog.tsx"
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|document\.cookie|window\.location|history\.|fetch\(/);
   });
 }
+
+test("with no error, the dialog shows no alert", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  await unmount();
+});
+
+test("with an error, the dialog shows it as an alert below the body, with the buttons unchanged", async () => {
+  const { container, unmount } = await render(
+    createElement(BuilderDeleteDialog, {
+      ...deleteDialogFixture,
+      onCancel: noop,
+      onExportAndDelete: noop,
+      onDelete: noop,
+      error: "Couldn't export.",
+    }),
+  );
+  const alert = container.querySelector('dialog [role="alert"]');
+  assert.ok(alert, "no alert in the dialog");
+  assert.equal(textOf(alert), "Couldn't export.");
+  const body = bodyOf(container);
+  assert.ok(body.compareDocumentPosition(alert) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the alert is above the body");
+  assert.deepEqual([...container.querySelectorAll("button")].map(textOf), ["Cancel", "Export & delete", "Delete"]);
+  await unmount();
+});
+
+// The dialog's markup without its alert, with the generated ids numbered in order so two renders compare.
+const markupWithoutAlert = (container: Element) => {
+  const dialog = container.querySelector("dialog");
+  assert.ok(dialog, "no dialog");
+  const copy = dialog.cloneNode(true) as Element;
+  copy.querySelector('[role="alert"]')?.remove();
+  const ids = new Map([...copy.querySelectorAll("[id]")].map((element, index) => [element.id, `id-${index}`]));
+  for (const element of [copy, ...copy.querySelectorAll("*")]) {
+    for (const name of ["id", "aria-labelledby", "aria-describedby"]) {
+      const value = element.getAttribute(name);
+      if (value !== null) element.setAttribute(name, ids.get(value) ?? value);
+    }
+  }
+  return copy.outerHTML;
+};
+
+test("with no error, the dialog holds the icon tile, the heading, the body and the button row, in that order", async () => {
+  const { container, unmount } = await renderDialog(deleteDialogFixture);
+  const dialog = container.querySelector("dialog");
+  assert.ok(dialog, "no dialog");
+  assert.deepEqual([...dialog.children].map((child) => child.tagName), ["SPAN", "H2", "P", "DIV"]);
+  const row = dialog.lastElementChild;
+  assert.deepEqual([...(row?.querySelectorAll("button") ?? [])].map(textOf), ["Cancel", "Export & delete", "Delete"]);
+  await unmount();
+});
+
+test("an error adds only its alert: the rest of the dialog's markup is the same as without it", async () => {
+  const plain = await renderDialog(deleteDialogFixture);
+  const withError = await render(
+    createElement(BuilderDeleteDialog, {
+      ...deleteDialogFixture,
+      onCancel: noop,
+      onExportAndDelete: noop,
+      onDelete: noop,
+      error: "Couldn't export.",
+    }),
+  );
+  const dialog = withError.container.querySelector("dialog");
+  assert.ok(dialog, "no dialog");
+  assert.deepEqual([...dialog.children].map((child) => child.tagName), ["SPAN", "H2", "P", "P", "DIV"]);
+  assert.equal(markupWithoutAlert(withError.container), markupWithoutAlert(plain.container));
+  await withError.unmount();
+  await plain.unmount();
+});
 
 test("a long name is shown whole, and may wrap anywhere", async () => {
   const { container, unmount } = await renderDialog(deleteDialogLongNameFixture);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderPreview } from "@/components/builder/builder-preview";
@@ -9,10 +9,11 @@ import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-tool
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
-import { useResumeStore, useResumeStoreApi, useStorageStatus } from "@/components/resume-store-provider";
+import { useResumeStore, useResumeStoreApi, useResumeStoreHydrated, useStorageStatus } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
+import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
 import { saveStatus } from "@/lib/save-status";
 
@@ -27,8 +28,14 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
+  const hydrated = useResumeStoreHydrated();
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Set once the resume is deleted, so a second click before the page is left can't delete again
+  // or export the now-empty resume.
+  const leavingRef = useRef(false);
+  // Why Export & delete last failed, shown in the delete dialog until it is closed.
+  const [exportError, setExportError] = useState<string | undefined>(undefined);
   // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
@@ -36,11 +43,15 @@ export function BuilderFrame() {
 
   /** Asks before the resume is deleted. */
   function handleDelete() {
+    setExportError(undefined);
     setDeleteOpen(true);
   }
 
-  /** Deletes the resume from this browser, then goes to the landing page, which says so. */
+  /** Deletes the resume from this browser, then goes to the landing page, which says so. Runs once. */
   function handleConfirmDelete() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setDeleteOpen(false);
     clearResume();
     markResumeDeleted();
     router.push("/");
@@ -54,6 +65,23 @@ export function BuilderFrame() {
     if (store.persist.hasHydrated()) {
       downloadResume(store.getState().resume);
     }
+  }
+
+  /**
+   * Downloads the resume as JSON, then deletes it and goes to the landing page. Does nothing until
+   * the saved resume is read back, so the example resume is never exported in its place.
+   */
+  function handleExportAndDelete() {
+    if (leavingRef.current || !store.persist.hasHydrated()) return;
+    if (!exportThenDelete(() => downloadValidResume(store.getState().resume), handleConfirmDelete)) {
+      // Nothing was deleted; the dialog stays open, saying so.
+      setExportError("Couldn't export your resume, so it wasn't deleted. Try again.");
+    }
+  }
+
+  /** Closes the delete dialog. Any error is dropped when it next opens. */
+  function handleCancelDelete() {
+    setDeleteOpen(false);
   }
 
   /** Opens the browser's print dialog, where the resume can be saved as a PDF. */
@@ -111,9 +139,10 @@ export function BuilderFrame() {
       <BuilderDeleteDialog
         open={deleteOpen}
         fullName={fullName}
-        onCancel={() => setDeleteOpen(false)}
-        onExportAndDelete={noop}
-        exportAndDeleteDisabled
+        onCancel={handleCancelDelete}
+        onExportAndDelete={handleExportAndDelete}
+        exportAndDeleteDisabled={!hydrated}
+        error={exportError}
         onDelete={handleConfirmDelete}
       />
     </div>

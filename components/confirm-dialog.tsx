@@ -10,6 +10,8 @@ export type ConfirmDialogProps = {
   cancelLabel: string;
   onCancel: () => void;
   actions: ReactNode;
+  /** Shown as an alert between the body and the buttons. Nothing is shown when unset or empty. */
+  error?: string;
 };
 
 const action = "inline-flex items-center gap-2 rounded-xl px-3.75 text-dialog-action";
@@ -22,7 +24,16 @@ export const dialogDangerAction = `${action} h-8.5 bg-danger-strong font-bold te
  * A modal question on a native <dialog>: an icon tile, a title, a body, the cancel button on the
  * left and `actions` on the right. Closed unless `open`.
  */
-export function ConfirmDialog({ open = false, icon, title, children, cancelLabel, onCancel, actions }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open = false,
+  icon,
+  title,
+  children,
+  cancelLabel,
+  onCancel,
+  actions,
+  error,
+}: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const bodyId = useId();
@@ -58,6 +69,12 @@ export function ConfirmDialog({ open = false, icon, title, children, cancelLabel
       <p id={bodyId} className="mt-2 text-dialog-body leading-[1.55] text-muted">
         {children}
       </p>
+      {/* Outside the body, so the dialog's description stays the body alone. */}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="mt-6.5 flex flex-wrap items-center justify-between gap-2.5">
         <button type="button" onClick={onCancel} className={dialogSecondaryAction}>
           {cancelLabel}
