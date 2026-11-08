@@ -12,9 +12,14 @@ type ParsedConstruct = { token?: InlineToken; end: number };
 // The longest run of asterisks that can be a marker: `***` is bold and italic.
 const MAX_MARKER_RUN = 3;
 
-// `[text](url)`. The text has no brackets, so a link can't hold another link. The parentheses in
-// the url come in pairs, so `/a_(b)` keeps its closing one.
-const LINK_SOURCE = /^\[([^[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/;
+// `[text](url)`. The text has no unescaped brackets, so a link can't hold another link, and a
+// backslash takes the next character with it, so `\]` doesn't end the text. The parentheses in the
+// url come in pairs, so `/a_(b)` keeps its closing one.
+const LINK_SOURCE = /^\[((?:\\[\s\S]|[^[\]\\])*)\]\(((?:[^()]|\([^()]*\))*)\)/;
+
+// A backslash before a character that would otherwise be Markdown: the character shows as typed.
+// A backslash before anything else is just a backslash.
+const ESCAPE = /\\([\\*[\]])/g;
 
 // Whitespace and control characters, which a url can't hold. `new URL` would drop some of them.
 const URL_BREAKING_CHARACTER = /[\s\u0000-\u001f\u007f]/;
@@ -28,15 +33,20 @@ const PUNCTUATION = /[\p{P}\p{S}]/u;
 // One character next to a marker that is whitespace, or "", the edge of the text, which counts as space.
 const SPACE_OR_EDGE = /^\s*$/;
 
-// A run of asterisks or the `[` of a link. `nextConstruct` sets `lastIndex` before every use.
-const CONSTRUCT = /\*+|\[/g;
+// An escape, a run of asterisks or the `[` of a link. `nextConstruct` sets `lastIndex` before every use.
+const CONSTRUCT = /\\[\\*[\]]|\*+|\[/g;
 
 // The first construct at or after `from`, if there is one: its index and its run of asterisks, which
-// is 0 for a `[`.
+// is 0 for a `[`. Escapes are skipped, so they never open or close anything.
 function nextConstruct(text: string, from: number): { index: number; run: number } | null {
   CONSTRUCT.lastIndex = from;
-  const match = CONSTRUCT.exec(text);
+  let match = CONSTRUCT.exec(text);
+  while (match?.[0].startsWith("\\")) match = CONSTRUCT.exec(text);
   return match && { index: match.index, run: match[0] === "[" ? 0 : match[0].length };
+}
+
+function textToken(text: string): InlineToken {
+  return { type: "text", text: text.replace(ESCAPE, "$1") };
 }
 
 // The `[text](url)` source at `start`, if there is one, and where it ends.
@@ -136,12 +146,12 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
     const { index, run } = next;
     const { token, end } = run === 0 ? parseLink(text, index) : parseSpan(text, index, run, noCloser);
     if (token) {
-      if (index > textStart) tokens.push({ type: "text", text: text.slice(textStart, index) });
+      if (index > textStart) tokens.push(textToken(text.slice(textStart, index)));
       tokens.push(token);
       textStart = end;
     }
     next = nextConstruct(text, end);
   }
-  if (textStart < text.length) tokens.push({ type: "text", text: text.slice(textStart) });
+  if (textStart < text.length) tokens.push(textToken(text.slice(textStart)));
   return tokens;
 }

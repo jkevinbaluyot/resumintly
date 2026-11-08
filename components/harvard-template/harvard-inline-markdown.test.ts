@@ -36,6 +36,20 @@ test("spaced asterisks stay as typed and add no elements", async () => {
   await unmount();
 });
 
+for (const [input, shown] of [
+  ["5\\*3 and 4\\*2", "5*3 and 4*2"],
+  ["\\*\\*a\\*\\*", "**a**"],
+  ["\\[x\\](https://a.com)", "[x](https://a.com)"],
+  ["C:\\Users", "C:\\Users"],
+]) {
+  test(`${JSON.stringify(input)} shows ${JSON.stringify(shown)} with no elements`, async () => {
+    const { container, unmount } = await renderInlineMarkdown(input);
+    assert.equal(container.textContent, shown);
+    assert.equal(container.children.length, 0);
+    await unmount();
+  });
+}
+
 // The parser's tests hold the full list of rejected urls; these check that what it rejects renders as text.
 for (const input of [
   "",

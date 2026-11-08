@@ -17,6 +17,27 @@ for (const [input, tokens] of [
   ["up **38%**, by *far*.", [text("up "), strong(text("38%")), text(", by "), em(text("far")), text(".")]],
   ["**two words** *and three words*", [strong(text("two words")), text(" "), em(text("and three words"))]],
   ["a*b*c", [text("a"), em(text("b")), text("c")]],
+  // Escapes show the marker as typed
+  ["5\\*3 and 4\\*2", [text("5*3 and 4*2")]],
+  ["\\*\\*a\\*\\*", [text("**a**")]],
+  ["\\[x\\](https://a.com)", [text("[x](https://a.com)")]],
+  ["\\[", [text("[")]],
+  ["\\]", [text("]")]],
+  ["\\\\", [text("\\")]],
+  ["C:\\Users", [text("C:\\Users")]],
+  ["\\n \\( \\) \\a \\", [text("\\n \\( \\) \\a \\")]],
+  ["x\\*\\*2 + y\\*\\*2", [text("x**2 + y**2")]],
+  ["\\\\*a*", [text("\\"), em(text("a"))]],
+  ["\\**a*", [text("*"), em(text("a"))]],
+  ["*a\\*b*", [em(text("a*b"))]],
+  ["*a\\* b", [text("*a* b")]],
+  ["**a\\**", [text("**a**")]],
+  ["**a** \\*b\\*", [strong(text("a")), text(" *b*")]],
+  ["\\[x](https://a.com)", [text("[x](https://a.com)")]],
+  ["[x\\](https://a.com)", [text("[x](https://a.com)")]],
+  ["[a\\]b](https://a.com)", [link("https://a.com", text("a]b"))]],
+  ["[*a\\**](https://a.com)", [link("https://a.com", em(text("a*")))]],
+  ["\\\\[x](https://a.com)", [text("\\"), link("https://a.com", text("x"))]],
   // Markers must touch non-space text
   ["2 * 3 * 4", [text("2 * 3 * 4")]],
   ["2 ** 3 ** 4", [text("2 ** 3 ** 4")]],
@@ -245,6 +266,9 @@ for (const [name, unit] of [
   ["unclosed markers", "*a "],
   ["unclosed markers of two sizes", "*a **b "],
   ["unclosed markers between links", "*a [b](https://a.com) "],
+  ["escaped asterisks", "\\*a "],
+  ["escaped brackets", "\\[a\\]("],
+  ["unclosed markers between escapes", "*a \\* "],
 ] as const) {
   test(`parseInlineMarkdown stays fast on 112 KB of ${name}`, () => {
     const input = unit.repeat(Math.ceil((112 * 1024) / unit.length));
