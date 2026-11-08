@@ -1,0 +1,22 @@
+/**
+ * Tells the user their resume was replaced by an import and offers to undo it. The live region
+ * is always rendered, so screen readers announce the text when it arrives.
+ */
+export function BuilderUndoToast({ shown, onUndo }: { shown: boolean; onUndo: () => void }) {
+  return (
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4 print:hidden">
+      {shown && (
+        <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-lg">
+          <p>Resume imported.</p>
+          <button
+            type="button"
+            onClick={onUndo}
+            className="rounded-md px-2 py-1 font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            Undo import
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

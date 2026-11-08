@@ -8,7 +8,7 @@ import { act, createElement, useLayoutEffect, type FunctionComponent, type React
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
-import { AUTOSAVE_DELAY_MS, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
+import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -1387,4 +1387,63 @@ test("the Import JSON button's markup doesn't change with an import error, and n
   assert.equal(importButton(failed.container), without);
   assert.equal(alertText(failed.container), "Bad file");
   await failed.unmount();
+});
+
+const undoToastShown = (container: HTMLElement) => textOf(container).includes("Undo import");
+
+test("Replace backs up the previous resume and shows the Undo import toast for 10 seconds", async () => {
+  const { container, type, resume, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const before = structuredClone(resume());
+  const imported = createExampleResume();
+  imported.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null, "a backup was written before Replace");
+  await clickReplaceImport();
+
+  const backup = localStorage.getItem(RESUME_BACKUP_KEY);
+  assert.ok(backup, "no backup was written");
+  assert.deepEqual(JSON.parse(backup), before);
+  assert.deepEqual(resume(), imported);
+  assert.ok(previewText(container).includes("Grace Hopper"));
+  const toast = [...container.querySelectorAll('[role="status"]')].find((s) => textOf(s).includes("Resume imported."));
+  assert.ok(toast, "the toast isn't inside a live region");
+  assert.ok([...toast.querySelectorAll("button")].some((b) => textOf(b) === "Undo import"));
+
+  await wait(9999);
+  assert.ok(undoToastShown(container), "the toast went early");
+  await wait(1);
+  assert.ok(!undoToastShown(container), "the toast stayed");
+  assert.ok(![...container.querySelectorAll('[role="status"]')].some((s) => textOf(s).includes("Resume imported.")));
+  await unmount();
+});
+
+test("a second import restarts the toast's 10 seconds and overwrites the backup", async () => {
+  const { container, type, unmount } = await renderFrame();
+  await type("Ada Lovelace");
+  const first = createExampleResume();
+  first.header.fullName = "Grace Hopper";
+  await chooseFile(container, new File([JSON.stringify(first)], "resume.json"));
+  await clickReplaceImport();
+  await wait(6000);
+  const second = createExampleResume();
+  second.header.fullName = "Alan Turing";
+  await chooseFile(container, new File([JSON.stringify(second)], "resume.json"));
+  await clickReplaceImport();
+  assert.equal(JSON.parse(localStorage.getItem(RESUME_BACKUP_KEY) ?? "null").header.fullName, "Grace Hopper");
+  await wait(9999);
+  assert.ok(undoToastShown(container), "the timer wasn't restarted");
+  await wait(1);
+  assert.ok(!undoToastShown(container));
+  await unmount();
+});
+
+test("Cancel in the import dialog writes no backup and shows no toast", async () => {
+  const { container, unmount } = await renderFrame();
+  await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+  await act(async () => importDialogButton("Cancel").click());
+  await settle();
+  assert.equal(localStorage.getItem(RESUME_BACKUP_KEY), null);
+  assert.ok(!undoToastShown(container));
+  await unmount();
 });

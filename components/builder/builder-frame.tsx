@@ -8,6 +8,7 @@ import { BuilderImportDialog } from "@/components/builder/builder-import-dialog"
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
+import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
@@ -17,9 +18,13 @@ import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThenDelete } from "@/lib/export-then-delete";
 import { downloadResume } from "@/lib/resume-export";
+import { saveResumeBackup } from "@/lib/resume-backup";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
+
+// How long the Undo import toast stays, and so how long an import can be undone.
+const UNDO_TOAST_MS = 10_000;
 
 // No-op until later tickets wire each action.
 const noop = () => {};
@@ -53,7 +58,29 @@ export function BuilderFrame() {
   // The validated resume from the chosen file, held while the import dialog asks what to do with it.
   const [pendingImport, setPendingImport] = useState<Resume | null>(null);
   const importWasOpen = useRef(false);
+  // The resume the last import replaced, kept in memory so Undo works even if storage is blocked.
+  // Set while the Undo import toast shows; null once it has gone.
+  const [replacedResume, setReplacedResume] = useState<Resume | null>(null);
   useBuilderPrintTitle();
+
+  /** Puts focus on the header's Import JSON button. */
+  function focusImportButton() {
+    const buttons = frameRef.current?.querySelectorAll<HTMLElement>("header button") ?? [];
+    [...buttons].find((button) => button.textContent?.trim() === "Import JSON")?.focus();
+  }
+
+  // Hides the toast after 10 s. A new import sets a new object, which restarts the timer. If focus is
+  // in the toast as it goes, it moves to Import JSON rather than falling to the page.
+  useEffect(() => {
+    if (!replacedResume) return;
+    const timer = setTimeout(() => {
+      if (frameRef.current?.querySelector('[role="status"]')?.contains(document.activeElement)) {
+        focusImportButton();
+      }
+      setReplacedResume(null);
+    }, UNDO_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [replacedResume]);
 
   // close() hands focus back to the Start blank item that opened the dialog, but its menu is hidden by
   // then, so focus would fall to the page. Once the dialog has closed (the dialog's own effect runs
@@ -75,8 +102,7 @@ export function BuilderFrame() {
       importWasOpen.current = true;
     } else if (importWasOpen.current) {
       importWasOpen.current = false;
-      const buttons = frameRef.current?.querySelectorAll<HTMLElement>("header button") ?? [];
-      [...buttons].find((button) => button.textContent?.trim() === "Import JSON")?.focus();
+      focusImportButton();
     }
   }, [importOpen]);
 
@@ -156,9 +182,15 @@ export function BuilderFrame() {
     }
   }
 
-  /** Replaces the resume with the pending import. */
+  /**
+   * Backs up the resume (synchronously, as the autosave is debounced), replaces it with the pending
+   * import and shows the Undo import toast.
+   */
   function handleReplaceImport() {
     if (leavingRef.current || !pendingImport) return;
+    const previous = store.getState().resume;
+    saveResumeBackup(previous);
+    setReplacedResume(previous);
     replaceResume(pendingImport);
     setPendingImport(null);
   }
@@ -249,6 +281,8 @@ export function BuilderFrame() {
         onExportAndImport={handleExportAndImport}
         onReplace={handleReplaceImport}
       />
+      {/* AC "Undo" wires the restore; until then the button does nothing. */}
+      <BuilderUndoToast shown={replacedResume !== null} onUndo={noop} />
       <BuilderStartBlankDialog
         open={startBlankOpen}
         onCancel={() => setStartBlankOpen(false)}
