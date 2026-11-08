@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, useState, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const modules = await loadComponents([join(import.meta.dirname, "builder-undo-toast.tsx")]);
@@ -87,5 +87,28 @@ test("it reports a pause while focused or hovered, and its end once neither is",
   assert.deepEqual(calls, [true, true, true], "leaving with focus still inside ended the pause");
   await act(async () => button.blur());
   assert.deepEqual(calls, [true, true, true, false]);
+  await unmount();
+});
+
+test("shown again under a pointer that hasn't moved, it reports a pause, as no mouseenter fires", async () => {
+  const calls: boolean[] = [];
+  let setShown: ((shown: boolean) => void) | undefined;
+  const Host = () => {
+    const [shown, set] = useState(true);
+    setShown = set;
+    return createElement(BuilderUndoToast, { shown, backupSaved: true, importSaved: true, onUndo: () => {}, onPauseChange: (paused) => void calls.push(paused) });
+  };
+  const { container, unmount } = await render(createElement(Host));
+  const card = container.querySelector("button")?.parentElement;
+  assert.ok(card && setShown);
+  const show = setShown;
+  await act(async () => card.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true })));
+  await act(async () => show(false));
+  calls.length = 0;
+  // jsdom tracks no pointer, so the card is made to match :hover, as it does under a resting pointer.
+  const matches = card.matches.bind(card);
+  card.matches = (selector: string) => selector === ":hover" || matches(selector);
+  await act(async () => show(true));
+  assert.deepEqual(calls, [true], "the toast under the pointer wasn't paused");
   await unmount();
 });

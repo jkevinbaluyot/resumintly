@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FocusEvent, type Ref } from "react";
+import { useEffect, useEffectEvent, useRef, type FocusEvent, type Ref } from "react";
 
 export type BuilderUndoToastProps = {
   /** Whether the message and its Undo import button are visible. */
@@ -30,18 +30,28 @@ export type BuilderUndoToastProps = {
 export function BuilderUndoToast({ shown, backupSaved, importSaved, importId, onUndo, onPauseChange, ref }: BuilderUndoToastProps) {
   const hovered = useRef(false);
   const focused = useRef(false);
-
-  // A hidden toast is neither hovered nor focused, whatever the last events said.
-  useEffect(() => {
-    if (!shown) {
-      hovered.current = false;
-      focused.current = false;
-    }
-  }, [shown]);
+  const card = useRef<HTMLDivElement>(null);
 
   function report() {
     onPauseChange?.(hovered.current || focused.current);
   }
+
+  // A toast shown under a pointer that doesn't move gets no mouseenter, so whether it is hovered is
+  // read when it shows.
+  const reportHoverOnShow = useEffectEvent(() => {
+    hovered.current = card.current?.matches(":hover") ?? false;
+    if (hovered.current) report();
+  });
+
+  // A hidden toast is neither hovered nor focused, whatever the last events said.
+  useEffect(() => {
+    if (shown) {
+      reportHoverOnShow();
+    } else {
+      hovered.current = false;
+      focused.current = false;
+    }
+  }, [shown]);
 
   function handleBlur(event: FocusEvent<HTMLDivElement>) {
     if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -52,6 +62,7 @@ export function BuilderUndoToast({ shown, backupSaved, importSaved, importId, on
   return (
     <div ref={ref} className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4 print:hidden">
       <div
+        ref={card}
         className={
           shown
             ? "pointer-events-auto flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-lg"
