@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Eye, GripVertical, Lock } from "lucide-react";
-import { moveButton } from "@/components/editor/editor-list-row";
+import { Eye, GripVertical, Lock } from "lucide-react";
+import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { Switch } from "@/components/editor/editor-switch";
 import type { SectionTitleRowEvents } from "@/lib/editor-fixture";
 
@@ -68,12 +68,7 @@ export function SectionCard({
             {count && <p className="text-xs leading-4 text-muted">{count}</p>}
             {onMoveSection && (
               <div className="flex items-center gap-0.5">
-                <button type="button" aria-label={`Move ${title} up`} onClick={() => onMoveSection("up")} className={moveButton}>
-                  <ChevronUp aria-hidden="true" className="size-3.5" />
-                </button>
-                <button type="button" aria-label={`Move ${title} down`} onClick={() => onMoveSection("down")} className={moveButton}>
-                  <ChevronDown aria-hidden="true" className="size-3.5" />
-                </button>
+                <MoveButtons itemName={title} onMove={onMoveSection} />
               </div>
             )}
             {onToggleVisible && visible !== undefined && (

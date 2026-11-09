@@ -7,7 +7,7 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 import type { SectionCardProps } from "./editor-section-card.tsx";
 
 const modules = await loadComponents(
-  ["editor-section-card.tsx", "editor-switch.tsx", "editor-list-row.tsx"].map((file) => join(import.meta.dirname, file)),
+  ["editor-section-card.tsx", "editor-switch.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)),
 );
 // Without children in its props, as createElement takes them as its own argument.
 const SectionCard = modules["editor-section-card"].SectionCard as FunctionComponent<Omit<SectionCardProps, "children">>;

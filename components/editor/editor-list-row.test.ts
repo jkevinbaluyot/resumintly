@@ -5,7 +5,7 @@ import { act, createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render } from "../test-dom.ts";
 import type { ListRowProps } from "./editor-list-row.tsx";
 
-const modules = await loadComponents([join(import.meta.dirname, "editor-list-row.tsx")]);
+const modules = await loadComponents(["editor-list-row.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)));
 // Without children in its props, as createElement takes them as its own argument.
 const ListRow = modules["editor-list-row"].ListRow as FunctionComponent<Omit<ListRowProps, "children">>;
 
