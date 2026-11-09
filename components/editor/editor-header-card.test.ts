@@ -46,8 +46,13 @@ const fieldInput = (container: HTMLElement, name: string) => {
   return input;
 };
 
-// The inputs of the link rows, which have no <label> of their own.
-const linkInputs = (container: HTMLElement) => [...container.querySelectorAll("li input")].filter((input) => input instanceof window.HTMLInputElement);
+// The URL inputs of the link rows, which have no <label> of their own.
+const linkInputs = (container: HTMLElement) =>
+  [...container.querySelectorAll('li input[aria-label$=" URL"]')].filter((input) => input instanceof window.HTMLInputElement);
+
+// The label inputs of the link rows.
+const labelInputs = (container: HTMLElement) =>
+  [...container.querySelectorAll('li input[aria-label$=" label"]')].filter((input) => input instanceof window.HTMLInputElement);
 
 test("the card's four fields have visible labels tied to their inputs, with email and tel types", async () => {
   const { container, unmount } = await renderCard();
@@ -84,7 +89,7 @@ test("the link inputs sit in a group labelled by the visible Links heading, name
   assert.equal(textOf(heading), "Links");
   assert.deepEqual(
     [...group.querySelectorAll("input")].map((input) => input.getAttribute("aria-label")),
-    ["Link 1 URL", "Link 2 URL"],
+    ["Link 1 URL", "Link 1 label", "Link 2 URL", "Link 2 label"],
   );
   for (const input of linkInputs(container)) assert.equal(input.type, "text");
   await unmount();
@@ -223,10 +228,123 @@ test("typing in a field calls onFieldChange with its field and the new value", a
 test("typing in a link input calls onLinkChange with the link's id and the new URL", async () => {
   const calls: unknown[][] = [];
   const { container, unmount } = await renderCard(headerEditorFixture, {
-    onLinkChange: (id, url) => calls.push([id, url]),
+    onLinkChange: (id, patch) => calls.push([id, patch]),
   });
   await typeInto(linkInputs(container)[1], "gitlab.com/arivera");
-  assert.deepEqual(calls, [["link-github", "gitlab.com/arivera"]]);
+  assert.deepEqual(calls, [["link-github", { url: "gitlab.com/arivera" }]]);
+  await unmount();
+});
+
+test("each link row has a label input under its URL, showing the label and reporting what is typed", async () => {
+  const calls: unknown[][] = [];
+  const header = {
+    ...headerEditorFixture,
+    links: [{ ...headerEditorFixture.links[0], label: "LinkedIn" }, headerEditorFixture.links[1]],
+  };
+  const { container, unmount } = await renderCard(header, {
+    onLinkChange: (id, patch) => calls.push([id, patch]),
+  });
+  const labels = labelInputs(container);
+  assert.deepEqual(
+    labels.map((input) => [input.getAttribute("aria-label"), input.value, input.type]),
+    [
+      ["Link 1 label", "LinkedIn", "text"],
+      ["Link 2 label", "", "text"],
+    ],
+  );
+  linkInputs(container).forEach((url, index) => {
+    assert.ok(url.compareDocumentPosition(labels[index]) & window.Node.DOCUMENT_POSITION_FOLLOWING, `link ${index + 1}'s label is above its URL`);
+    assert.equal(url.closest("li"), labels[index].closest("li"), `link ${index + 1}'s label is in another row`);
+  });
+  await typeInto(labels[1], "GitHub");
+  assert.deepEqual(calls, [["link-github", { label: "GitHub" }]]);
+  await unmount();
+});
+
+test("apart from the label input and the warning, a link row has the markup it had before", async () => {
+  const { container, unmount } = await render(
+    createElement(HeaderEditorCard, {
+      header: headerEditorFixture,
+      linkWarnings: { "link-github": "This doesn't look like a web address." },
+      onFieldChange: noop,
+      onLinkChange: noop,
+      onAddLink: noop,
+      onRemoveLink: noop,
+      onMoveLink: noop,
+    }),
+  );
+  const rows = [...container.querySelectorAll("li")];
+  assert.equal(rows.length, 2);
+  rows.forEach((row, index) => {
+    const link = `link ${index + 1}`;
+    const clone = row.cloneNode(true);
+    assert.ok(clone instanceof window.HTMLLIElement);
+    // Take out what this ticket added: the label input (with its wrapper), the warning and the URL's description.
+    clone.querySelector(`input[aria-label="Link ${index + 1} label"]`)?.parentElement?.remove();
+    clone.querySelector("p")?.remove();
+    clone.querySelector("input")?.removeAttribute("aria-describedby");
+    assert.equal(row.className, "flex items-center gap-2");
+    assert.deepEqual(
+      [...clone.children].map((child) => [child.tagName.toLowerCase(), child.getAttribute("class")]),
+      [
+        ["svg", "lucide lucide-grip-vertical size-4 shrink-0 text-subtle"],
+        ["div", "min-w-0 flex-1"],
+        ["div", "-mr-1 flex shrink-0 items-center gap-0.5"],
+      ],
+    );
+    const content = clone.children[1];
+    assert.equal(content.children.length, 1, `${link}'s content has more than its URL input`);
+    const url = content.children[0];
+    assert.ok(url instanceof window.HTMLInputElement, `${link}'s content is not its URL input`);
+    assert.deepEqual(
+      Object.fromEntries([...url.attributes].map((attribute) => [attribute.name, attribute.value])),
+      {
+        type: "text",
+        inputmode: "url",
+        autocapitalize: "none",
+        autocorrect: "off",
+        spellcheck: "false",
+        "aria-label": `Link ${index + 1} URL`,
+        value: headerEditorFixture.links[index].url,
+        class:
+          "h-9 w-full min-w-0 rounded-xl border border-subtle/40 bg-background px-3 text-sm text-ellipsis text-foreground focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-accent",
+      },
+    );
+    assert.deepEqual(
+      [...clone.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+      [`Move ${link} up`, `Move ${link} down`, `Remove ${link}`],
+    );
+  });
+  await unmount();
+});
+
+test("a link's warning shows under its URL input, which it describes", async () => {
+  const { container, unmount } = await render(
+    createElement(HeaderEditorCard, {
+      header: headerEditorFixture,
+      linkWarnings: { "link-github": "This doesn't look like a web address." },
+      onFieldChange: noop,
+      onLinkChange: noop,
+      onAddLink: noop,
+      onRemoveLink: noop,
+      onMoveLink: noop,
+    }),
+  );
+  const [first, second] = linkInputs(container);
+  const warning = second.nextElementSibling;
+  assert.ok(warning instanceof window.HTMLParagraphElement, "no warning under the second link's URL input");
+  assert.equal(textOf(warning), "This doesn't look like a web address.");
+  assert.ok(warning.id, "the warning has no id");
+  assert.equal(second.getAttribute("aria-describedby"), warning.id);
+  assert.equal(first.getAttribute("aria-describedby"), null, "a link with no warning is described");
+  assert.ok(!(first.nextElementSibling instanceof window.HTMLParagraphElement), "a link with no warning has text under its input");
+  await unmount();
+});
+
+test("with no warnings, the link rows have no warning text and no description", async () => {
+  const { container, unmount } = await renderCard();
+  assert.equal(container.querySelector("li p"), null);
+  for (const input of linkInputs(container)) assert.equal(input.getAttribute("aria-describedby"), null);
   await unmount();
 });
 

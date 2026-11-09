@@ -1,7 +1,7 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { createEmptyResume, createId, migrateResume } from "./resume-schema.ts";
-import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
+import { createEmptyResume, createId, isSafeLinkUrl, migrateResume } from "./resume-schema.ts";
+import type { Header, HeaderLink, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
 import {
   PersistedResumeSchema,
   RESUME_STORAGE_KEY,
@@ -20,6 +20,14 @@ export type SectionItem<S extends ListSectionKey> = Resume[S]["items"][number];
 export type ResumeState = {
   resume: Resume;
   updateHeader: (patch: Partial<Omit<Header, "links">>) => void;
+  /** Appends a blank header link and returns its id. */
+  addLink: () => string;
+  /**
+   * Merges fields into the header link with the given id. The URL is stored exactly as typed; an
+   * unsafe one (failing `isSafeLinkUrl`) is ignored, while the rest of the patch still applies.
+   */
+  updateLink: (id: string, patch: Partial<Omit<HeaderLink, "id">>) => void;
+  removeLink: (id: string) => void;
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
@@ -106,6 +114,31 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) => ({
             resume: { ...state.resume, header: { ...state.resume.header, ...patch } },
           })),
+
+        addLink: () => {
+          const id = createId();
+          set((state) => ({
+            resume: {
+              ...state.resume,
+              header: { ...state.resume.header, links: [...state.resume.header.links, { id, url: "" }] },
+            },
+          }));
+          return id;
+        },
+
+        updateLink: (id, patch) =>
+          set((state) => {
+            const { url, ...rest } = patch;
+            const safePatch = url === undefined || isSafeLinkUrl(url) ? patch : rest;
+            const links = state.resume.header.links.map((link) => (link.id === id ? { ...link, ...safePatch } : link));
+            return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
+          }),
+
+        removeLink: (id) =>
+          set((state) => {
+            const links = state.resume.header.links.filter((link) => link.id !== id);
+            return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
+          }),
 
         updateSummary: (patch) =>
           set((state) => ({

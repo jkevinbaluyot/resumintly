@@ -83,6 +83,72 @@ test("addItem appends a blank item with a fresh id to each list section", () => 
   assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
 });
 
+test("addLink appends a blank link with a fresh id and returns it", () => {
+  const store = createResumeStore();
+  const first = store.getState().addLink();
+  const second = store.getState().addLink();
+  assert.deepEqual(store.getState().resume.header.links, [
+    { id: first, url: "" },
+    { id: second, url: "" },
+  ]);
+  assert.notEqual(first, second);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("updateLink stores the URL exactly as typed", () => {
+  const store = createResumeStore();
+  const id = store.getState().addLink();
+  store.getState().updateLink(id, { url: "github.com/x" });
+  assert.deepEqual(store.getState().resume.header.links, [{ id, url: "github.com/x" }]);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("updateLink merges a label into the link with the given id", () => {
+  const store = createResumeStore();
+  const first = store.getState().addLink();
+  const second = store.getState().addLink();
+  store.getState().updateLink(second, { label: "GitHub" });
+  assert.deepEqual(store.getState().resume.header.links, [
+    { id: first, url: "" },
+    { id: second, url: "", label: "GitHub" },
+  ]);
+});
+
+test("updateLink ignores an unsafe URL but applies the rest of the patch", () => {
+  const store = createResumeStore();
+  const id = store.getState().addLink();
+  store.getState().updateLink(id, { url: "https://example.com" });
+  store.getState().updateLink(id, { url: "javascript:alert(1)", label: "Site" });
+  assert.deepEqual(store.getState().resume.header.links, [{ id, url: "https://example.com", label: "Site" }]);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("updateLink with an unknown id changes nothing", () => {
+  const store = createResumeStore();
+  const id = store.getState().addLink();
+  store.getState().updateLink("missing", { url: "github.com/x", label: "GitHub" });
+  assert.deepEqual(store.getState().resume.header.links, [{ id, url: "" }]);
+});
+
+test("removeLink removes only the link with the given id", () => {
+  const store = createResumeStore();
+  const first = store.getState().addLink();
+  const second = store.getState().addLink();
+  const third = store.getState().addLink();
+  store.getState().removeLink(second);
+  assert.deepEqual(store.getState().resume.header.links, [
+    { id: first, url: "" },
+    { id: third, url: "" },
+  ]);
+});
+
+test("removeLink with an unknown id changes nothing", () => {
+  const store = createResumeStore();
+  const id = store.getState().addLink();
+  store.getState().removeLink("missing");
+  assert.deepEqual(store.getState().resume.header.links, [{ id, url: "" }]);
+});
+
 test("updateItem merges fields into the item with the given id", () => {
   const store = createResumeStore();
   const id = store.getState().addItem("experience");
@@ -171,6 +237,12 @@ test("item actions do not mutate the previous resume", () => {
   const before = store.getState().resume;
   const snapshot = structuredClone(before);
   store.getState().addItem("education");
+  const link = store.getState().addLink();
+  const afterAdd = store.getState().resume;
+  const afterAddSnapshot = structuredClone(afterAdd);
+  store.getState().updateLink(link, { url: "github.com/x" });
+  store.getState().removeLink(link);
+  assert.deepEqual(afterAdd, afterAddSnapshot);
   store.getState().updateItem("education", "a", { school: "Changed" });
   store.getState().removeItem("education", "b");
   store.getState().updateHeader({ fullName: "Changed" });
