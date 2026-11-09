@@ -29,6 +29,5 @@ The hero's Import JSON button now opens a file picker. A valid resume file is st
 
 ## Watch out for
 
-- The comment on the hand-off effect in `builder-frame.tsx` says the microtask is for StrictMode. The real reason is the set-state-in-effect lint: StrictMode's double run happens before `hydrated` is true, so it never reaches the take.
-- `landing-import.test.ts` swaps `globalThis.sessionStorage` without a `finally`, so a failing assertion leaks the fake storage into later tests.
+- The hand-off effect's microtask is there for the set-state-in-effect lint, not StrictMode: StrictMode's double run happens before `hydrated` is true, so it never reaches the take.
 - The "Export & import" path and an import arriving before hydration are only covered indirectly.
