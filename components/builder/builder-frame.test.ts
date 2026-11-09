@@ -266,6 +266,40 @@ test("typing github.com/x into a link's URL input stores and autosaves it as typ
   await unmount();
 });
 
+test("removing a link takes it out of the Editor, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [kept, removed] = resume()?.header.links ?? [];
+  assert.ok(kept && removed, "the resume has fewer than two links");
+  assert.ok(textOf(preview).includes(removed.url), "the preview doesn't show the link before its removal");
+  assert.ok(preview.querySelector(`a[href*="${removed.url}"]`), "the preview doesn't link to the URL before its removal");
+
+  const button = editor.querySelector('button[aria-label="Remove link 2"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the second link has no remove button");
+  await act(async () => button.click());
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [kept], "the store didn't drop only the removed link");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [kept.url], "the Editor pane still shows the removed link's row");
+  assert.ok(!textOf(preview).includes(removed.url), "the preview still shows the removed link");
+  assert.equal(preview.querySelector(`a[href*="${removed.url}"]`), null, "the preview still links to the removed URL");
+  assert.ok(preview.querySelector(`a[href*="${kept.url}"]`), "the preview lost the kept link");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [kept.id],
+    "the removal wasn't autosaved",
+  );
+  await unmount();
+});
+
 test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   const preview = container.querySelector('section[aria-label="Preview"]');

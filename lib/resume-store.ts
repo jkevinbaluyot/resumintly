@@ -27,6 +27,7 @@ export type ResumeState = {
    * unsafe one (failing `isSafeLinkUrl`) is ignored, while the rest of the patch still applies.
    */
   updateLink: (id: string, patch: Partial<Omit<HeaderLink, "id">>) => void;
+  removeLink: (id: string) => void;
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
@@ -130,6 +131,12 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
             const { url, ...rest } = patch;
             const safePatch = url === undefined || isSafeLinkUrl(url) ? patch : rest;
             const links = state.resume.header.links.map((link) => (link.id === id ? { ...link, ...safePatch } : link));
+            return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
+          }),
+
+        removeLink: (id) =>
+          set((state) => {
+            const links = state.resume.header.links.filter((link) => link.id !== id);
             return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
           }),
 
