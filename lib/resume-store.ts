@@ -20,6 +20,8 @@ export type SectionItem<S extends ListSectionKey> = Resume[S]["items"][number];
 export type ResumeState = {
   resume: Resume;
   updateHeader: (patch: Partial<Omit<Header, "links">>) => void;
+  /** Appends a blank header link and returns its id. */
+  addLink: () => string;
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
@@ -106,6 +108,17 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) => ({
             resume: { ...state.resume, header: { ...state.resume.header, ...patch } },
           })),
+
+        addLink: () => {
+          const id = createId();
+          set((state) => ({
+            resume: {
+              ...state.resume,
+              header: { ...state.resume.header, links: [...state.resume.header.links, { id, url: "" }] },
+            },
+          }));
+          return id;
+        },
 
         updateSummary: (patch) =>
           set((state) => ({

@@ -10,11 +10,13 @@ const placeholder = <div role="status" aria-busy="true" aria-label="Loading resu
 /**
  * The Header editor card, drawn from the store's resume header. Each field edit updates the
  * store, so the preview and the autosave follow. Until the saved resume is read back it shows
- * a placeholder, which is also the prerendered HTML. Links are not wired yet.
+ * a placeholder, which is also the prerendered HTML. "Add link" appends a blank link; editing,
+ * removing and moving links are not wired yet.
  */
 export function BuilderHeaderEditor() {
   const header = useResumeStore((state) => state.resume.header);
   const updateHeader = useResumeStore((state) => state.updateHeader);
+  const addLink = useResumeStore((state) => state.addLink);
   const hydrated = useResumeStoreHydrated();
 
   if (!hydrated) {
@@ -25,7 +27,7 @@ export function BuilderHeaderEditor() {
       header={header}
       onFieldChange={(field, value) => updateHeader({ [field]: value })}
       onLinkChange={noop}
-      onAddLink={noop}
+      onAddLink={() => addLink()}
       onRemoveLink={noop}
       onMoveLink={noop}
     />

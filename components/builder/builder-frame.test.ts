@@ -223,6 +223,28 @@ test("editing each of the Header card's four fields changes the matching header 
   await unmount();
 });
 
+test("clicking Add link adds an empty link row with a new id", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.header.links ?? [];
+  const button = [...container.querySelectorAll("button")].find((b) => textOf(b) === "Add link");
+  assert.ok(button, "the Header card has no Add link button");
+  await act(async () => button.click());
+  const links = resume()?.header.links ?? [];
+  assert.equal(links.length, before.length + 1);
+  assert.deepEqual(links.slice(0, -1), before, "adding a link changed the existing links");
+  const added = links.at(-1);
+  assert.ok(added, "no link was added");
+  assert.deepEqual(added, { id: added.id, url: "" });
+  assert.ok(added.id, "the new link has no id");
+  assert.ok(!before.some((link) => link.id === added.id), "the new link reuses an existing id");
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const row = editor.querySelector(`input[aria-label="Link ${links.length} URL"]`);
+  assert.ok(row instanceof window.HTMLInputElement, "the Editor pane shows no row for the new link");
+  assert.equal(row.value, "");
+  await unmount();
+});
+
 test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   const preview = container.querySelector('section[aria-label="Preview"]');

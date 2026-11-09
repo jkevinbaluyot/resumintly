@@ -83,6 +83,18 @@ test("addItem appends a blank item with a fresh id to each list section", () => 
   assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
 });
 
+test("addLink appends a blank link with a fresh id and returns it", () => {
+  const store = createResumeStore();
+  const first = store.getState().addLink();
+  const second = store.getState().addLink();
+  assert.deepEqual(store.getState().resume.header.links, [
+    { id: first, url: "" },
+    { id: second, url: "" },
+  ]);
+  assert.notEqual(first, second);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
 test("updateItem merges fields into the item with the given id", () => {
   const store = createResumeStore();
   const id = store.getState().addItem("experience");
@@ -171,6 +183,7 @@ test("item actions do not mutate the previous resume", () => {
   const before = store.getState().resume;
   const snapshot = structuredClone(before);
   store.getState().addItem("education");
+  store.getState().addLink();
   store.getState().updateItem("education", "a", { school: "Changed" });
   store.getState().removeItem("education", "b");
   store.getState().updateHeader({ fullName: "Changed" });
