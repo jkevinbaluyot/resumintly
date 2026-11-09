@@ -5,7 +5,7 @@ import { createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 import type { TextFieldProps } from "./editor-text-field.tsx";
 
-const modules = await loadComponents(["editor-text-field.tsx", "editor-input.tsx"].map((file) => join(import.meta.dirname, file)));
+const modules = await loadComponents(["editor-text-field.tsx", "editor-field.tsx", "editor-input.tsx"].map((file) => join(import.meta.dirname, file)));
 const TextField = modules["editor-text-field"].TextField as FunctionComponent<TextFieldProps>;
 
 after(closeDom);
