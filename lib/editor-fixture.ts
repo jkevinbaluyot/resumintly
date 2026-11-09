@@ -38,3 +38,32 @@ export const headerEditorLongUrlFixture: Resume["header"] = {
     ...headerEditorFixture.links,
   ],
 };
+
+/** Which way a section moves in the resume's order. */
+export type SectionMoveDirection = "up" | "down";
+
+/** What a section card's title row shows, besides the icon its card picks. */
+export type SectionTitleRow = {
+  title: string;
+  /** How many items the section holds, as shown: "1 entry", "4 entries", "3 categories". */
+  count?: string;
+  visible: boolean;
+  /** Set for a section that keeps its place at the bottom of the resume. */
+  fixed?: "bottom";
+};
+
+/** What a section card's title row reports. */
+export type SectionTitleRowEvents = {
+  onToggleVisible: (next: boolean) => void;
+  onMoveSection: (direction: SectionMoveDirection) => void;
+};
+
+/** Dummy title rows until they are wired to the resume store: one per variant in the design. */
+export const sectionTitleRowFixtures = {
+  /** A shown, movable section with no count, as Summary. */
+  withoutCount: { title: "Summary", visible: true },
+  /** A shown, movable section with a count, as Experience. */
+  withCount: { title: "Experience", count: "4 entries", visible: true },
+  /** A section fixed at the bottom, as References. */
+  fixedBottom: { title: "References", count: "2 entries", visible: true, fixed: "bottom" },
+} satisfies Record<string, SectionTitleRow>;
