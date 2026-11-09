@@ -416,6 +416,17 @@ test("/ hero shows the heading, intro, both calls to action and the privacy note
   }
 });
 
+test("/ hero puts the import error on its own row under the buttons", () => {
+  const main = homeMain();
+  const alert = main.match(/<p\b[^>]*\brole="alert"[^>]*>/);
+  assert.ok(alert, "<main> in out/index.html has no import error region");
+  assert.match(alert[0], /\bsm:basis-full\b/, "the import error does not take a full row");
+  const row = main.slice(0, alert.index).match(/<div class="([^"]*)">(?![\s\S]*<div class=)/);
+  assert.ok(row, "the import error is not inside the button row");
+  assert.match(row[1], /\bsm:flex-row\b/, "the import error is not in the button row");
+  assert.match(row[1], /\bsm:flex-wrap\b/, "the button row does not wrap, so the error sits beside the buttons");
+});
+
 test("/ hero is centred", () => {
   assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b/, "<main> does not centre the hero");
   assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
@@ -438,6 +449,20 @@ test("/ Import JSON is a button named by its visible label", () => {
   assert.match(openingTag, /^<button\b[^>]*\btype="button"/, "Import JSON is not a <button type=\"button\">");
   assert.doesNotMatch(openingTag, /aria-label=|aria-labelledby=/, "Import JSON overrides its visible name");
   assert.doesNotMatch(openingTag, /\bdisabled\b/, "Import JSON is disabled");
+});
+
+test("/ hero keeps its markup with the import wired: hidden file input and an empty alert", () => {
+  const main = homeMain();
+  const create = main.indexOf(controlLabelled(main, "Create new resume"));
+  const button = main.indexOf(controlLabelled(main, "Import JSON"));
+  const input = main.match(/<input\b[^>]*\btype="file"[^>]*>/);
+  assert.ok(input, "the hero has no file input");
+  assert.match(input[0], /aria-label="Import JSON file"/, "the file input has no label");
+  assert.match(input[0], /\bclass="[^"]*\bhidden\b/, "the file input is not hidden");
+  const alert = main.match(/<p\b[^>]*\brole="alert"[^>]*>[\s\S]*?<\/p>/);
+  assert.ok(alert, "the hero has no error alert region");
+  assert.match(alert[0], /^<p\b[^>]*>\s*<\/p>$/, "the import error region is not empty in the prerender");
+  assert.ok(create < button && button < main.indexOf(input[0]) && main.indexOf(input[0]) < main.indexOf(alert[0]), "hero controls are out of order");
 });
 
 test("/ stacks the calls to action and shrinks the heading below the sm breakpoint", () => {

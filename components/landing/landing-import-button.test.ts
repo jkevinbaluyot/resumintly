@@ -6,7 +6,7 @@ import { JSDOM } from "jsdom";
 import { createElement, type FunctionComponent } from "react";
 import ts from "typescript";
 
-type ImportButton = FunctionComponent<{ onImport?: () => void }>;
+type ImportButton = FunctionComponent<{ onImport: () => void }>;
 
 // React DOM needs a document before it loads, and act() needs to know it runs in a test.
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
@@ -38,7 +38,7 @@ const LandingImportButton = await loadImportButton();
 after(() => dom.window.close());
 
 // Render the button into a fresh container and return the button the user sees, named by its text.
-const renderButton = async (props: { onImport?: () => void }) => {
+const renderButton = async (props: { onImport: () => void }) => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -54,12 +54,5 @@ test("LandingImportButton calls onImport when clicked", async () => {
   assert.equal(button.type, "button");
   await act(async () => button.click());
   assert.equal(calls, 1);
-  await unmount();
-});
-
-test("LandingImportButton is a safe no-op without onImport", async () => {
-  const { button, unmount } = await renderButton({});
-  assert.equal(button.disabled, false);
-  await act(async () => button.click());
   await unmount();
 });

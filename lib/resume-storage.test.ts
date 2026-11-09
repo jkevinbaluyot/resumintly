@@ -720,3 +720,40 @@ test("flush returns whether the resume is saved", () => {
   local.setItem = setItem;
   assert.equal(storage.flush(), true);
 });
+
+test("hasSavedResume is true only when the last read found a saved resume", async () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  assert.equal(storage.hasSavedResume(), false);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), false);
+
+  local.setItem(RESUME_STORAGE_KEY, validSaved);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), true);
+
+  storage.removeItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), false);
+});
+
+test("hasSavedResume is true when the read threw on a storage that exists, false with no storage", async () => {
+  const local = createFakeStorage();
+  local.getItem = () => {
+    throw new DOMException("Access denied", "SecurityError");
+  };
+  const storage = createResumeStorage(local);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), true);
+
+  const none = createResumeStorage(undefined);
+  none.getItem(RESUME_STORAGE_KEY);
+  assert.equal(none.hasSavedResume(), false);
+});
+
+test("hasSavedResume is true for a saved value that can't be parsed", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "{not json");
+  const storage = createResumeStorage(local);
+  storage.getItem(RESUME_STORAGE_KEY);
+  assert.equal(storage.hasSavedResume(), true);
+});

@@ -1,14 +1,7 @@
+import { getSessionStorage } from "./resume-storage.ts";
+
 /** sessionStorage key set when the resume is deleted, for the landing page to say so once. */
 export const DELETED_NOTICE_KEY = "resume:deleted-notice";
-
-/** Returns the browser's sessionStorage, or undefined when there is none or it is blocked. */
-function getSessionStorage(): Storage | undefined {
-  try {
-    return globalThis.sessionStorage ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Leaves the landing page a note that the resume was just deleted. Does nothing when

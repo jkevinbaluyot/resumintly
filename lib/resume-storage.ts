@@ -44,6 +44,11 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * autosave does not lose it. Call it when that value cannot be restored.
    */
   keepForRecovery: () => void;
+  /**
+   * Whether the last read found a saved resume, or failed on a storage that exists (one may be there).
+   * False before any read, with no storage, and after the resume is deleted.
+   */
+  hasSavedResume: () => boolean;
   /** Whether the last access to localStorage worked. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
@@ -61,6 +66,15 @@ const UNREADABLE_VALUE: StorageValue<unknown> = { state: {} };
 export function getLocalStorage(): Storage | undefined {
   try {
     return globalThis.localStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Returns the browser's sessionStorage, or undefined when there is none or it is blocked. */
+export function getSessionStorage(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage ?? undefined;
   } catch {
     return undefined;
   }
@@ -258,6 +272,8 @@ export function createResumeStorage(
     saveBackup,
     clearBackup,
     keepForRecovery,
+    // A value that exists but could not be read (the read threw) counts: it may be a saved resume.
+    hasSavedResume: () => lastRead !== null || (storage !== undefined && unreadName !== undefined),
     getStatus: () => status,
     subscribe: (listener) => {
       listeners.add(listener);
