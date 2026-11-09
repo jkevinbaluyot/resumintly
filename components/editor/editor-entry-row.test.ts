@@ -63,6 +63,20 @@ test("the buttons call onMove and onExpand", async () => {
   await unmount();
 });
 
+test("a long primary text truncates with an ellipsis, keeps its full text on hover, and leaves the dates whole", async () => {
+  const [long] = entryListFixtures.longName;
+  const { container, unmount } = await renderRow(long);
+  const [primary, secondary] = [...rowOf(container).querySelectorAll("span")];
+  assert.equal(textOf(primary), long.primary);
+  assert.equal(primary.getAttribute("title"), long.primary, "the truncated text can't be read in full");
+  // truncate = overflow hidden + text-overflow ellipsis + nowrap; min-w-0 lets it shrink below its text.
+  for (const name of ["truncate", "min-w-0", "flex-1"]) assert.ok(primary.classList.contains(name), `the primary text lacks ${name}`);
+  assert.equal(textOf(secondary), "Jun 2014 – Apr 2018");
+  assert.ok(secondary.classList.contains("shrink-0"), "the dates can shrink, so they'd be cut");
+  assert.ok(!secondary.classList.contains("truncate"), "the dates truncate");
+  await unmount();
+});
+
 test("a row with no name is called an untitled entry", async () => {
   const { container, unmount } = await renderRow({ id: "blank", primary: "", secondary: "", name: " " });
   assert.equal(rowOf(container).querySelectorAll("button")[2].getAttribute("aria-label"), "Expand untitled entry");
