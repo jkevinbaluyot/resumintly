@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
+import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
 import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
@@ -11,7 +12,6 @@ import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blan
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -21,8 +21,8 @@ import {
 } from "@/components/resume-store-provider";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
+import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
@@ -44,9 +44,6 @@ type UndoableImport = {
   /** Counts imports, so the toast's message is announced again for an import made while it shows. */
   id: number;
 };
-
-// No-op until later tickets wire each action.
-const noop = () => {};
 
 /** The builder's frame: section rail, then the editor and preview panes, each scrolling on its own. */
 export function BuilderFrame() {
@@ -394,14 +391,7 @@ export function BuilderFrame() {
             className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
           >
             <h1 className="sr-only">Resume editor</h1>
-            <HeaderEditorCard
-              header={headerEditorFixture}
-              onFieldChange={noop}
-              onLinkChange={noop}
-              onAddLink={noop}
-              onRemoveLink={noop}
-              onMoveLink={noop}
-            />
+            <BuilderHeaderEditor />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}

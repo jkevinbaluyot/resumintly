@@ -18,7 +18,7 @@ export type HeaderEditorProps = HeaderEditorEvents & {
   header: Resume["header"];
 };
 
-/** Dummy data for the Header editor card until it is wired to the resume store. As in the design. */
+/** Dummy data for the Header editor card's own tests. As in the design. */
 export const headerEditorFixture: Resume["header"] = exampleResume.header;
 
 /** No links yet: only the add button under the Links heading. */

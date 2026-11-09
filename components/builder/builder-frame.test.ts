@@ -10,7 +10,7 @@ import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const componentsDir = join(import.meta.dirname, "..");
 const templateDir = join(componentsDir, "harvard-template");
@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -180,6 +180,101 @@ test("the Editor pane shows the Header card, with the design's values", async ()
     "linkedin.com/in/alexrivera",
     "github.com/arivera",
   ]);
+  await unmount();
+});
+
+// The Editor pane's input tied to the label with this exact text.
+const editorInput = (container: HTMLElement, name: string) => {
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
+  assert.ok(label, `the Editor pane has no "${name}" label`);
+  const input = label.control;
+  assert.ok(input instanceof window.HTMLInputElement, `the "${name}" label isn't tied to an input`);
+  return input;
+};
+
+// The Header card's four fields, in the card's order: label, header key and a value to type.
+const headerFieldEdits = [
+  { label: "Full name", key: "fullName", value: "Ada Lovelace" },
+  { label: "Email", key: "email", value: "ada@example.com" },
+  { label: "Contact number", key: "phone", value: "+44 20 7946 0000" },
+  { label: "Location", key: "location", value: "London, UK" },
+] as const;
+
+// Types each of headerFieldEdits' values into its Header card field.
+const typeHeaderFields = async (container: HTMLElement) => {
+  for (const { label, value } of headerFieldEdits) {
+    await typeInto(editorInput(container, label), value);
+  }
+};
+
+// The values of the Header card's four fields, in the card's order.
+const headerFieldValues = (container: HTMLElement) => headerFieldEdits.map(({ label }) => editorInput(container, label).value);
+
+test("editing each of the Header card's four fields changes the matching header value in the store", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  for (const { label, key, value } of headerFieldEdits) {
+    await typeInto(editorInput(container, label), value);
+    assert.equal(resume()?.header[key], value, `editing "${label}" didn't change header.${key}`);
+  }
+  assert.deepEqual(resume()?.header.links, createExampleResume().header.links, "editing the fields changed the links");
+  assert.equal(editorInput(container, "Full name").value, "Ada Lovelace");
+  await unmount();
+});
+
+test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
+  const { container, unmount } = await renderFrame();
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  assert.doesNotMatch(textOf(preview), /Ada Lovelace/);
+
+  await typeInto(editorInput(container, "Full name"), "Ada Lovelace");
+  await settle();
+  assert.match(textOf(preview), /Ada Lovelace/, "the preview didn't show the typed name");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = ResumeSchema.safeParse(savedResume());
+  assert.ok(saved.success, "nothing valid was saved");
+  assert.equal(saved.data.header.fullName, "Ada Lovelace", "the typed name wasn't autosaved");
+  await unmount();
+});
+
+test("after a reload, the Header card's four fields show the values typed before it", async () => {
+  const first = await renderFrame();
+  await typeHeaderFields(first.container);
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, unmount } = await renderFrame();
+  assert.deepEqual(headerFieldValues(container), headerFieldEdits.map(({ value }) => value));
+  await unmount();
+});
+
+test("until the saved resume is read back, the Editor pane shows a loading status, not the Header card", async () => {
+  const resume = createExampleResume();
+  resume.header = { ...resume.header, fullName: "Saved Name", email: "saved@example.com", phone: "+1 555 0100", location: "Lisbon, Portugal" };
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // sees the Editor pane while the store still holds the example resume.
+  let inputsWhileLoading: number | undefined;
+  let loadingStatus: Element | null = null;
+  const CheckWhileLoading = () => {
+    useLayoutEffect(() => {
+      const editor = document.querySelector('section[aria-label="Editor"]');
+      inputsWhileLoading = editor?.querySelectorAll("input").length;
+      loadingStatus = editor?.querySelector('[role="status"][aria-label="Loading resume editor"]') ?? null;
+    }, []);
+    return null;
+  };
+  const { container, unmount } = await renderInRouter(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(CheckWhileLoading)),
+  );
+  await settle();
+  assert.equal(inputsWhileLoading, 0, "the Header card showed before the saved resume was read back");
+  assert.ok(loadingStatus, "the Editor pane had no loading status before the saved resume was read back");
+  assert.deepEqual(headerFieldValues(container), ["Saved Name", "saved@example.com", "+1 555 0100", "Lisbon, Portugal"]);
   await unmount();
 });
 
