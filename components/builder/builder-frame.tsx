@@ -12,6 +12,8 @@ import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blan
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
+import { EducationEditorCard } from "@/components/editor/editor-education-card";
+import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { SummaryEditorCard } from "@/components/editor/editor-summary-card";
 import {
   useResumeStorage,
@@ -23,7 +25,7 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { summaryEditorFixture } from "@/lib/editor-fixture";
+import { educationEditorFixture, experienceEditorFixture, summaryEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -408,6 +410,22 @@ export function BuilderFrame() {
               onToggleVisible={noop}
               onMoveSection={noop}
               onSummaryChange={noop}
+            />
+            <EducationEditorCard
+              {...educationEditorFixture}
+              onToggleVisible={noop}
+              onMoveSection={noop}
+              onExpand={noop}
+              onMove={noop}
+              onAdd={noop}
+            />
+            <ExperienceEditorCard
+              {...experienceEditorFixture}
+              onToggleVisible={noop}
+              onMoveSection={noop}
+              onExpand={noop}
+              onMove={noop}
+              onAdd={noop}
             />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">

@@ -12,7 +12,7 @@ export type EntryListRowProps = {
 export function EntryListRow({ row, onExpand, onMove }: EntryListRowProps) {
   const name = row.name.trim() || "untitled entry";
   return (
-    <li className="flex h-11 items-center gap-2 rounded-xl border border-subtle/40 bg-background pr-2 pl-3">
+    <li className="flex h-11 items-center gap-2 rounded-2xl border border-subtle/40 bg-surface pr-2 pl-3">
       {/* Decorative until entries can be dragged: up and down move them for now. */}
       <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
       {/* Truncates before the dates do, which stay whole; the title shows the full text on hover. */}
