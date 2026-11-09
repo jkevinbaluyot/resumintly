@@ -159,3 +159,22 @@ test("a file still being read when the page is left is neither handed over nor o
   assert.deepEqual(writes, [], "the resume was handed to a builder already open without it");
   assert.deepEqual(pushed, []);
 });
+
+test("when a second file is chosen while the first is read, only the second is handed over", async () => {
+  const stored = new Map<string, string>();
+  const storage = { ...recordingStorage, setItem: (key: string, value: string) => void stored.set(key, value) } as Storage;
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage });
+  pushed.length = 0;
+  try {
+    const { container, unmount } = await render(inRouter());
+    const first = slowFile({ ...exported, header: { ...exported.header, fullName: "First" } });
+    await chooseFile(container, first.file);
+    await chooseFile(container, new File([JSON.stringify(exported)], "second.json"));
+    await first.finish();
+    assert.deepEqual(pushed, ["/builder"]);
+    assert.equal(JSON.parse(stored.get("resume:import") ?? "null").header.fullName, "Ada Lovelace");
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+  }
+});

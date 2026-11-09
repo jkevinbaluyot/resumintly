@@ -11,8 +11,9 @@ export function LandingImport() {
   const router = useRouter();
   const importInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  // Bumped when the page is left, so a file read that finishes afterwards is dropped: handing it
-  // over then would open it on a later, unrelated visit to the builder.
+  // Bumped for each file chosen and when the page is left, so only the latest read is acted on: an
+  // earlier one would hand over a file the user replaced, and one ending after the page is left
+  // would open on a later, unrelated visit to the builder.
   const readToken = useRef(0);
   useEffect(
     () => () => {
@@ -37,7 +38,7 @@ export function LandingImport() {
     input.value = "";
     if (!file) return;
     setImportError(null);
-    const token = readToken.current;
+    const token = ++readToken.current;
     const result = await readResumeFile(file);
     if (token !== readToken.current) return;
     if (!result.ok) {
