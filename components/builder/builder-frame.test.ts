@@ -517,6 +517,33 @@ test("typing Markdown in the Summary field stores it, shows it formatted in the 
   await unmount();
 });
 
+test("emptying the Summary field, or leaving only spaces in it, hides the Summary section in the preview", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+  assert.ok(label, 'the Editor pane has no "Summary" label');
+  const field = label.control;
+  assert.ok(field instanceof window.HTMLTextAreaElement, `the "Summary" label isn't tied to a textarea`);
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const previewHeadings = () => [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+  assert.ok(previewHeadings().includes("Summary"), "the preview didn't show the example's Summary section");
+
+  await typeIntoTextArea(field, "");
+  await settle();
+  assert.ok(!previewHeadings().includes("Summary"), "the preview still showed the Summary section with an empty summary");
+
+  await typeIntoTextArea(field, "   ");
+  await settle();
+  assert.ok(!previewHeadings().includes("Summary"), "the preview showed the Summary section with a summary of only spaces");
+
+  await typeIntoTextArea(field, "Led a team");
+  await settle();
+  assert.ok(previewHeadings().includes("Summary"), "the preview didn't show the Summary section again once text was typed");
+  await unmount();
+});
+
 test("the Editor pane opens with a heading only screen readers get", async () => {
   const { container, unmount } = await renderFrame();
   const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
