@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { afterEach } from "node:test";
 import { JSDOM } from "jsdom";
 import type { ReactElement } from "react";
 import ts from "typescript";
@@ -53,18 +54,37 @@ export const loadComponents = async (files: readonly string[]): Promise<Record<s
   return Object.fromEntries(names.map((name, index) => [name, modules[index]]));
 };
 
-/** Renders `element` into a fresh container. */
+// The unmount of every render() still mounted.
+const mounted = new Set<() => Promise<void>>();
+
+/**
+ * Renders `element` into a fresh container. `unmount` may be called any number of times, and
+ * the afterEach below calls it for every render a test leaves mounted.
+ */
 export const render = async (element: ReactElement) => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  await act(async () => root.render(element));
   const unmount = async () => {
+    if (!mounted.delete(unmount)) return;
     await act(async () => root.unmount());
     container.remove();
   };
+  // Tracked before rendering, so a render that throws is cleaned up too.
+  mounted.add(unmount);
+  await act(async () => root.render(element));
   return { container, unmount };
 };
+
+/** Unmounts every render still mounted. */
+export const cleanup = async () => {
+  for (const unmount of [...mounted]) await unmount();
+};
+
+// A test that fails stops before its own `await unmount()`. Left mounted, its tree stays in the
+// shared document, where later tests find it, fail too, and one of them once grew without bound.
+// Each test file runs in its own process, so this hook covers every test of the file importing it.
+afterEach(cleanup);
 
 /** The visible text of an element, with whitespace collapsed. */
 export const textOf = (element: Element | null) => {
