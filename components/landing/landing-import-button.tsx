@@ -2,15 +2,12 @@
 
 import { ArrowUpToLine } from "lucide-react";
 
-// No-op until a later ticket wires Import JSON.
-const noop = () => {};
-
 export type LandingImportButtonProps = {
-  onImport?: () => void;
+  onImport: () => void;
 };
 
 /** The landing page's outlined Import JSON button. */
-export function LandingImportButton({ onImport = noop }: LandingImportButtonProps) {
+export function LandingImportButton({ onImport }: LandingImportButtonProps) {
   return (
     <button
       type="button"
