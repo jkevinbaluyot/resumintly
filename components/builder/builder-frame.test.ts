@@ -209,6 +209,23 @@ test("editing each of the Header card's four fields changes the matching header 
   await unmount();
 });
 
+test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
+  const { container, unmount } = await renderFrame();
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  assert.doesNotMatch(textOf(preview), /Ada Lovelace/);
+
+  await typeInto(editorInput(container, "Full name"), "Ada Lovelace");
+  await settle();
+  assert.match(textOf(preview), /Ada Lovelace/, "the preview didn't show the typed name");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume();
+  assert.ok(saved, "nothing was saved");
+  assert.equal((saved as { header: { fullName: string } }).header.fullName, "Ada Lovelace", "the typed name wasn't autosaved");
+  await unmount();
+});
+
 // The values of the Header card's four fields, in the card's order.
 const headerFieldValues = (container: HTMLElement) =>
   ["Full name", "Email", "Contact number", "Location"].map((name) => editorInput(container, name).value);
