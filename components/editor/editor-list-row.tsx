@@ -10,7 +10,8 @@ export type ListRowProps = {
   children: ReactNode;
 };
 
-const moveButton =
+/** The style of the up and down buttons, shared with the section title row. */
+export const moveButton =
   "inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground";
 
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
