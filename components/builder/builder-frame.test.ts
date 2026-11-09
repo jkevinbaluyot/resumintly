@@ -2052,3 +2052,23 @@ test("under StrictMode, a landing-page import with no saved resume shows the han
     Reflect.deleteProperty(globalThis, "sessionStorage");
   }
 });
+
+test("when a second file is chosen while the first is read, Replace imports the second", async () => {
+  const { container, fullName, unmount } = await renderFrame();
+  const first = createExampleResume();
+  first.header.fullName = "First File";
+  let finishFirst = () => {};
+  const firstRead = new Promise<void>((resolve) => (finishFirst = resolve));
+  const slow = new File([JSON.stringify(first)], "first.json");
+  Object.defineProperty(slow, "text", { value: async () => (await firstRead, JSON.stringify(first)) });
+  const second = createExampleResume();
+  second.header.fullName = "Grace Hopper";
+
+  await chooseFile(container, slow);
+  await chooseFile(container, new File([JSON.stringify(second)], "second.json"));
+  await act(async () => finishFirst());
+  await settle();
+  await clickReplaceImport();
+  assert.equal(fullName(), "Grace Hopper");
+  await unmount();
+});
