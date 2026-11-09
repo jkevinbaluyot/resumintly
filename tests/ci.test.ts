@@ -15,6 +15,20 @@ test("package.json defines lint, typecheck and test scripts", () => {
   }
 });
 
+// The value of `--flag=<n>` in the test script, or undefined when it is missing.
+const testScriptFlag = (flag: string) => {
+  const pkg = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8"));
+  const value = String(pkg.scripts?.test ?? "").match(new RegExp(`(?:^|\\s)--${flag}=(\\d+)(?:\\s|$)`))?.[1];
+  return value === undefined ? undefined : Number(value);
+};
+
+// node --test passes its own flags to the process it runs each test file in, so these bound every file.
+test("the test script caps each test process's heap at 2 GB at most", () => {
+  const megabytes = testScriptFlag("max-old-space-size");
+  assert.ok(megabytes !== undefined, "the test script sets no --max-old-space-size");
+  assert.ok(megabytes > 0 && megabytes <= 2048, `the test script's heap cap is ${megabytes} MB`);
+});
+
 test("CI workflow runs on pull requests", () => {
   assert.ok(existsSync(workflowPath), ".github/workflows/ci.yml is missing");
   const workflow = readFileSync(workflowPath, "utf8");
