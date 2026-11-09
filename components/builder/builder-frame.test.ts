@@ -209,6 +209,51 @@ test("editing each of the Header card's four fields changes the matching header 
   await unmount();
 });
 
+// The values of the Header card's four fields, in the card's order.
+const headerFieldValues = (container: HTMLElement) =>
+  ["Full name", "Email", "Contact number", "Location"].map((name) => editorInput(container, name).value);
+
+test("after a reload, the Header card's four fields show the values typed before it", async () => {
+  const first = await renderFrame();
+  await typeInto(editorInput(first.container, "Full name"), "Ada Lovelace");
+  await typeInto(editorInput(first.container, "Email"), "ada@example.com");
+  await typeInto(editorInput(first.container, "Contact number"), "+44 20 7946 0000");
+  await typeInto(editorInput(first.container, "Location"), "London, UK");
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, unmount } = await renderFrame();
+  assert.deepEqual(headerFieldValues(container), ["Ada Lovelace", "ada@example.com", "+44 20 7946 0000", "London, UK"]);
+  await unmount();
+});
+
+test("until the saved resume is read back, the Editor pane shows a loading status, not the Header card", async () => {
+  const resume = createExampleResume();
+  resume.header = { ...resume.header, fullName: "Saved Name", email: "saved@example.com", phone: "+1 555 0100", location: "Lisbon, Portugal" };
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume }, version: RESUME_STORE_VERSION }));
+
+  // Layout effects run before the provider's effect that reads the saved resume back, so this
+  // sees the Editor pane while the store still holds the example resume.
+  let inputsWhileLoading: number | undefined;
+  let loadingStatus: Element | null = null;
+  const CheckWhileLoading = () => {
+    useLayoutEffect(() => {
+      const editor = document.querySelector('section[aria-label="Editor"]');
+      inputsWhileLoading = editor?.querySelectorAll("input").length;
+      loadingStatus = editor?.querySelector('[role="status"][aria-label="Loading resume editor"]') ?? null;
+    }, []);
+    return null;
+  };
+  const { container, unmount } = await renderInRouter(
+    createElement(ResumeStoreProvider, null, createElement(BuilderFrame), createElement(CheckWhileLoading)),
+  );
+  await settle();
+  assert.equal(inputsWhileLoading, 0, "the Header card showed before the saved resume was read back");
+  assert.ok(loadingStatus, "the Editor pane had no loading status before the saved resume was read back");
+  assert.deepEqual(headerFieldValues(container), ["Saved Name", "saved@example.com", "+1 555 0100", "Lisbon, Portugal"]);
+  await unmount();
+});
+
 test("the Editor pane opens with a heading only screen readers get", async () => {
   const { container, unmount } = await renderFrame();
   const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
