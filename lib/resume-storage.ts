@@ -71,6 +71,15 @@ export function getLocalStorage(): Storage | undefined {
   }
 }
 
+/** Returns the browser's sessionStorage, or undefined when there is none or it is blocked. */
+export function getSessionStorage(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The envelope persist writes around the state. The state itself is checked by the store.
  * A newer version can't be migrated back, so it is not readable.

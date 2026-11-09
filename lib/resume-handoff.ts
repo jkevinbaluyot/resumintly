@@ -1,16 +1,8 @@
 import { ResumeSchema, type Resume } from "./resume-schema.ts";
+import { getSessionStorage } from "./resume-storage.ts";
 
 /** sessionStorage key holding the resume imported on the landing page, for the builder to open. */
 export const RESUME_IMPORT_KEY = "resume:import";
-
-/** Returns the browser's sessionStorage, or undefined when there is none or it is blocked. */
-function getSessionStorage(): Storage | undefined {
-  try {
-    return globalThis.sessionStorage ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Leaves the builder the resume imported on the landing page. Returns false when sessionStorage
