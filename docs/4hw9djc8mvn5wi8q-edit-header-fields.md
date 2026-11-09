@@ -29,4 +29,4 @@ The Header editor card's Full name, Email, Contact number and Location fields no
 - Containers that read the store must not go in `components/editor/`: `editor-header-card.test.ts` fails on any store import there.
 - A new builder component must be added to the component load list in `builder-frame.test.ts`, or its `@/components/...` import won't resolve in the test.
 - The pre-hydration placeholder has no size or visible cue, so the prerendered Editor pane is empty until JavaScript runs.
-- `lib/editor-fixture.ts` is now used only by the card's own tests; its doc comment still says the card isn't wired yet.
+- `lib/editor-fixture.ts` is now used only by the card's own tests.
