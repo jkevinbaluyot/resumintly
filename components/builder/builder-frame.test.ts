@@ -245,6 +245,27 @@ test("clicking Add link adds an empty link row with a new id", async () => {
   await unmount();
 });
 
+test("typing github.com/x into a link's URL input stores and autosaves it as typed", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const input = editor.querySelector('input[aria-label="Link 1 URL"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no URL input for the first link");
+  const id = resume()?.header.links[0]?.id;
+  assert.ok(id, "the resume has no first link");
+
+  await typeInto(input, "github.com/x");
+  assert.equal(resume()?.header.links[0]?.url, "github.com/x", "the store didn't keep the URL as typed");
+  assert.equal(resume()?.header.links[0]?.id, id, "the edit changed the link's id");
+  assert.equal(input.value, "github.com/x");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { url: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.header.links[0]?.url, "github.com/x", "the URL wasn't autosaved as typed");
+  await unmount();
+});
+
 test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   const preview = container.querySelector('section[aria-label="Preview"]');

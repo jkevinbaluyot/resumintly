@@ -1,7 +1,7 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { createEmptyResume, createId, migrateResume } from "./resume-schema.ts";
-import type { Header, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
+import { createEmptyResume, createId, isSafeLinkUrl, migrateResume } from "./resume-schema.ts";
+import type { Header, HeaderLink, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
 import {
   PersistedResumeSchema,
   RESUME_STORAGE_KEY,
@@ -22,6 +22,11 @@ export type ResumeState = {
   updateHeader: (patch: Partial<Omit<Header, "links">>) => void;
   /** Appends a blank header link and returns its id. */
   addLink: () => string;
+  /**
+   * Merges fields into the header link with the given id. The URL is stored exactly as typed; an
+   * unsafe one (failing `isSafeLinkUrl`) is ignored, while the rest of the patch still applies.
+   */
+  updateLink: (id: string, patch: Partial<Omit<HeaderLink, "id">>) => void;
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
@@ -119,6 +124,14 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           }));
           return id;
         },
+
+        updateLink: (id, patch) =>
+          set((state) => {
+            const { url, ...rest } = patch;
+            const safePatch = url === undefined || isSafeLinkUrl(url) ? patch : rest;
+            const links = state.resume.header.links.map((link) => (link.id === id ? { ...link, ...safePatch } : link));
+            return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
+          }),
 
         updateSummary: (patch) =>
           set((state) => ({
