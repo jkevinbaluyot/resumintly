@@ -10,6 +10,7 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 const modules = await loadComponents([
   join(import.meta.dirname, "landing-import.tsx"),
   join(import.meta.dirname, "landing-import-button.tsx"),
+  join(import.meta.dirname, "..", "use-resume-file-picker.tsx"),
 ]);
 const LandingImport = modules["landing-import"].LandingImport as FunctionComponent;
 

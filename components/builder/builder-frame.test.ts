@@ -39,6 +39,7 @@ const modules = await loadComponents([
   ),
   join(componentsDir, "resume-store-provider.tsx"),
   join(componentsDir, "storage-notice.tsx"),
+  join(componentsDir, "use-resume-file-picker.tsx"),
   ...readdirSync(templateDir)
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(templateDir, file)),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
@@ -19,13 +19,14 @@ import {
   useResumeStoreHydrated,
   useStorageStatus,
 } from "@/components/resume-store-provider";
+import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { headerEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { downloadResume } from "@/lib/resume-export";
 import { takeImport } from "@/lib/resume-handoff";
-import { readResumeFile } from "@/lib/resume-import";
+import type { ImportResult } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
 import { saveStatus } from "@/lib/save-status";
 
@@ -77,7 +78,7 @@ export function BuilderFrame() {
   // once a split fails, as the unsplit resume may run to any number of pages.
   const [pageCount, setPageCount] = useState<number | undefined>(1);
   const [importError, setImportError] = useState<string | null>(null);
-  const importInput = useRef<HTMLInputElement>(null);
+  const importPicker = useResumeFilePicker({ onRead: handleImportRead, canRead: () => store.persist.hasHydrated() });
   // The validated resume from the chosen file, held while the import dialog asks what to do with it.
   const [pendingImport, setPendingImport] = useState<Resume | null>(null);
   const importOpen = pendingImport !== null;
@@ -293,27 +294,15 @@ export function BuilderFrame() {
     setDeleteOpen(false);
   }
 
-  /** Opens the file picker for a resume file. */
-  function handleImportJson() {
-    importInput.current?.click();
-  }
-
   /**
-   * Reads the chosen file and, if it is a valid resume, asks what to do with it. Does nothing until
-   * the saved resume is read back, as that read would overwrite the import, and drops the file if
-   * the resume is deleted before it is read.
+   * If the chosen file is a valid resume, asks what to do with it. Files are ignored until the saved
+   * resume is read back, as that read would overwrite the import, and one is dropped if the resume
+   * is deleted while it is read: importing it then would save it again.
    */
-  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    // Cleared so that choosing the same file again still fires a change.
-    input.value = "";
-    if (!file || !store.persist.hasHydrated()) return;
-    setImportError(null);
-    const result = await readResumeFile(file);
-    // The resume was deleted while the file was read: importing it now would save it again.
+  function handleImportRead(result: ImportResult) {
     if (leavingRef.current) return;
     if (result.ok) {
+      setImportError(null);
       setImportExportError(undefined);
       setPendingImport(result.resume);
     } else {
@@ -401,7 +390,7 @@ export function BuilderFrame() {
         }
         importButtonRef={importButtonRef}
         onDelete={handleDelete}
-        onImportJson={handleImportJson}
+        onImportJson={importPicker.open}
         onExportJson={handleExportJson}
         onExportPdf={handleExportPdf}
         onStartBlank={() => setStartBlankOpen(true)}
@@ -442,14 +431,7 @@ export function BuilderFrame() {
           </section>
         </main>
       </div>
-      <input
-        ref={importInput}
-        type="file"
-        accept=".json,application/json"
-        aria-label="Import JSON file"
-        className="hidden"
-        onChange={handleImportFile}
-      />
+      <input {...importPicker.inputProps} />
       <BuilderDeleteDialog
         open={deleteOpen}
         fullName={fullName}
