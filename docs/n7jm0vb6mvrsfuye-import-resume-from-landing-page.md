@@ -16,19 +16,19 @@ The hero's Import JSON button now opens a file picker. A valid resume file is st
 - If `stashImport` fails, the page stays on `/` with an error rather than going to a builder that would never get the file.
 - With no saved resume there is nothing to lose, so the dialog, backup and Undo toast are skipped (agreed when the plan was approved). This uses `hasSavedResume()` on the resume storage, which also counts a saved value that exists but couldn't be read, so an unreadable resume still gets the dialog.
 - The builder applies the hand-off only after `hydrated`, because rehydration would overwrite a resume set earlier. The dialog state is set in a `queueMicrotask` to satisfy the `react-hooks/set-state-in-effect` lint.
-- `LandingImport` wraps the unchanged `LandingImportButton` and owns the hidden input and the `role="alert"` error, so the hero only swaps one component. The button row gained `sm:flex-wrap sm:justify-center` so that the error (`sm:basis-full`) sits under the buttons rather than beside them.
+- Both pages pick files through `useResumeFilePicker`, which acts only on the latest file chosen and drops a read that ends after unmount. Without that, a read finishing after the user left `/` would stash a resume that opens on a later, unrelated `/builder` visit.
+- `LandingImport` wraps `LandingImportButton` and owns the hidden input and the `role="alert"` error, so the hero only swaps one component. The button row gained `sm:flex-wrap sm:justify-center` so that the error (`sm:basis-full`) sits under the buttons rather than beside them.
 
 ## Key files
 
-- `lib/resume-handoff.ts`: `stashImport`, `takeImport`, `RESUME_IMPORT_KEY`.
-- `components/landing/landing-import.tsx`: picker, `readResumeFile`, stash and navigate, error.
+- `lib/resume-handoff.ts`: `stashImport`, `takeImport`, `RESUME_IMPORT_KEY`. `getSessionStorage` is shared from `lib/resume-storage.ts`.
+- `components/use-resume-file-picker.tsx`: the hidden input, `readResumeFile`, latest-read and unmount guard.
+- `components/landing/landing-import.tsx`: stash and navigate, error.
 - `components/builder/builder-frame.tsx`: the effect that takes the hand-off after hydration.
 - `lib/resume-storage.ts`: `hasSavedResume`.
 
 ## Watch out for
 
 - The comment on the hand-off effect in `builder-frame.tsx` says the microtask is for StrictMode. The real reason is the set-state-in-effect lint: StrictMode's double run happens before `hydrated` is true, so it never reaches the take.
-- If navigation to `/builder` never happens after a stash (the user leaves first), the stashed resume opens on the next `/builder` visit in that tab, still behind the dialog when a resume is saved.
-- Picking a second file while the first is being read can stash and navigate twice; the last write wins.
 - `landing-import.test.ts` swaps `globalThis.sessionStorage` without a `finally`, so a failing assertion leaks the fake storage into later tests.
 - The "Export & import" path and an import arriving before hydration are only covered indirectly.
