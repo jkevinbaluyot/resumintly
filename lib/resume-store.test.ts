@@ -51,6 +51,13 @@ test("updateSummary and updateSettings merge their fields", () => {
   assert.equal(settings.template, "harvard");
 });
 
+test("updateSummary with only a text changes the text and keeps the summary hidden or shown as it was", () => {
+  const store = createResumeStore();
+  store.getState().setSectionVisible("summary", false);
+  store.getState().updateSummary({ text: "**Led** a *team*" });
+  assert.deepEqual(store.getState().resume.summary, { visible: false, text: "**Led** a *team*" });
+});
+
 test("setSectionVisible toggles a section's visibility", () => {
   const store = createResumeStore();
   store.getState().setSectionVisible("skills", false);

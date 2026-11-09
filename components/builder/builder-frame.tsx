@@ -9,13 +9,13 @@ import { BuilderImportDialog } from "@/components/builder/builder-import-dialog"
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
+import { BuilderSummaryEditor } from "@/components/builder/builder-summary-editor";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
-import { SummaryEditorCard } from "@/components/editor/editor-summary-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -30,7 +30,6 @@ import {
   educationEditorFixture,
   experienceEditorFixture,
   experienceEntryFixtures,
-  summaryEditorFixture,
 } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
@@ -411,12 +410,7 @@ export function BuilderFrame() {
           >
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
-            <SummaryEditorCard
-              summary={summaryEditorFixture}
-              onToggleVisible={noop}
-              onMoveSection={noop}
-              onSummaryChange={noop}
-            />
+            <BuilderSummaryEditor />
             <EducationEditorCard
               {...educationEditorFixture}
               onToggleVisible={noop}
