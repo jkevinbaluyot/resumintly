@@ -22,6 +22,7 @@ import {
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
+import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
 import { readResumeFile } from "@/lib/resume-import";
 import type { Resume } from "@/lib/resume-schema";
@@ -43,9 +44,6 @@ type UndoableImport = {
   /** Counts imports, so the toast's message is announced again for an import made while it shows. */
   id: number;
 };
-
-// No-op until later tickets wire each action.
-const noop = () => {};
 
 /** The builder's frame: section rail, then the editor and preview panes, each scrolling on its own. */
 export function BuilderFrame() {

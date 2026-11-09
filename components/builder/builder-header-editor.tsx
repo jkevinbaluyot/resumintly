@@ -2,8 +2,7 @@
 
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-
-const noop = () => {};
+import { noop } from "@/lib/noop";
 
 // Shown while the saved resume is read back, so an edit can't be lost to it.
 const placeholder = <div role="status" aria-busy="true" aria-label="Loading resume editor" />;
