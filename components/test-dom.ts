@@ -102,5 +102,15 @@ export const typeInto = async (input: HTMLInputElement, value: string) => {
   });
 };
 
+/** Types into a controlled textarea as a user would, as `typeInto` does for an input. */
+export const typeIntoTextArea = async (textarea: HTMLTextAreaElement, value: string) => {
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
+  assert.ok(setValue, "jsdom textareas have no value setter");
+  await act(async () => {
+    setValue.call(textarea, value);
+    textarea.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+};
+
 /** Closes the shared jsdom window; call from an after() hook. */
 export const closeDom = () => dom.window.close();

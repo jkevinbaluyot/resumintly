@@ -9,7 +9,7 @@ import {
   type SummaryEditorEvents,
   type SummaryEditorProps,
 } from "../../lib/editor-fixture.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeIntoTextArea } from "../test-dom.ts";
 
 const modules = await loadComponents(
   readdirSync(import.meta.dirname)
@@ -39,6 +39,15 @@ const titleRow = (container: HTMLElement) => {
   const row = container.querySelector("h2")?.parentElement;
   assert.ok(row, "the card has no title row");
   return row;
+};
+
+// The textarea the visible "Summary" label is tied to.
+const summaryField = (container: HTMLElement) => {
+  const label = [...container.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+  assert.ok(label, 'no "Summary" label');
+  const field = label.control;
+  assert.ok(field instanceof window.HTMLTextAreaElement, 'the "Summary" label isn\'t tied to a textarea');
+  return field;
 };
 
 test("the card is a section named by its Summary heading", async () => {
@@ -91,4 +100,37 @@ test("the fixtures cover the design's summary and a long one", () => {
   assert.equal(summaryEditorFixture.visible, true);
   assert.match(summaryEditorFixture.text, /^Frontend engineer with six years of experience building fast, accessible/);
   assert.ok(summaryEditorLongFixture.text.length > 300, "the long summary fixture isn't long");
+});
+
+test("the Summary field is a one-row textarea under its visible label, showing the summary", async () => {
+  const { container, unmount } = await renderCard();
+  const field = summaryField(container);
+  assert.equal(field.value, summaryEditorFixture.text);
+  assert.equal(field.rows, 1);
+  assert.equal(container.querySelectorAll("textarea").length, 1);
+  assert.equal(container.querySelector("input"), null, "the card has an input");
+  await unmount();
+});
+
+test("the field's hint reads as in the design, and describes the field", async () => {
+  const { container, unmount } = await renderCard();
+  const field = summaryField(container);
+  const hint = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(hint, "the field has no aria-describedby hint");
+  assert.equal(textOf(hint), "Supports **bold**, *italic*, [link](url)");
+  await unmount();
+});
+
+test("a long summary keeps its whole text in the field", async () => {
+  const { container, unmount } = await renderCard(summaryEditorLongFixture);
+  assert.equal(summaryField(container).value, summaryEditorLongFixture.text);
+  await unmount();
+});
+
+test("typing in the field calls onSummaryChange with the new text", async () => {
+  const calls: string[] = [];
+  const { container, unmount } = await renderCard(summaryEditorFixture, { onSummaryChange: (text) => calls.push(text) });
+  await typeIntoTextArea(summaryField(container), "Designer turned engineer.");
+  assert.deepEqual(calls, ["Designer turned engineer."]);
+  await unmount();
 });
