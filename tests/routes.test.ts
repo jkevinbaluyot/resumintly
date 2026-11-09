@@ -416,6 +416,17 @@ test("/ hero shows the heading, intro, both calls to action and the privacy note
   }
 });
 
+test("/ hero puts the import error on its own row under the buttons", () => {
+  const main = homeMain();
+  const alert = main.match(/<p\b[^>]*\brole="alert"[^>]*>/);
+  assert.ok(alert, "<main> in out/index.html has no import error region");
+  assert.match(alert[0], /\bsm:basis-full\b/, "the import error does not take a full row");
+  const row = main.slice(0, alert.index).match(/<div class="([^"]*)">(?![\s\S]*<div class=)/);
+  assert.ok(row, "the import error is not inside the button row");
+  assert.match(row[1], /\bsm:flex-row\b/, "the import error is not in the button row");
+  assert.match(row[1], /\bsm:flex-wrap\b/, "the button row does not wrap, so the error sits beside the buttons");
+});
+
 test("/ hero is centred", () => {
   assert.match(homeMain(), /^<main\b[^>]*\bitems-center\b/, "<main> does not centre the hero");
   assert.match(homeMain(), tagWith("div", 'class="[^"]*\\btext-center\\b'), "the hero copy is not centred");
