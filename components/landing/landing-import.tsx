@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { LandingImportButton } from "@/components/landing/landing-import-button";
 import { stashImport } from "@/lib/resume-handoff";
 import { readResumeFile } from "@/lib/resume-import";
@@ -11,6 +11,15 @@ export function LandingImport() {
   const router = useRouter();
   const importInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // Bumped when the page is left, so a file read that finishes afterwards is dropped: handing it
+  // over then would open it on a later, unrelated visit to the builder.
+  const readToken = useRef(0);
+  useEffect(
+    () => () => {
+      readToken.current += 1;
+    },
+    [],
+  );
 
   /** Opens the file picker for a resume file. */
   function handleImport() {
@@ -28,7 +37,9 @@ export function LandingImport() {
     input.value = "";
     if (!file) return;
     setImportError(null);
+    const token = readToken.current;
     const result = await readResumeFile(file);
+    if (token !== readToken.current) return;
     if (!result.ok) {
       setImportError(result.error);
     } else if (stashImport(result.resume)) {

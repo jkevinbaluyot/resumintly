@@ -138,3 +138,24 @@ test("when sessionStorage is blocked, a valid file shows an error and stays on /
   await unmount();
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
 });
+
+/** A resume file whose read waits until `finish` is called. */
+const slowFile = (resume: unknown) => {
+  let finish = () => {};
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  const file = new File([JSON.stringify(resume)], "slow.json");
+  Object.defineProperty(file, "text", { value: async () => (await done, JSON.stringify(resume)) });
+  return { file, finish: () => act(async () => finish()) };
+};
+
+test("a file still being read when the page is left is neither handed over nor opened", async () => {
+  writes.length = 0;
+  pushed.length = 0;
+  const { container, unmount } = await render(inRouter());
+  const { file, finish } = slowFile(exported);
+  await chooseFile(container, file);
+  await unmount();
+  await finish();
+  assert.deepEqual(writes, [], "the resume was handed to a builder already open without it");
+  assert.deepEqual(pushed, []);
+});
