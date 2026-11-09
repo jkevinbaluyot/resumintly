@@ -66,13 +66,22 @@ export function HeaderEditorCard({
                       aria-label={`Link ${index + 1} URL`}
                       value={link.url}
                       aria-describedby={warning ? warningId : undefined}
-                      onChange={(event) => onLinkChange(link.id, event.target.value)}
+                      onChange={(event) => onLinkChange(link.id, { url: event.target.value })}
                     />
                     {warning && (
                       <p id={warningId} className="text-xs text-danger">
                         {warning}
                       </p>
                     )}
+                    <div className="mt-1.5">
+                      <EditorInput
+                        type="text"
+                        aria-label={`Link ${index + 1} label`}
+                        placeholder="Label (optional)"
+                        value={link.label ?? ""}
+                        onChange={(event) => onLinkChange(link.id, { label: event.target.value })}
+                      />
+                    </div>
                   </ListRow>
                 );
               })}

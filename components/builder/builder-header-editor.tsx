@@ -13,7 +13,7 @@ const placeholder = <div role="status" aria-busy="true" aria-label="Loading resu
  * The Header editor card, drawn from the store's resume header. Each field edit updates the
  * store, so the preview and the autosave follow. Until the saved resume is read back it shows
  * a placeholder, which is also the prerendered HTML. "Add link" appends a blank link and a typed
- * URL is stored as typed and the remove button drops its link; moving links is not wired yet.
+ * URL or label is stored as typed and the remove button drops its link; moving links is not wired yet.
  * A URL that looks wrong gets a warning under it but is still stored; one the store refuses
  * stays in its input, as a draft, with a warning that it can't be saved.
  */
@@ -44,9 +44,10 @@ export function BuilderHeaderEditor() {
       header={{ ...header, links }}
       linkWarnings={linkWarnings}
       onFieldChange={(field, value) => updateHeader({ [field]: value })}
-      onLinkChange={(id, url) => {
-        setDraft(id, linkUrlWarning(url) === LINK_UNSAVABLE ? url : undefined);
-        updateLink(id, { url });
+      onLinkChange={(id, patch) => {
+        const { url } = patch;
+        if (url !== undefined) setDraft(id, linkUrlWarning(url) === LINK_UNSAVABLE ? url : undefined);
+        updateLink(id, patch);
       }}
       onAddLink={() => addLink()}
       onRemoveLink={(id) => {

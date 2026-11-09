@@ -178,7 +178,9 @@ test("the Editor pane shows the Header card, with the design's values", async ()
     "+63 912 345 6789",
     "Manila, Philippines",
     "linkedin.com/in/alexrivera",
+    "",
     "github.com/arivera",
+    "",
   ]);
   await unmount();
 });
@@ -266,6 +268,31 @@ test("typing github.com/x into a link's URL input stores and autosaves it as typ
   await unmount();
 });
 
+test("typing a link's label stores and autosaves it on that link, shows it in the preview and keeps the URL", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const input = editor.querySelector('input[aria-label="Link 2 label"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no label input for the second link");
+  const [first, before] = resume()?.header.links ?? [];
+  assert.ok(first && before, "the resume has fewer than two links");
+
+  await typeInto(input, "My GitHub");
+  await settle();
+  assert.deepEqual(resume()?.header.links, [first, { ...before, label: "My GitHub" }], "the store didn't set only that link's label");
+  assert.equal(input.value, "My GitHub");
+  assert.ok(textOf(preview).includes("My GitHub"), "the preview doesn't show the label");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { label?: string; url: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.header.links[1]?.label, "My GitHub", "the label wasn't autosaved");
+  assert.equal(saved.header.links[1]?.url, before.url, "the label edit changed the URL");
+  await unmount();
+});
+
 test("typing not a url into a link's URL input warns under it, and still stores and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
@@ -284,7 +311,7 @@ test("typing not a url into a link's URL input warns under it, and still stores 
   await typeInto(input, "github.com/x");
   assert.equal(resume()?.header.links[0]?.url, "github.com/x", "the warning blocked a later edit");
   assert.equal(input.getAttribute("aria-describedby"), null, "the warning stayed after a good URL");
-  assert.equal(input.nextElementSibling, null, "the warning text stayed after a good URL");
+  assert.ok(!(input.nextElementSibling instanceof window.HTMLParagraphElement), "the warning text stayed after a good URL");
 
   await typeInto(input, "not a url");
   await wait(AUTOSAVE_DELAY_MS);
@@ -334,7 +361,7 @@ test("removing a link takes it out of the Editor, the preview and the autosaved 
   await settle();
 
   assert.deepEqual(resume()?.header.links, [kept], "the store didn't drop only the removed link");
-  const urls = [...editor.querySelectorAll('input[aria-label^="Link "]')].map((input) => (input as HTMLInputElement).value);
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
   assert.deepEqual(urls, [kept.url], "the Editor pane still shows the removed link's row");
   assert.ok(!textOf(preview).includes(removed.url), "the preview still shows the removed link");
   assert.equal(preview.querySelector(`a[href*="${removed.url}"]`), null, "the preview still links to the removed URL");
