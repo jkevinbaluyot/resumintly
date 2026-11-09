@@ -12,6 +12,7 @@ import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blan
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
+import { SummaryEditorCard } from "@/components/editor/editor-summary-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -22,6 +23,7 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
+import { summaryEditorFixture } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -397,10 +399,16 @@ export function BuilderFrame() {
         <main className="flex min-h-0 min-w-0 flex-1 print:block">
           <section
             aria-label="Editor"
-            className="w-150 shrink-0 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
+            className="flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
           >
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
+            <SummaryEditorCard
+              summary={summaryEditorFixture}
+              onToggleVisible={noop}
+              onMoveSection={noop}
+              onSummaryChange={noop}
+            />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}

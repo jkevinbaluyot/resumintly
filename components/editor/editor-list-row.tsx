@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
+import { GripVertical, X } from "lucide-react";
+import { MoveButtons } from "@/components/editor/editor-move-buttons";
 
 export type ListRowProps = {
   /** What the buttons call this row, such as "link 1" in "Move link 1 down". */
@@ -10,9 +11,6 @@ export type ListRowProps = {
   children: ReactNode;
 };
 
-const moveButton =
-  "inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground";
-
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
 export function ListRow({ itemName, onMoveUp, onMoveDown, onRemove, children }: ListRowProps) {
   return (
@@ -21,12 +19,7 @@ export function ListRow({ itemName, onMoveUp, onMoveDown, onRemove, children }: 
       <div className="min-w-0 flex-1">{children}</div>
       {/* The × sits past the row's edge by its own padding, so its icon lines up with the fields above. */}
       <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-        <button type="button" aria-label={`Move ${itemName} up`} onClick={onMoveUp} className={moveButton}>
-          <ChevronUp aria-hidden="true" className="size-3.5" />
-        </button>
-        <button type="button" aria-label={`Move ${itemName} down`} onClick={onMoveDown} className={moveButton}>
-          <ChevronDown aria-hidden="true" className="size-3.5" />
-        </button>
+        <MoveButtons itemName={itemName} onMove={(direction) => (direction === "up" ? onMoveUp() : onMoveDown())} />
         <button
           type="button"
           aria-label={`Remove ${itemName}`}

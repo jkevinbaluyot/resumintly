@@ -433,6 +433,22 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
+test("the Editor pane shows the Summary card after the Header card, with the design's summary", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.deepEqual(
+    [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
+    ["Header", "Summary"],
+  );
+  const switches = [...editor.querySelectorAll('[role="switch"]')];
+  assert.deepEqual(
+    switches.map((control) => [control.getAttribute("aria-label"), control.getAttribute("aria-checked")]),
+    [["Show Summary", "true"]],
+  );
+  await unmount();
+});
+
 test("the Editor pane opens with a heading only screen readers get", async () => {
   const { container, unmount } = await renderFrame();
   const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
