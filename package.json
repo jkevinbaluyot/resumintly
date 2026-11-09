@@ -9,7 +9,7 @@
     "start": "npx serve@latest out",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --max-old-space-size=2048 --test \"tests/**/*.test.ts\" \"lib/**/*.test.ts\" \"components/**/*.test.ts\""
+    "test": "node --max-old-space-size=2048 --test-timeout=60000 --test \"tests/**/*.test.ts\" \"lib/**/*.test.ts\" \"components/**/*.test.ts\""
   },
   "dependencies": {
     "lucide-react": "^1.63.0",

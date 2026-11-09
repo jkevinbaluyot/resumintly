@@ -29,6 +29,12 @@ test("the test script caps each test process's heap at 2 GB at most", () => {
   assert.ok(megabytes > 0 && megabytes <= 2048, `the test script's heap cap is ${megabytes} MB`);
 });
 
+test("the test script fails a test that runs past 60 seconds", () => {
+  const milliseconds = testScriptFlag("test-timeout");
+  assert.ok(milliseconds !== undefined, "the test script sets no --test-timeout");
+  assert.ok(milliseconds > 0 && milliseconds <= 60_000, `the test script's timeout is ${milliseconds} ms`);
+});
+
 test("CI workflow runs on pull requests", () => {
   assert.ok(existsSync(workflowPath), ".github/workflows/ci.yml is missing");
   const workflow = readFileSync(workflowPath, "utf8");
