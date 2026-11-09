@@ -16,6 +16,8 @@ export type HeaderEditorEvents = {
 /** The data the Header editor card shows, and what it reports. */
 export type HeaderEditorProps = HeaderEditorEvents & {
   header: Resume["header"];
+  /** A warning to show under a link's URL input, by link id. It never blocks the edit. */
+  linkWarnings?: Partial<Record<string, string>>;
 };
 
 /** Dummy data for the Header editor card's own tests. As in the design. */

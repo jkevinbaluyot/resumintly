@@ -266,6 +266,57 @@ test("typing github.com/x into a link's URL input stores and autosaves it as typ
   await unmount();
 });
 
+test("typing not a url into a link's URL input warns under it, and still stores and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const input = editor.querySelector('input[aria-label="Link 1 URL"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no URL input for the first link");
+
+  await typeInto(input, "not a url");
+  assert.equal(resume()?.header.links[0]?.url, "not a url", "the store didn't keep the URL");
+  assert.equal(input.value, "not a url");
+  const warning = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.ok(warning, "the URL input isn't described by a warning");
+  assert.equal(input.nextElementSibling, warning, "the warning isn't under the URL input");
+  assert.match(textOf(warning), /doesn't look like a web address/);
+
+  await typeInto(input, "github.com/x");
+  assert.equal(resume()?.header.links[0]?.url, "github.com/x", "the warning blocked a later edit");
+  assert.equal(input.getAttribute("aria-describedby"), null, "the warning stayed after a good URL");
+  assert.equal(input.nextElementSibling, null, "the warning text stayed after a good URL");
+
+  await typeInto(input, "not a url");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { url: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.header.links[0]?.url, "not a url", "the URL wasn't autosaved");
+  await unmount();
+});
+
+test("typing an unsafe URL keeps the text in the input and warns it can't be saved, leaving the store as it was", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const input = editor.querySelector('input[aria-label="Link 1 URL"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no URL input for the first link");
+  const before = resume()?.header.links[0]?.url;
+  assert.ok(before, "the resume has no first link");
+
+  await typeInto(input, "javascript:alert(1)");
+  assert.equal(input.value, "javascript:alert(1)", "the input snapped back to the stored URL");
+  assert.equal(resume()?.header.links[0]?.url, before, "the store kept an unsafe URL");
+  const warning = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.ok(warning, "the URL input isn't described by a warning");
+  assert.match(textOf(warning), /can't be saved/);
+
+  await typeInto(input, "github.com/x");
+  assert.equal(input.value, "github.com/x");
+  assert.equal(resume()?.header.links[0]?.url, "github.com/x", "a safe URL after an unsafe one wasn't stored");
+  assert.equal(input.getAttribute("aria-describedby"), null, "the warning stayed after a safe URL");
+  await unmount();
+});
+
 test("removing a link takes it out of the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');

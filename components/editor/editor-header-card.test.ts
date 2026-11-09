@@ -230,6 +230,36 @@ test("typing in a link input calls onLinkChange with the link's id and the new U
   await unmount();
 });
 
+test("a link's warning shows under its URL input, which it describes", async () => {
+  const { container, unmount } = await render(
+    createElement(HeaderEditorCard, {
+      header: headerEditorFixture,
+      linkWarnings: { "link-github": "This doesn't look like a web address." },
+      onFieldChange: noop,
+      onLinkChange: noop,
+      onAddLink: noop,
+      onRemoveLink: noop,
+      onMoveLink: noop,
+    }),
+  );
+  const [first, second] = linkInputs(container);
+  const warning = second.nextElementSibling;
+  assert.ok(warning instanceof window.HTMLParagraphElement, "no warning under the second link's URL input");
+  assert.equal(textOf(warning), "This doesn't look like a web address.");
+  assert.ok(warning.id, "the warning has no id");
+  assert.equal(second.getAttribute("aria-describedby"), warning.id);
+  assert.equal(first.getAttribute("aria-describedby"), null, "a link with no warning is described");
+  assert.equal(first.nextElementSibling, null, "a link with no warning has something under its input");
+  await unmount();
+});
+
+test("with no warnings, the link rows have no warning text and no description", async () => {
+  const { container, unmount } = await renderCard();
+  assert.equal(container.querySelector("li p"), null);
+  for (const input of linkInputs(container)) assert.equal(input.getAttribute("aria-describedby"), null);
+  await unmount();
+});
+
 test("the link buttons and Add link call their handlers with the link's id", async () => {
   const calls: unknown[][] = [];
   const { container, unmount } = await renderCard(headerEditorFixture, {

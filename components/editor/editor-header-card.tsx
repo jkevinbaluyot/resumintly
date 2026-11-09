@@ -10,6 +10,7 @@ import type { HeaderEditorProps } from "@/lib/editor-fixture";
 /** The Header card of the editor: the contact fields and the links shown at the top of the resume. */
 export function HeaderEditorCard({
   header,
+  linkWarnings = {},
   onFieldChange,
   onLinkChange,
   onAddLink,
@@ -44,27 +45,37 @@ export function HeaderEditorCard({
         <div className="flex flex-col gap-2">
           {header.links.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {header.links.map((link, index) => (
-                <ListRow
-                  key={link.id}
-                  itemName={`link ${index + 1}`}
-                  onMoveUp={() => onMoveLink(link.id, "up")}
-                  onMoveDown={() => onMoveLink(link.id, "down")}
-                  onRemove={() => onRemoveLink(link.id)}
-                >
-                  {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
-                  <EditorInput
-                    type="text"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    aria-label={`Link ${index + 1} URL`}
-                    value={link.url}
-                    onChange={(event) => onLinkChange(link.id, event.target.value)}
-                  />
-                </ListRow>
-              ))}
+              {header.links.map((link, index) => {
+                const warning = linkWarnings[link.id];
+                const warningId = `${linksHeadingId}-${link.id}-warning`;
+                return (
+                  <ListRow
+                    key={link.id}
+                    itemName={`link ${index + 1}`}
+                    onMoveUp={() => onMoveLink(link.id, "up")}
+                    onMoveDown={() => onMoveLink(link.id, "down")}
+                    onRemove={() => onRemoveLink(link.id)}
+                  >
+                    {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
+                    <EditorInput
+                      type="text"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-label={`Link ${index + 1} URL`}
+                      value={link.url}
+                      aria-describedby={warning ? warningId : undefined}
+                      onChange={(event) => onLinkChange(link.id, event.target.value)}
+                    />
+                    {warning && (
+                      <p id={warningId} className="text-xs text-danger">
+                        {warning}
+                      </p>
+                    )}
+                  </ListRow>
+                );
+              })}
             </ul>
           )}
           <AddButton label="Add link" onClick={onAddLink} />

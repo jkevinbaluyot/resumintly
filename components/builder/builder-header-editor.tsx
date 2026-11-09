@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
+import { LINK_UNSAVABLE, linkUrlWarning } from "@/lib/link-warning";
 import { noop } from "@/lib/noop";
 
 // Shown while the saved resume is read back, so an edit can't be lost to it.
@@ -12,6 +14,8 @@ const placeholder = <div role="status" aria-busy="true" aria-label="Loading resu
  * store, so the preview and the autosave follow. Until the saved resume is read back it shows
  * a placeholder, which is also the prerendered HTML. "Add link" appends a blank link and a typed
  * URL is stored as typed and the remove button drops its link; moving links is not wired yet.
+ * A URL that looks wrong gets a warning under it but is still stored; one the store refuses
+ * stays in its input, as a draft, with a warning that it can't be saved.
  */
 export function BuilderHeaderEditor() {
   const header = useResumeStore((state) => state.resume.header);
@@ -20,17 +24,35 @@ export function BuilderHeaderEditor() {
   const updateLink = useResumeStore((state) => state.updateLink);
   const removeLink = useResumeStore((state) => state.removeLink);
   const hydrated = useResumeStoreHydrated();
+  // The text typed into a link's URL input that the store refused, by link id.
+  const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
 
   if (!hydrated) {
     return placeholder;
   }
+  const links = header.links.map((link) => ({ ...link, url: drafts[link.id] ?? link.url }));
+  const linkWarnings = Object.fromEntries(links.map((link) => [link.id, linkUrlWarning(link.url)]));
+  const setDraft = (id: string, url: string | undefined) =>
+    setDrafts((previous) => {
+      const next = { ...previous };
+      if (url === undefined) delete next[id];
+      else next[id] = url;
+      return next;
+    });
   return (
     <HeaderEditorCard
-      header={header}
+      header={{ ...header, links }}
+      linkWarnings={linkWarnings}
       onFieldChange={(field, value) => updateHeader({ [field]: value })}
-      onLinkChange={(id, url) => updateLink(id, { url })}
+      onLinkChange={(id, url) => {
+        setDraft(id, linkUrlWarning(url) === LINK_UNSAVABLE ? url : undefined);
+        updateLink(id, { url });
+      }}
       onAddLink={() => addLink()}
-      onRemoveLink={removeLink}
+      onRemoveLink={(id) => {
+        setDraft(id, undefined);
+        removeLink(id);
+      }}
       onMoveLink={noop}
     />
   );
