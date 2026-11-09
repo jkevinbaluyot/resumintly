@@ -81,7 +81,7 @@ export type SummaryEditorProps = SummaryEditorEvents & {
   summary: Resume["summary"];
 };
 
-/** Dummy data for the Summary editor card until it is wired to the resume store. As in the design. */
+/** Dummy data for the Summary editor card's own tests. As in the design. */
 export const summaryEditorFixture: Resume["summary"] = exampleResume.summary;
 
 /** A summary of several sentences, far longer than its one-row field. */

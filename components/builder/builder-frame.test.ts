@@ -485,6 +485,28 @@ test("the Education and Experience cards show the design's entries, Northwind La
   await unmount();
 });
 
+test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
+  const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
+    summary: ResumeState["resume"]["summary"];
+    onToggleVisible: () => void;
+    onMoveSection: () => void;
+    onSummaryChange: () => void;
+  }>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const wired = [...(editor?.querySelectorAll("section") ?? [])].find((card) => textOf(card.querySelector("h2")) === "Summary");
+  assert.ok(wired, "the Editor pane has no Summary card");
+  const summary = resume()?.summary;
+  assert.ok(summary, "the store has no summary");
+  const noop = () => {};
+  const alone = await render(createElement(SummaryEditorCard, { summary, onToggleVisible: noop, onMoveSection: noop, onSummaryChange: noop }));
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  await alone.unmount();
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
