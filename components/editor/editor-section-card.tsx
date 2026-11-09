@@ -63,7 +63,7 @@ export function SectionCard({
         {fixed && (
           <p className="rounded-full border border-subtle/40 bg-surface px-2 text-xs leading-4 text-muted">{fixedBadges[fixed]}</p>
         )}
-        {(count || onToggleVisible) && (
+        {(count || fixed !== "top") && (
           <div className="ml-auto flex items-center gap-2">
             {count && <p className="text-xs leading-4 text-muted">{count}</p>}
             {onMoveSection && (
@@ -71,7 +71,7 @@ export function SectionCard({
                 <MoveButtons itemName={title} onMove={onMoveSection} />
               </div>
             )}
-            {onToggleVisible && visible !== undefined && (
+            {fixed !== "top" && (
               <>
                 <Eye aria-hidden="true" className="size-4 text-accent" />
                 <Switch label={`Show ${title}`} checked={visible} onChange={onToggleVisible} />
