@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  educationEditorFixture,
+  educationRows,
+  entryCount,
+  entryListFixtures,
+  experienceEditorFixture,
+  experienceRows,
+} from "./editor-fixture.ts";
+import { exampleResume } from "./example-resume.ts";
+
+test("education rows show the school, then the dates, and are named by the school", () => {
+  assert.deepEqual(educationRows(exampleResume.education.items), [
+    {
+      id: "education-up-diliman",
+      primary: "University of the Philippines Diliman",
+      secondary: "Jun 2014 – Apr 2018",
+      name: "University of the Philippines Diliman",
+    },
+  ]);
+});
+
+test("experience rows show company · title, then the dates, and are named by the company", () => {
+  assert.deepEqual(
+    experienceRows(exampleResume.experience.items).map(({ primary, secondary, name }) => [primary, secondary, name]),
+    [
+      ["Northwind Labs · Senior Frontend Engineer", "Mar 2022 – Present", "Northwind Labs"],
+      ["Brightline Studio · Software Engineer", "Jun 2019 – Feb 2022", "Brightline Studio"],
+      ["Kalye Digital · Junior Web Developer", "Jul 2018 – May 2019", "Kalye Digital"],
+      ["Freelance · Web Developer", "Jan 2017 – Jun 2018", "Freelance"],
+    ],
+  );
+});
+
+test("an experience row with a blank company or title shows only what is set", () => {
+  const [item] = exampleResume.experience.items;
+  assert.deepEqual(
+    experienceRows([
+      { ...item, company: "", title: "Intern" },
+      { ...item, company: "Acme", title: " " },
+    ]).map((row) => row.primary),
+    ["Intern", "Acme"],
+  );
+});
+
+test("the count reads as in the design", () => {
+  assert.equal(entryCount(0), "0 entries");
+  assert.equal(entryCount(1), "1 entry");
+  assert.equal(entryCount(4), "4 entries");
+});
+
+test("the fixtures cover one row, four rows, a long school name and no rows", () => {
+  assert.equal(entryListFixtures.oneRow.length, 1);
+  assert.equal(entryListFixtures.fourRows.length, 4);
+  assert.ok(entryListFixtures.longName[0].primary.length > 80, "the long-name fixture isn't long");
+  assert.deepEqual(entryListFixtures.empty, []);
+});
+
+test("the cards' fixtures are the design's: shown, every row collapsed", () => {
+  assert.deepEqual(educationEditorFixture, { visible: true, rows: entryListFixtures.oneRow });
+  assert.deepEqual(experienceEditorFixture, { visible: true, rows: entryListFixtures.fourRows });
+});
