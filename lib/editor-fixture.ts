@@ -4,13 +4,16 @@ import type { Resume } from "./resume-schema.ts";
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
 
+/** Which way a section or list item moves in its order. */
+export type MoveDirection = "up" | "down";
+
 /** What the Header editor card reports. Links are named by id, as their positions change. */
 export type HeaderEditorEvents = {
   onFieldChange: (field: HeaderEditorField, value: string) => void;
   onLinkChange: (id: string, url: string) => void;
   onAddLink: () => void;
   onRemoveLink: (id: string) => void;
-  onMoveLink: (id: string, direction: "up" | "down") => void;
+  onMoveLink: (id: string, direction: MoveDirection) => void;
 };
 
 /** The data the Header editor card shows, and what it reports. */
@@ -39,9 +42,6 @@ export const headerEditorLongUrlFixture: Resume["header"] = {
   ],
 };
 
-/** Which way a section moves in the resume's order. */
-export type SectionMoveDirection = "up" | "down";
-
 /** What a section card's title row shows, besides the icon its card picks. */
 export type SectionTitleRow = {
   title: string;
@@ -55,7 +55,7 @@ export type SectionTitleRow = {
 /** What a section card's title row reports. */
 export type SectionTitleRowEvents = {
   onToggleVisible: (next: boolean) => void;
-  onMoveSection: (direction: SectionMoveDirection) => void;
+  onMoveSection: (direction: MoveDirection) => void;
 };
 
 /** Dummy title rows until they are wired to the resume store: one per variant in the design. */
