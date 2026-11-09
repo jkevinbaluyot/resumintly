@@ -228,9 +228,9 @@ export function BuilderFrame() {
 
   // Opens the resume imported on the landing page, once the saved resume is read back (that read
   // would overwrite it). With none saved there is nothing to lose, so it is opened as it is;
-  // otherwise it waits in the import dialog, like a file chosen here. The hand-off is taken, so
-  // the second run under StrictMode finds nothing; the state is set in a microtask, which that
-  // run doesn't cancel.
+  // otherwise it waits in the import dialog, like a file chosen here. The hand-off is taken once,
+  // so a later run finds nothing. The dialog state is set in a microtask because the
+  // react-hooks/set-state-in-effect lint rejects setting it in the effect itself.
   useEffect(() => {
     if (!hydrated || leavingRef.current) return;
     const imported = takeImport();
