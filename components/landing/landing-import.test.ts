@@ -114,14 +114,17 @@ test("a valid file is handed to the builder through sessionStorage and opens /bu
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage });
   pushed.length = 0;
   localStorage.clear();
-  const { container, unmount } = await render(inRouter());
-  await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
-  assert.deepEqual(pushed, ["/builder"]);
-  assert.deepEqual(JSON.parse(stored.get("resume:import") ?? "null"), exported);
-  assert.equal(textOf(alertOf(container)), "");
-  assert.equal(localStorage.length, 0, "the landing page saved the resume itself");
-  await unmount();
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+  try {
+    const { container, unmount } = await render(inRouter());
+    await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
+    assert.deepEqual(pushed, ["/builder"]);
+    assert.deepEqual(JSON.parse(stored.get("resume:import") ?? "null"), exported);
+    assert.equal(textOf(alertOf(container)), "");
+    assert.equal(localStorage.length, 0, "the landing page saved the resume itself");
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+  }
 });
 
 test("when sessionStorage is blocked, a valid file shows an error and stays on /", async () => {
@@ -132,12 +135,15 @@ test("when sessionStorage is blocked, a valid file shows an error and stays on /
     },
   });
   pushed.length = 0;
-  const { container, unmount } = await render(inRouter());
-  await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
-  assert.deepEqual(pushed, []);
-  assert.match(textOf(alertOf(container)), /Couldn't open this file in the builder/);
-  await unmount();
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+  try {
+    const { container, unmount } = await render(inRouter());
+    await chooseFile(container, new File([JSON.stringify(exported)], "resume.json"));
+    assert.deepEqual(pushed, []);
+    assert.match(textOf(alertOf(container)), /Couldn't open this file in the builder/);
+    await unmount();
+  } finally {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: recordingStorage });
+  }
 });
 
 /** A resume file whose read waits until `finish` is called. */
