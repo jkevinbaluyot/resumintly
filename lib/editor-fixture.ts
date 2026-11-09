@@ -67,3 +67,22 @@ export const sectionTitleRowFixtures = {
   /** A section fixed at the bottom, as References. */
   fixedBottom: { title: "References", count: "2 entries", visible: true, fixed: "bottom" },
 } satisfies Record<string, SectionTitleRow>;
+
+/** What the Summary editor card reports. */
+export type SummaryEditorEvents = SectionTitleRowEvents & {
+  onSummaryChange: (text: string) => void;
+};
+
+/** The data the Summary editor card shows, and what it reports. Its visibility is `summary.visible`. */
+export type SummaryEditorProps = SummaryEditorEvents & {
+  summary: Resume["summary"];
+};
+
+/** Dummy data for the Summary editor card until it is wired to the resume store. As in the design. */
+export const summaryEditorFixture: Resume["summary"] = exampleResume.summary;
+
+/** A summary of several sentences, far longer than its one-row field. */
+export const summaryEditorLongFixture: Resume["summary"] = {
+  ...summaryEditorFixture,
+  text: `${summaryEditorFixture.text} Led the migration of a 40-screen design system to React 19 and TypeScript, cut dashboard load time by **38%** through code-splitting, and introduced weekly accessibility reviews across [three product teams](example.com/teams).`,
+};
