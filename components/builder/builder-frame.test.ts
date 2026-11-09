@@ -544,6 +544,28 @@ test("emptying the Summary field, or leaving only spaces in it, hides the Summar
   await unmount();
 });
 
+test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
+  const summaryField = (container: HTMLElement) => {
+    const editor = container.querySelector('section[aria-label="Editor"]');
+    assert.ok(editor, "the frame has no Editor pane");
+    const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+    assert.ok(label, 'the Editor pane has no "Summary" label');
+    const field = label.control;
+    assert.ok(field instanceof window.HTMLTextAreaElement, `the "Summary" label isn't tied to a textarea`);
+    return field;
+  };
+  const typed = "**Led** a *team* of five.\nShipped the builder.";
+
+  const first = await renderFrame();
+  await typeIntoTextArea(summaryField(first.container), typed);
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, unmount } = await renderFrame();
+  assert.equal(summaryField(container).value, typed, "the Summary field didn't show the saved summary after a reload");
+  await unmount();
+});
+
 test("the Editor pane opens with a heading only screen readers get", async () => {
   const { container, unmount } = await renderFrame();
   const heading = container.querySelector('section[aria-label="Editor"]')?.firstElementChild;
