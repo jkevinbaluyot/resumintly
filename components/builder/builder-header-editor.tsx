@@ -1,0 +1,34 @@
+"use client";
+
+import { HeaderEditorCard } from "@/components/editor/editor-header-card";
+import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
+
+const noop = () => {};
+
+// Shown while the saved resume is read back, so an edit can't be lost to it.
+const placeholder = <div role="status" aria-busy="true" aria-label="Loading resume editor" />;
+
+/**
+ * The Header editor card, drawn from the store's resume header. Each field edit updates the
+ * store, so the preview and the autosave follow. Until the saved resume is read back it shows
+ * a placeholder, which is also the prerendered HTML. Links are not wired yet.
+ */
+export function BuilderHeaderEditor() {
+  const header = useResumeStore((state) => state.resume.header);
+  const updateHeader = useResumeStore((state) => state.updateHeader);
+  const hydrated = useResumeStoreHydrated();
+
+  if (!hydrated) {
+    return placeholder;
+  }
+  return (
+    <HeaderEditorCard
+      header={header}
+      onFieldChange={(field, value) => updateHeader({ [field]: value })}
+      onLinkChange={noop}
+      onAddLink={noop}
+      onRemoveLink={noop}
+      onMoveLink={noop}
+    />
+  );
+}

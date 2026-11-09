@@ -10,7 +10,7 @@ import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const componentsDir = join(import.meta.dirname, "..");
 const templateDir = join(componentsDir, "harvard-template");
@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -180,6 +180,32 @@ test("the Editor pane shows the Header card, with the design's values", async ()
     "linkedin.com/in/alexrivera",
     "github.com/arivera",
   ]);
+  await unmount();
+});
+
+// The Editor pane's input tied to the label with this exact text.
+const editorInput = (container: HTMLElement, name: string) => {
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
+  assert.ok(label, `the Editor pane has no "${name}" label`);
+  const input = label.control;
+  assert.ok(input instanceof window.HTMLInputElement, `the "${name}" label isn't tied to an input`);
+  return input;
+};
+
+test("editing each of the Header card's four fields changes the matching header value in the store", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  await typeInto(editorInput(container, "Full name"), "Ada Lovelace");
+  assert.equal(resume()?.header.fullName, "Ada Lovelace");
+  await typeInto(editorInput(container, "Email"), "ada@example.com");
+  assert.equal(resume()?.header.email, "ada@example.com");
+  await typeInto(editorInput(container, "Contact number"), "+44 20 7946 0000");
+  assert.equal(resume()?.header.phone, "+44 20 7946 0000");
+  await typeInto(editorInput(container, "Location"), "London, UK");
+  assert.equal(resume()?.header.location, "London, UK");
+  assert.deepEqual(resume()?.header.links, createExampleResume().header.links, "editing the fields changed the links");
+  assert.equal(editorInput(container, "Full name").value, "Ada Lovelace");
   await unmount();
 });
 
