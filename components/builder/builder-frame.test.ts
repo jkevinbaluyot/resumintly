@@ -194,16 +194,30 @@ const editorInput = (container: HTMLElement, name: string) => {
   return input;
 };
 
+// The Header card's four fields, in the card's order: label, header key and a value to type.
+const headerFieldEdits = [
+  { label: "Full name", key: "fullName", value: "Ada Lovelace" },
+  { label: "Email", key: "email", value: "ada@example.com" },
+  { label: "Contact number", key: "phone", value: "+44 20 7946 0000" },
+  { label: "Location", key: "location", value: "London, UK" },
+] as const;
+
+// Types each of headerFieldEdits' values into its Header card field.
+const typeHeaderFields = async (container: HTMLElement) => {
+  for (const { label, value } of headerFieldEdits) {
+    await typeInto(editorInput(container, label), value);
+  }
+};
+
+// The values of the Header card's four fields, in the card's order.
+const headerFieldValues = (container: HTMLElement) => headerFieldEdits.map(({ label }) => editorInput(container, label).value);
+
 test("editing each of the Header card's four fields changes the matching header value in the store", async () => {
   const { container, resume, unmount } = await renderFrame();
-  await typeInto(editorInput(container, "Full name"), "Ada Lovelace");
-  assert.equal(resume()?.header.fullName, "Ada Lovelace");
-  await typeInto(editorInput(container, "Email"), "ada@example.com");
-  assert.equal(resume()?.header.email, "ada@example.com");
-  await typeInto(editorInput(container, "Contact number"), "+44 20 7946 0000");
-  assert.equal(resume()?.header.phone, "+44 20 7946 0000");
-  await typeInto(editorInput(container, "Location"), "London, UK");
-  assert.equal(resume()?.header.location, "London, UK");
+  for (const { label, key, value } of headerFieldEdits) {
+    await typeInto(editorInput(container, label), value);
+    assert.equal(resume()?.header[key], value, `editing "${label}" didn't change header.${key}`);
+  }
   assert.deepEqual(resume()?.header.links, createExampleResume().header.links, "editing the fields changed the links");
   assert.equal(editorInput(container, "Full name").value, "Ada Lovelace");
   await unmount();
@@ -220,27 +234,20 @@ test("typing a name in the Header card shows it in the preview and autosaves it"
   assert.match(textOf(preview), /Ada Lovelace/, "the preview didn't show the typed name");
 
   await wait(AUTOSAVE_DELAY_MS);
-  const saved = savedResume();
-  assert.ok(saved, "nothing was saved");
-  assert.equal((saved as { header: { fullName: string } }).header.fullName, "Ada Lovelace", "the typed name wasn't autosaved");
+  const saved = ResumeSchema.safeParse(savedResume());
+  assert.ok(saved.success, "nothing valid was saved");
+  assert.equal(saved.data.header.fullName, "Ada Lovelace", "the typed name wasn't autosaved");
   await unmount();
 });
 
-// The values of the Header card's four fields, in the card's order.
-const headerFieldValues = (container: HTMLElement) =>
-  ["Full name", "Email", "Contact number", "Location"].map((name) => editorInput(container, name).value);
-
 test("after a reload, the Header card's four fields show the values typed before it", async () => {
   const first = await renderFrame();
-  await typeInto(editorInput(first.container, "Full name"), "Ada Lovelace");
-  await typeInto(editorInput(first.container, "Email"), "ada@example.com");
-  await typeInto(editorInput(first.container, "Contact number"), "+44 20 7946 0000");
-  await typeInto(editorInput(first.container, "Location"), "London, UK");
+  await typeHeaderFields(first.container);
   await wait(AUTOSAVE_DELAY_MS);
   await first.unmount();
 
   const { container, unmount } = await renderFrame();
-  assert.deepEqual(headerFieldValues(container), ["Ada Lovelace", "ada@example.com", "+44 20 7946 0000", "London, UK"]);
+  assert.deepEqual(headerFieldValues(container), headerFieldEdits.map(({ value }) => value));
   await unmount();
 });
 
