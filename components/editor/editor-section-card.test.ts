@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { sectionTitleRowFixtures, type SectionTitleRowEvents } from "../../lib/editor-fixture.ts";
+import { sectionTitleRowFixtures, type SectionTitleRow, type SectionTitleRowEvents } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 import type { SectionCardProps } from "./editor-section-card.tsx";
 
@@ -17,20 +17,18 @@ after(closeDom);
 const noop = () => {};
 
 // Renders a card with the given title row and handlers (no-ops by default), an icon and one input as its content.
-const renderCard = (
-  row: { title: string; count?: string; visible: boolean },
-  events: Partial<SectionTitleRowEvents> = {},
-) =>
+// A row fixed at the bottom gets no onMoveSection, as it has no up and down buttons.
+const renderCard = (row: SectionTitleRow, events: Partial<SectionTitleRowEvents> = {}) =>
   render(
     createElement(
       SectionCard,
       {
         ...row,
-        icons: createElement("svg", { "aria-hidden": "true", class: "section-icon" }),
+        icon: createElement("svg", { "aria-hidden": "true", class: "section-icon" }),
         onToggleVisible: noop,
-        onMoveSection: noop,
+        ...(row.fixed ? {} : { onMoveSection: noop }),
         ...events,
-      },
+      } as Omit<SectionCardProps, "children">,
       createElement("input", { "aria-label": "Content" }),
     ),
   );
@@ -115,5 +113,42 @@ test("the up and down buttons call onMoveSection with their direction", async ()
   await act(async () => control(container, "Move Summary up").click());
   await act(async () => control(container, "Move Summary down").click());
   assert.deepEqual(calls, ["up", "down"]);
+  await unmount();
+});
+
+test("a row fixed at the bottom shows the lock, the section icon, the heading, the badge and the count, in order", async () => {
+  const { container, unmount } = await renderCard(sectionTitleRowFixtures.fixedBottom);
+  const row = titleRow(container);
+  assert.equal(textOf(row), "ReferencesFixed at bottom2 entries");
+  const icons = [...row.querySelectorAll("svg")];
+  assert.ok(icons[0].classList.contains("lucide-lock"), "the first icon is not the lock");
+  assert.ok(icons[1].classList.contains("section-icon"), "the section icon doesn't follow the lock");
+  assert.ok(icons[1].compareDocumentPosition(row.querySelector("h2") as Node) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the icons are not before the heading");
+  for (const icon of icons) assert.equal(icon.getAttribute("aria-hidden"), "true");
+  await unmount();
+});
+
+test("a row fixed at the bottom has the eye and the switch, but no drag handle or up and down buttons", async () => {
+  const calls: boolean[] = [];
+  const { container, unmount } = await renderCard(sectionTitleRowFixtures.fixedBottom, { onToggleVisible: (next) => calls.push(next) });
+  const row = titleRow(container);
+  assert.equal(row.querySelector("svg.lucide-grip-vertical"), null, "the row has a drag handle");
+  assert.ok(row.querySelector("svg.lucide-eye"), "the row has no eye icon");
+  assert.deepEqual(
+    [...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+    ["Show References"],
+  );
+  const toggle = control(container, "Show References");
+  assert.equal(toggle.getAttribute("aria-checked"), "true");
+  await act(async () => toggle.click());
+  assert.deepEqual(calls, [false]);
+  await unmount();
+});
+
+test("a movable row has no lock or badge", async () => {
+  const { container, unmount } = await renderCard(sectionTitleRowFixtures.withCount);
+  const row = titleRow(container);
+  assert.equal(row.querySelector("svg.lucide-lock"), null, "the row has a lock");
+  assert.doesNotMatch(textOf(row), /Fixed/);
   await unmount();
 });

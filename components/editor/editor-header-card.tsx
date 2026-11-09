@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Lock, User } from "lucide-react";
+import { User } from "lucide-react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
@@ -20,13 +20,8 @@ export function HeaderEditorCard({
   return (
     <SectionCard
       title="Header"
-      badge="Fixed at top"
-      icons={
-        <>
-          <Lock aria-hidden="true" className="size-3 text-subtle" />
-          <User aria-hidden="true" className="size-4.5 text-accent" />
-        </>
-      }
+      fixed="top"
+      icon={<User aria-hidden="true" className="size-4.5 text-accent" />}
     >
       <TextField label="Full name" value={header.fullName} onChange={(value) => onFieldChange("fullName", value)} />
       <TextField label="Email" type="email" value={header.email} onChange={(value) => onFieldChange("email", value)} />

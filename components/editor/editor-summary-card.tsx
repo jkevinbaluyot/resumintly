@@ -7,7 +7,7 @@ export function SummaryEditorCard({ summary, onToggleVisible, onMoveSection }: S
   return (
     <SectionCard
       title="Summary"
-      icons={<AlignLeft aria-hidden="true" className="size-4.5 text-accent" />}
+      icon={<AlignLeft aria-hidden="true" className="size-4.5 text-accent" />}
       visible={summary.visible}
       onToggleVisible={onToggleVisible}
       onMoveSection={onMoveSection}

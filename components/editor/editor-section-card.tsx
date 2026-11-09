@@ -1,34 +1,46 @@
 import { useId, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Eye, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, GripVertical, Lock } from "lucide-react";
 import { moveButton } from "@/components/editor/editor-list-row";
 import { Switch } from "@/components/editor/editor-switch";
 import type { SectionTitleRowEvents } from "@/lib/editor-fixture";
 
 type SectionCardBaseProps = {
   title: string;
-  /** Icons shown before the title. */
-  icons: ReactNode;
-  /** A short note shown after the title, as a badge. */
-  badge?: string;
+  /** The section's icon, shown before the title. */
+  icon: ReactNode;
   /** How many items the section holds, shown at the right of the title row: "4 entries". */
   count?: string;
   children: ReactNode;
 };
 
-/** The Header's row: always shown and never moved, so it has no controls. */
-type StaticRowProps = { visible?: undefined; onToggleVisible?: undefined; onMoveSection?: undefined };
+/** The Header: fixed at the top and always shown, so its row has no controls. */
+type FixedTopRowProps = {
+  fixed: "top";
+  visible?: undefined;
+  onToggleVisible?: undefined;
+  onMoveSection?: undefined;
+};
 
 /** A section that can be hidden and moved: a drag handle, then up, down and the visibility switch. */
-type MovableRowProps = SectionTitleRowEvents & { visible: boolean };
+type MovableRowProps = SectionTitleRowEvents & { fixed?: undefined; visible: boolean };
 
-export type SectionCardProps = SectionCardBaseProps & (StaticRowProps | MovableRowProps);
+/** A section fixed at the bottom, as References: it can be hidden but not moved. */
+type FixedBottomRowProps = Pick<SectionTitleRowEvents, "onToggleVisible"> & {
+  fixed: "bottom";
+  visible: boolean;
+  onMoveSection?: undefined;
+};
+
+export type SectionCardProps = SectionCardBaseProps & (FixedTopRowProps | MovableRowProps | FixedBottomRowProps);
+
+const fixedBadges = { top: "Fixed at top", bottom: "Fixed at bottom" } as const;
 
 /** An editor section: its title row, then its content in a card. */
 export function SectionCard({
   title,
-  icons,
-  badge,
+  icon,
   count,
+  fixed,
   visible,
   onToggleVisible,
   onMoveSection,
@@ -38,13 +50,19 @@ export function SectionCard({
   return (
     <section aria-labelledby={headingId}>
       <div className="mb-2 flex h-6 items-center gap-2">
-        {/* Decorative until sections can be dragged: up and down move them for now. */}
-        {onMoveSection && <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />}
-        {icons}
+        {fixed ? (
+          <Lock aria-hidden="true" className="size-3 text-subtle" />
+        ) : (
+          // Decorative until sections can be dragged: up and down move them for now.
+          <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
+        )}
+        {icon}
         <h2 id={headingId} className="font-display text-lg">
           {title}
         </h2>
-        {badge && <p className="rounded-full border border-subtle/40 bg-surface px-2 text-xs leading-4 text-muted">{badge}</p>}
+        {fixed && (
+          <p className="rounded-full border border-subtle/40 bg-surface px-2 text-xs leading-4 text-muted">{fixedBadges[fixed]}</p>
+        )}
         {(count || onToggleVisible) && (
           <div className="ml-auto flex items-center gap-2">
             {count && <p className="text-xs leading-4 text-muted">{count}</p>}
