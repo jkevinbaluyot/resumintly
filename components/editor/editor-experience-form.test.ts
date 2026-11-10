@@ -195,3 +195,54 @@ test("typing in a bullet and its buttons call the bullet handlers with its index
   ]);
   await unmount();
 });
+
+test("the title row's up, down, collapse and remove buttons are named after the entry", async () => {
+  const { container, unmount } = await renderForm();
+  const row = container.querySelector("h3")?.parentElement;
+  assert.ok(row, "the entry has no title row");
+  const buttons = [...row.querySelectorAll("button")];
+  assert.deepEqual(
+    buttons.map((button) => button.getAttribute("aria-label")),
+    ["Move Northwind Labs up", "Move Northwind Labs down", "Collapse Northwind Labs", "Remove Northwind Labs"],
+  );
+  const [, , collapse, remove] = buttons;
+  assert.equal(collapse.getAttribute("aria-expanded"), "true");
+  assert.ok(collapse.querySelector("svg.lucide-chevron-up"), "Collapse has no up chevron");
+  assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
+  for (const button of buttons) assert.equal(button.type, "button");
+  await unmount();
+});
+
+test("every button in the form has a name, the bullets' named by their position", async () => {
+  const { container, unmount } = await renderForm();
+  assert.deepEqual(
+    [...container.querySelectorAll("li button")].map((button) => button.getAttribute("aria-label")),
+    [1, 2, 3].flatMap((n) => [`Move bullet ${n} up`, `Move bullet ${n} down`, `Remove bullet ${n}`]),
+  );
+  for (const button of container.querySelectorAll("button")) {
+    assert.ok(button.getAttribute("aria-label") || textOf(button), "a button has no name");
+  }
+  await unmount();
+});
+
+test("an entry with no company or title is named \"untitled entry\" by its buttons", async () => {
+  const { container, unmount } = await renderForm({ item: { ...experienceEntryFixtures.threeBullets, company: "", title: "" } });
+  await click(container, "Collapse untitled entry");
+  await click(container, "Remove untitled entry");
+  await unmount();
+});
+
+test("the title row's buttons call onMove, onCollapse and onRemove", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({
+    onMove: (direction) => calls.push(["move", direction]),
+    onCollapse: () => calls.push(["collapse"]),
+    onRemove: () => calls.push(["remove"]),
+  });
+  await click(container, "Move Northwind Labs up");
+  await click(container, "Move Northwind Labs down");
+  await click(container, "Collapse Northwind Labs");
+  await click(container, "Remove Northwind Labs");
+  assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
+  await unmount();
+});

@@ -1,8 +1,9 @@
 import { useId } from "react";
-import { GripVertical } from "lucide-react";
+import { ChevronUp, GripVertical, X } from "lucide-react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
+import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { TextField } from "@/components/editor/editor-text-field";
 import type { ExperienceEntryProps } from "@/lib/editor-fixture";
 
@@ -14,15 +15,39 @@ export function ExperienceEntryForm({
   onAddBullet,
   onRemoveBullet,
   onMoveBullet,
+  onCollapse,
+  onRemove,
+  onMove,
 }: ExperienceEntryProps) {
   const bulletsHeadingId = useId();
-  const name = item.company.trim() || item.title.trim();
+  const title = item.company.trim() || item.title.trim();
+  const name = title || "untitled entry";
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4">
       <div className="flex h-6 items-center gap-2">
         {/* Decorative until entries can be dragged: up and down move them for now. */}
         <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name || "Untitled entry"}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{title || "Untitled entry"}</h3>
+        <div className="ml-1 flex shrink-0 items-center gap-0.5">
+          <MoveButtons itemName={name} onMove={onMove} />
+          <button
+            type="button"
+            aria-label={`Collapse ${name}`}
+            aria-expanded="true"
+            onClick={onCollapse}
+            className="ml-1 inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"
+          >
+            <ChevronUp aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${name}`}
+            onClick={onRemove}
+            className="inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
       </div>
       <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
       <TextField label="Job title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
