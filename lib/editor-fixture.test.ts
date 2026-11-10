@@ -6,6 +6,7 @@ import {
   entryCount,
   entryListFixtures,
   experienceEditorFixture,
+  experienceEntryFixtures,
   experienceRows,
 } from "./editor-fixture.ts";
 import { exampleResume } from "./example-resume.ts";
@@ -77,4 +78,15 @@ test("the fixtures cover one row, four rows, a long school name and no rows", ()
 test("the cards' fixtures are the design's: shown, every row collapsed", () => {
   assert.deepEqual(educationEditorFixture, { visible: true, rows: entryListFixtures.oneRow });
   assert.deepEqual(experienceEditorFixture, { visible: true, rows: entryListFixtures.fourRows });
+});
+
+test("the expanded entry's fixtures cover three bullets, one empty bullet and a bullet with bold markers", () => {
+  const { threeBullets, emptyBullet, boldBullet } = experienceEntryFixtures;
+  assert.deepEqual(threeBullets, exampleResume.experience.items[0]);
+  assert.equal(threeBullets.bullets.length, 3);
+  assert.deepEqual(emptyBullet.bullets, [""]);
+  assert.deepEqual(boldBullet.bullets, ["Cut dashboard load time by **38%** through code-splitting and image optimisation"]);
+  for (const item of [emptyBullet, boldBullet]) {
+    assert.deepEqual({ ...item, bullets: [] }, { ...threeBullets, bullets: [] }, "a variant changes more than its bullets");
+  }
 });
