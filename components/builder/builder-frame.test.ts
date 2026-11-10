@@ -185,6 +185,9 @@ test("the Editor pane's inputs show the design's values: the Header card, then N
     "Senior Frontend Engineer",
     "Manila, Philippines",
     "Mar 2022 – Present",
+    "Led the migration of a 40-screen design system to React 19 and TypeScript",
+    "Cut dashboard load time by **38%** through code-splitting and image optimisation",
+    "Mentored four engineers and introduced weekly accessibility reviews",
   ]);
   await unmount();
 });
@@ -478,7 +481,7 @@ test("the Education and Experience cards show the design's entries, Northwind La
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
-  assert.deepEqual(addButtons, ["Add link", "Add education", "Add experience"]);
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience"]);
   await unmount();
 });
 

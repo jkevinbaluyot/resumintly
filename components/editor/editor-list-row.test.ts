@@ -67,3 +67,20 @@ test("the row shows a decorative drag handle, then its content, then up, down an
   assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
   await unmount();
 });
+
+test("a row that highlights focus tints itself while its input has focus", async () => {
+  const { container, unmount } = await renderRow({ highlightFocus: true });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  // jsdom applies no styles, so the focus tint is checked by its classes.
+  for (const name of ["flex", "items-center", "gap-2", "rounded-xl", "has-[input:focus]:bg-border/60"]) {
+    assert.ok(row.classList.contains(name), `the row has no ${name} class: ${row.className}`);
+  }
+  await unmount();
+});
+
+test("by default a row has no focus tint", async () => {
+  const { container, unmount } = await renderRow();
+  assert.equal(container.querySelector("li")?.className, "flex items-center gap-2");
+  await unmount();
+});

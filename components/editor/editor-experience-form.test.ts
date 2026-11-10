@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import { experienceEntryFixtures, type ExperienceEntryProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
@@ -106,5 +106,92 @@ test("the Dates hint reads \"e.g. Mon YYYY – Mon YYYY\" and describes the Date
   for (const name of ["Company", "Job title", "Location"]) {
     assert.equal(fieldInput(container, name).getAttribute("aria-describedby"), null, `${name} has a hint`);
   }
+  await unmount();
+});
+
+// The bullet rows' inputs, in order.
+const bulletInputs = (container: HTMLElement) =>
+  [...container.querySelectorAll('li input[aria-label^="Bullet "]')].filter((input) => input instanceof window.HTMLInputElement);
+
+// Clicks the button whose accessible name (or text) is `label`.
+const click = async (container: HTMLElement, label: string) => {
+  const button = [...container.querySelectorAll("button")].find(
+    (candidate) => (candidate.getAttribute("aria-label") ?? textOf(candidate)) === label,
+  );
+  assert.ok(button, `no "${label}" button`);
+  await act(async () => button.click());
+};
+
+test("the Bullets group lists the three bullets in order, as typed, then \"Add bullet\"", async () => {
+  const { container, unmount } = await renderForm();
+  const group = container.querySelector('[role="group"]');
+  assert.ok(group, "the form has no Bullets group");
+  const headingId = group.getAttribute("aria-labelledby");
+  assert.ok(headingId, "the Bullets group has no label");
+  assert.equal(textOf(document.getElementById(headingId)), "Bullets");
+  assert.deepEqual(
+    bulletInputs(container).map((input) => [input.getAttribute("aria-label"), input.value]),
+    [
+      ["Bullet 1", "Led the migration of a 40-screen design system to React 19 and TypeScript"],
+      ["Bullet 2", "Cut dashboard load time by **38%** through code-splitting and image optimisation"],
+      ["Bullet 3", "Mentored four engineers and introduced weekly accessibility reviews"],
+    ],
+  );
+  assert.equal(textOf([...group.querySelectorAll("button")].at(-1) ?? null), "Add bullet");
+  await unmount();
+});
+
+test("each bullet row has a drag handle, up, down and remove, and tints itself while its input has focus", async () => {
+  const { container, unmount } = await renderForm();
+  const rows = [...container.querySelectorAll("li")];
+  assert.equal(rows.length, 3);
+  rows.forEach((row, index) => {
+    const handle = row.querySelector("svg.lucide-grip-vertical");
+    assert.ok(handle, `bullet ${index + 1} has no drag handle`);
+    assert.equal(handle.getAttribute("aria-hidden"), "true");
+    assert.equal(row.querySelectorAll("button").length, 3, `bullet ${index + 1} hasn't up, down and remove`);
+    assert.ok(row.classList.contains("has-[input:focus]:bg-border/60"), `bullet ${index + 1} has no focus tint`);
+    const input = row.querySelector("input");
+    assert.ok(input, `bullet ${index + 1} has no input`);
+    // The accent ring of every editor input, shown while it has focus; jsdom applies no styles.
+    assert.ok(input.classList.contains("focus-visible:outline-accent"), `bullet ${index + 1} has no focus ring`);
+    assert.ok(input.classList.contains("text-ellipsis"), `bullet ${index + 1} doesn't truncate`);
+  });
+  await unmount();
+});
+
+test("an empty bullet shows an empty input, and **bold** markers show as typed", async () => {
+  const empty = await renderForm({ item: experienceEntryFixtures.emptyBullet });
+  assert.deepEqual(bulletInputs(empty.container).map((input) => input.value), [""]);
+  await empty.unmount();
+  const bold = await renderForm({ item: experienceEntryFixtures.boldBullet });
+  assert.deepEqual(
+    bulletInputs(bold.container).map((input) => input.value),
+    ["Cut dashboard load time by **38%** through code-splitting and image optimisation"],
+  );
+  assert.equal(bold.container.querySelector("li strong"), null, "the bold markers are rendered as bold");
+  await bold.unmount();
+});
+
+test("typing in a bullet and its buttons call the bullet handlers with its index", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({
+    onBulletChange: (index, text) => calls.push(["change", index, text]),
+    onAddBullet: () => calls.push(["add"]),
+    onRemoveBullet: (index) => calls.push(["remove", index]),
+    onMoveBullet: (index, direction) => calls.push(["move", index, direction]),
+  });
+  await typeInto(bulletInputs(container)[1], "Cut it");
+  await click(container, "Move bullet 1 down");
+  await click(container, "Move bullet 3 up");
+  await click(container, "Remove bullet 2");
+  await click(container, "Add bullet");
+  assert.deepEqual(calls, [
+    ["change", 1, "Cut it"],
+    ["move", 0, "down"],
+    ["move", 2, "up"],
+    ["remove", 1],
+    ["add"],
+  ]);
   await unmount();
 });
