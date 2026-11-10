@@ -15,7 +15,12 @@ export function ExperienceEntryForm({ item, onFieldChange }: ExperienceEntryProp
       <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
       <TextField label="Job title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
       <TextField label="Location" value={item.location} onChange={(value) => onFieldChange("location", value)} />
-      <TextField label="Dates" value={item.dates} onChange={(value) => onFieldChange("dates", value)} />
+      <TextField
+        label="Dates"
+        hint="e.g. Mon YYYY – Mon YYYY"
+        value={item.dates}
+        onChange={(value) => onFieldChange("dates", value)}
+      />
     </div>
   );
 }

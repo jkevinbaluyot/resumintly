@@ -96,3 +96,15 @@ test("a blank company names the entry by its job title, then as an untitled entr
   assert.equal(textOf(second.container.querySelector("h3")), "Untitled entry");
   await second.unmount();
 });
+
+test("the Dates hint reads \"e.g. Mon YYYY – Mon YYYY\" and describes the Dates input", async () => {
+  const { container, unmount } = await renderForm();
+  const dates = fieldInput(container, "Dates");
+  const hintId = dates.getAttribute("aria-describedby");
+  assert.ok(hintId, "the Dates input has no description");
+  assert.equal(textOf(document.getElementById(hintId)), "e.g. Mon YYYY \u2013 Mon YYYY");
+  for (const name of ["Company", "Job title", "Location"]) {
+    assert.equal(fieldInput(container, name).getAttribute("aria-describedby"), null, `${name} has a hint`);
+  }
+  await unmount();
+});
