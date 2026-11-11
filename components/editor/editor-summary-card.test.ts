@@ -134,3 +134,16 @@ test("typing in the field calls onSummaryChange with the new text", async () => 
   assert.deepEqual(calls, ["Designer turned engineer."]);
   await unmount();
 });
+
+// jsdom lays nothing out, so the field's classes are the only check of how it is sized.
+test("the field keeps the design's single row, and grows to show several wrapped lines only while it has focus", async () => {
+  const { container, unmount } = await renderCard(summaryEditorLongFixture);
+  const classes = [...summaryField(container).classList];
+  for (const name of ["h-9", "overflow-hidden", "whitespace-nowrap"]) assert.ok(classes.includes(name), `the field at rest has no ${name}`);
+  for (const name of ["focus:h-auto", "focus:min-h-9", "focus:field-sizing-content", "focus:whitespace-pre-wrap", "focus:overflow-y-auto"]) {
+    assert.ok(classes.includes(name), `the focused field has no ${name}`);
+  }
+  assert.ok(classes.some((name) => name.startsWith("focus:max-h-")), "the focused field's height isn't capped");
+  assert.ok(classes.every((name) => !/^(field-sizing|max-h-|min-h-|h-auto)/.test(name)), "the field grows without focus");
+  await unmount();
+});

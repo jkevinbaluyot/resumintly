@@ -10,7 +10,7 @@ import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
-import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto, typeIntoTextArea } from "../test-dom.ts";
 
 const componentsDir = join(import.meta.dirname, "..");
 const templateDir = join(componentsDir, "harvard-template");
@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -482,6 +482,109 @@ test("the Education and Experience cards show the design's entries, Northwind La
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
   assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience"]);
+  await unmount();
+});
+
+test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
+  const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
+    summary: ResumeState["resume"]["summary"];
+    onToggleVisible: () => void;
+    onMoveSection: () => void;
+    onSummaryChange: () => void;
+  }>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const wired = [...(editor?.querySelectorAll("section") ?? [])].find((card) => textOf(card.querySelector("h2")) === "Summary");
+  assert.ok(wired, "the Editor pane has no Summary card");
+  const summary = resume()?.summary;
+  assert.ok(summary, "the store has no summary");
+  const noop = () => {};
+  const alone = await render(createElement(SummaryEditorCard, { summary, onToggleVisible: noop, onMoveSection: noop, onSummaryChange: noop }));
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  await alone.unmount();
+  await unmount();
+});
+
+test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+  assert.ok(label, 'the Editor pane has no "Summary" label');
+  const field = label.control;
+  assert.ok(field instanceof window.HTMLTextAreaElement, `the "Summary" label isn't tied to a textarea`);
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+
+  await typeIntoTextArea(field, "**Led** a *team*");
+  await settle();
+  assert.equal(resume()?.summary.text, "**Led** a *team*", "the typed summary wasn't stored");
+  assert.equal(field.value, "**Led** a *team*", "the field didn't show the typed summary");
+  assert.ok(
+    [...preview.querySelectorAll("strong")].some((element) => textOf(element) === "Led"),
+    "the preview didn't show **Led** in bold",
+  );
+  assert.ok(
+    [...preview.querySelectorAll("em")].some((element) => textOf(element) === "team"),
+    "the preview didn't show *team* in italics",
+  );
+  assert.doesNotMatch(textOf(preview), /\*\*Led\*\*/, "the preview showed the Markdown's asterisks");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = ResumeSchema.safeParse(savedResume());
+  assert.ok(saved.success, "nothing valid was saved");
+  assert.equal(saved.data.summary.text, "**Led** a *team*", "the typed summary wasn't autosaved");
+  await unmount();
+});
+
+test("emptying the Summary field, or leaving only spaces in it, hides the Summary section in the preview", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+  assert.ok(label, 'the Editor pane has no "Summary" label');
+  const field = label.control;
+  assert.ok(field instanceof window.HTMLTextAreaElement, `the "Summary" label isn't tied to a textarea`);
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const previewHeadings = () => [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+  assert.ok(previewHeadings().includes("Summary"), "the preview didn't show the example's Summary section");
+
+  await typeIntoTextArea(field, "");
+  await settle();
+  assert.ok(!previewHeadings().includes("Summary"), "the preview still showed the Summary section with an empty summary");
+
+  await typeIntoTextArea(field, "   ");
+  await settle();
+  assert.ok(!previewHeadings().includes("Summary"), "the preview showed the Summary section with a summary of only spaces");
+
+  await typeIntoTextArea(field, "Led a team");
+  await settle();
+  assert.ok(previewHeadings().includes("Summary"), "the preview didn't show the Summary section again once text was typed");
+  await unmount();
+});
+
+test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
+  const summaryField = (container: HTMLElement) => {
+    const editor = container.querySelector('section[aria-label="Editor"]');
+    assert.ok(editor, "the frame has no Editor pane");
+    const label = [...editor.querySelectorAll("label")].find((candidate) => textOf(candidate) === "Summary");
+    assert.ok(label, 'the Editor pane has no "Summary" label');
+    const field = label.control;
+    assert.ok(field instanceof window.HTMLTextAreaElement, `the "Summary" label isn't tied to a textarea`);
+    return field;
+  };
+  const typed = "**Led** a *team* of five.\nShipped the builder.";
+
+  const first = await renderFrame();
+  await typeIntoTextArea(summaryField(first.container), typed);
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, unmount } = await renderFrame();
+  assert.equal(summaryField(container).value, typed, "the Summary field didn't show the saved summary after a reload");
   await unmount();
 });
 
