@@ -1,5 +1,5 @@
 import { exampleResume } from "./example-resume.ts";
-import type { HeaderLink, Resume } from "./resume-schema.ts";
+import type { EducationItem, ExperienceItem, HeaderLink, Resume } from "./resume-schema.ts";
 
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
@@ -88,4 +88,77 @@ export const summaryEditorFixture: Resume["summary"] = exampleResume.summary;
 export const summaryEditorLongFixture: Resume["summary"] = {
   ...summaryEditorFixture,
   text: `${summaryEditorFixture.text} Led the migration of a 40-screen design system to React 19 and TypeScript, cut dashboard load time by **38%** through code-splitting, and introduced weekly accessibility reviews across [three product teams](example.com/teams).`,
+};
+
+/** A collapsed row of an entry list (Education, Experience, References). */
+export type EntryRow = {
+  id: string;
+  /** The row's main text: the school, or "company · title". */
+  primary: string;
+  /** The right-aligned text: the dates, or the role for references. */
+  secondary: string;
+  /** What the row's buttons call it, such as "Brightline Studio · Software Engineer" in "Expand Brightline Studio · Software Engineer". */
+  name: string;
+};
+
+/** What an entry list reports. Rows are named by id, as their positions change. */
+export type EntryListEvents = {
+  onExpand: (id: string) => void;
+  onMove: (id: string, direction: MoveDirection) => void;
+  onAdd: () => void;
+};
+
+/** The data an entry list's card shows: whether its section is shown, and its rows. */
+export type EntrySectionData = {
+  visible: boolean;
+  rows: EntryRow[];
+  /** The row shown expanded, as `expandedSlot`, instead of collapsed. */
+  expandedId?: string;
+};
+
+/** The count shown in an entry list's title row: "1 entry", "4 entries". */
+export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count} entries`);
+
+/** Education rows: the school, then the dates. */
+export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
+  items.map(({ id, school, dates }) => ({ id, primary: school.trim(), secondary: dates, name: school.trim() }));
+
+/** Experience rows: "company · title" (whichever is set), then the dates. Named by the same text, so two roles at one company differ. */
+export const experienceRows = (items: readonly ExperienceItem[]): EntryRow[] =>
+  items.map(({ id, company, title, dates }) => {
+    const text = [company, title]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" · ");
+    return { id, primary: text, secondary: dates, name: text };
+  });
+
+/** Dummy rows until the entry lists are wired to the resume store: one per variant. */
+export const entryListFixtures = {
+  /** The design's Education list. */
+  oneRow: educationRows(exampleResume.education.items),
+  /** The design's Experience list. */
+  fourRows: experienceRows(exampleResume.experience.items),
+  /** A school name far wider than its row, which truncates it. */
+  longName: educationRows([
+    {
+      ...exampleResume.education.items[0],
+      id: "education-long",
+      school: "Polytechnic University of the Philippines College of Computer and Information Sciences, Sta. Mesa Campus",
+    },
+  ]),
+  /** No rows yet: only the add button. */
+  empty: [],
+} satisfies Record<string, EntryRow[]>;
+
+/** Dummy data for the Education card until it is wired to the resume store. As in the design. */
+export const educationEditorFixture: EntrySectionData = {
+  visible: exampleResume.education.visible,
+  rows: entryListFixtures.oneRow,
+};
+
+/** Dummy data for the Experience card until it is wired to the resume store. As in the design, all collapsed. */
+export const experienceEditorFixture: EntrySectionData = {
+  visible: exampleResume.experience.visible,
+  rows: entryListFixtures.fourRows,
 };

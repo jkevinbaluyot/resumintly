@@ -433,19 +433,42 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
-test("the Editor pane shows the Summary card after the Header card, with the design's summary", async () => {
+test("the Editor pane shows the Header, Summary, Education and Experience cards, in order", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Summary"],
+    ["Header", "Summary", "Education", "Experience"],
   );
   const switches = [...editor.querySelectorAll('[role="switch"]')];
   assert.deepEqual(
     switches.map((control) => [control.getAttribute("aria-label"), control.getAttribute("aria-checked")]),
-    [["Show Summary", "true"]],
+    [
+      ["Show Summary", "true"],
+      ["Show Education", "true"],
+      ["Show Experience", "true"],
+    ],
   );
+  await unmount();
+});
+
+test("the Education and Experience cards show the design's entries, all collapsed", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.deepEqual(
+    [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
+    [
+      "Expand University of the Philippines Diliman",
+      "Expand Northwind Labs · Senior Frontend Engineer",
+      "Expand Brightline Studio · Software Engineer",
+      "Expand Kalye Digital · Junior Web Developer",
+      "Expand Freelance · Web Developer",
+    ],
+  );
+  const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add experience"]);
   await unmount();
 });
 
