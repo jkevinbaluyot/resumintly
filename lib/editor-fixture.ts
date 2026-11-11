@@ -98,7 +98,7 @@ export type EntryRow = {
   primary: string;
   /** The right-aligned text: the dates, or the role for references. */
   secondary: string;
-  /** What the row's buttons call it, such as "Brightline Studio" in "Expand Brightline Studio". */
+  /** What the row's buttons call it, such as "Brightline Studio · Software Engineer" in "Expand Brightline Studio · Software Engineer". */
   name: string;
 };
 
@@ -130,19 +130,17 @@ export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count
 
 /** Education rows: the school, then the dates. */
 export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
-  items.map(({ id, school, dates }) => ({ id, primary: school, secondary: dates, name: school }));
+  items.map(({ id, school, dates }) => ({ id, primary: school.trim(), secondary: dates, name: school.trim() }));
 
-/** Experience rows: "company · title" (whichever is set), then the dates. */
+/** Experience rows: "company · title" (whichever is set), then the dates. Named by the same text, so two roles at one company differ. */
 export const experienceRows = (items: readonly ExperienceItem[]): EntryRow[] =>
-  items.map(({ id, company, title, dates }) => ({
-    id,
-    primary: [company, title]
+  items.map(({ id, company, title, dates }) => {
+    const text = [company, title]
       .map((part) => part.trim())
       .filter(Boolean)
-      .join(" · "),
-    secondary: dates,
-    name: company,
-  }));
+      .join(" · ");
+    return { id, primary: text, secondary: dates, name: text };
+  });
 
 /** Dummy rows until the entry lists are wired to the resume store: one per variant. */
 export const entryListFixtures = {

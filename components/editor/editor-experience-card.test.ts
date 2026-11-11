@@ -56,7 +56,7 @@ test("the card shows the design's four rows, all collapsed, then \"Add experienc
   );
   assert.deepEqual(
     [...container.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
-    ["Expand Northwind Labs", "Expand Brightline Studio", "Expand Kalye Digital", "Expand Freelance"],
+    ["Expand Northwind Labs · Senior Frontend Engineer", "Expand Brightline Studio · Software Engineer", "Expand Kalye Digital · Junior Web Developer", "Expand Freelance · Web Developer"],
   );
   assert.equal(textOf([...container.querySelectorAll("button")].at(-1) ?? null), "Add experience");
   assert.equal(container.querySelector("input"), null, "the collapsed card has an input");
@@ -77,9 +77,9 @@ test("a row's buttons and the add button call their handlers with the row's id",
     assert.ok(button, `no "${label}" button`);
     await act(async () => button.click());
   };
-  await click("Expand Brightline Studio");
-  await click("Move Kalye Digital up");
-  await click("Move Freelance down");
+  await click("Expand Brightline Studio · Software Engineer");
+  await click("Move Kalye Digital · Junior Web Developer up");
+  await click("Move Freelance · Web Developer down");
   await click("Add experience");
   assert.deepEqual(calls, [
     ["expand", "experience-brightline"],

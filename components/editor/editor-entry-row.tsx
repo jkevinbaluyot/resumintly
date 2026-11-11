@@ -16,9 +16,13 @@ export function EntryListRow({ row, onExpand, onMove }: EntryListRowProps) {
       {/* Decorative until entries can be dragged: up and down move them for now. */}
       <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
       {/* Truncates before the dates do, which stay whole; the title shows the full text on hover. */}
-      <span title={row.primary} className="min-w-0 flex-1 truncate text-sm text-foreground">
-        {row.primary}
-      </span>
+      {row.primary ? (
+        <span title={row.primary} className="min-w-0 flex-1 truncate text-sm text-foreground">
+          {row.primary}
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-sm text-muted italic">Untitled entry</span>
+      )}
       <span className="shrink-0 text-xs text-muted">{row.secondary}</span>
       <div className="ml-1 flex shrink-0 items-center gap-0.5">
         <MoveButtons itemName={name} onMove={onMove} />

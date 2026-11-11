@@ -21,26 +21,43 @@ test("education rows show the school, then the dates, and are named by the schoo
   ]);
 });
 
-test("experience rows show company · title, then the dates, and are named by the company", () => {
+test("experience rows show company · title, then the dates, and are named by that text", () => {
   assert.deepEqual(
     experienceRows(exampleResume.experience.items).map(({ primary, secondary, name }) => [primary, secondary, name]),
     [
-      ["Northwind Labs · Senior Frontend Engineer", "Mar 2022 – Present", "Northwind Labs"],
-      ["Brightline Studio · Software Engineer", "Jun 2019 – Feb 2022", "Brightline Studio"],
-      ["Kalye Digital · Junior Web Developer", "Jul 2018 – May 2019", "Kalye Digital"],
-      ["Freelance · Web Developer", "Jan 2017 – Jun 2018", "Freelance"],
+      ["Northwind Labs · Senior Frontend Engineer", "Mar 2022 – Present", "Northwind Labs · Senior Frontend Engineer"],
+      ["Brightline Studio · Software Engineer", "Jun 2019 – Feb 2022", "Brightline Studio · Software Engineer"],
+      ["Kalye Digital · Junior Web Developer", "Jul 2018 – May 2019", "Kalye Digital · Junior Web Developer"],
+      ["Freelance · Web Developer", "Jan 2017 – Jun 2018", "Freelance · Web Developer"],
     ],
   );
 });
 
-test("an experience row with a blank company or title shows only what is set", () => {
+test("an experience row with a blank company or title shows and is named by only what is set", () => {
   const [item] = exampleResume.experience.items;
   assert.deepEqual(
     experienceRows([
       { ...item, company: "", title: "Intern" },
       { ...item, company: "Acme", title: " " },
-    ]).map((row) => row.primary),
-    ["Intern", "Acme"],
+    ]).map(({ primary, name }) => [primary, name]),
+    [
+      ["Intern", "Intern"],
+      ["Acme", "Acme"],
+    ],
+  );
+});
+
+test("education rows trim the school, as experience rows trim theirs", () => {
+  const [item] = exampleResume.education.items;
+  assert.deepEqual(
+    educationRows([
+      { ...item, school: "  UP Diliman " },
+      { ...item, school: "  " },
+    ]).map(({ primary, name }) => [primary, name]),
+    [
+      ["UP Diliman", "UP Diliman"],
+      ["", ""],
+    ],
   );
 });
 

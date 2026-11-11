@@ -461,10 +461,10 @@ test("the Education and Experience cards show the design's entries, all collapse
     [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
     [
       "Expand University of the Philippines Diliman",
-      "Expand Northwind Labs",
-      "Expand Brightline Studio",
-      "Expand Kalye Digital",
-      "Expand Freelance",
+      "Expand Northwind Labs · Senior Frontend Engineer",
+      "Expand Brightline Studio · Software Engineer",
+      "Expand Kalye Digital · Junior Web Developer",
+      "Expand Freelance · Web Developer",
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));

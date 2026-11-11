@@ -7,7 +7,7 @@ export type EntryListProps = EntryListEvents & {
   rows: EntryRow[];
   /** The add button's text, such as "Add education". */
   addLabel: string;
-  /** The row shown expanded, as `expandedSlot`, instead of collapsed. */
+  /** The row shown expanded, as `expandedSlot`, instead of collapsed. Without a slot it stays collapsed. */
   expandedId?: string;
   /** The expanded row's form. */
   expandedSlot?: ReactNode;
@@ -20,7 +20,7 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, 
       {rows.length > 0 && (
         <ul className="flex flex-col gap-2">
           {rows.map((row) =>
-            row.id === expandedId ? (
+            row.id === expandedId && expandedSlot != null ? (
               <li key={row.id}>{expandedSlot}</li>
             ) : (
               <EntryListRow

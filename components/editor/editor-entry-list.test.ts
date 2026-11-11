@@ -80,8 +80,16 @@ test("the row whose id is expandedId shows the expanded slot instead", async () 
   assert.equal(rows.length, 4);
   assert.ok(rows[1].querySelector('form[aria-label="Brightline form"]'), "the expanded row doesn't show the slot");
   assert.equal(textOf(rows[1]), "");
-  assert.equal(container.querySelector('[aria-label="Expand Brightline Studio"]'), null, "the expanded row still shows collapsed");
-  assert.ok(container.querySelector('[aria-label="Expand Northwind Labs"]'), "another row didn't stay collapsed");
+  assert.equal(container.querySelector('[aria-label="Expand Brightline Studio · Software Engineer"]'), null, "the expanded row still shows collapsed");
+  assert.ok(container.querySelector('[aria-label="Expand Northwind Labs · Senior Frontend Engineer"]'), "another row didn't stay collapsed");
+  await unmount();
+});
+
+test("an expandedId with no slot leaves its row collapsed, not empty", async () => {
+  const { container, unmount } = await renderList({ expandedId: "experience-brightline" });
+  const rows = [...container.querySelectorAll("li")];
+  assert.equal(rows.length, 4);
+  assert.ok(rows[1].querySelector('[aria-label="Expand Brightline Studio · Software Engineer"]'), "the row without a slot isn't collapsed");
   await unmount();
 });
 

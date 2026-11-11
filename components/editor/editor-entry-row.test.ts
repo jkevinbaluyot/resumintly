@@ -39,12 +39,12 @@ test("the row shows a decorative drag handle, the primary text, then the dates",
   await unmount();
 });
 
-test("the row ends with up, down and the expand chevron, named by the company", async () => {
+test("the row ends with up, down and the expand chevron, named by its text", async () => {
   const { container, unmount } = await renderRow();
   const buttons = [...rowOf(container).querySelectorAll("button")];
   assert.deepEqual(
     buttons.map((button) => button.getAttribute("aria-label")),
-    ["Move Brightline Studio up", "Move Brightline Studio down", "Expand Brightline Studio"],
+    ["Move Brightline Studio · Software Engineer up", "Move Brightline Studio · Software Engineer down", "Expand Brightline Studio · Software Engineer"],
   );
   assert.equal(buttons[2].getAttribute("aria-expanded"), "false");
   assert.ok(buttons[2].querySelector("svg.lucide-chevron-down"), "the expand button has no chevron");
@@ -80,5 +80,13 @@ test("a long primary text truncates with an ellipsis, keeps its full text on hov
 test("a row with no name is called an untitled entry", async () => {
   const { container, unmount } = await renderRow({ id: "blank", primary: "", secondary: "", name: " " });
   assert.equal(rowOf(container).querySelectorAll("button")[2].getAttribute("aria-label"), "Expand untitled entry");
+  await unmount();
+});
+
+test("a row with no text shows \"Untitled entry\", so it can be told apart on screen", async () => {
+  const { container, unmount } = await renderRow({ id: "blank", primary: "", secondary: "", name: "" });
+  const [primary] = [...rowOf(container).querySelectorAll("span")];
+  assert.equal(textOf(primary), "Untitled entry");
+  assert.ok(primary.classList.contains("text-muted"), "the placeholder looks like real text");
   await unmount();
 });
