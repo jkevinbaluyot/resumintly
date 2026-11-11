@@ -1,7 +1,7 @@
 import { Briefcase } from "lucide-react";
-import { EntryList } from "@/components/editor/editor-entry-list";
+import { EntryList, type EntrySectionEditorProps } from "@/components/editor/editor-entry-list";
 import { SectionCard } from "@/components/editor/editor-section-card";
-import { entryCount, type EntrySectionEditorProps } from "@/lib/editor-fixture";
+import { entryCount } from "@/lib/editor-fixture";
 
 /** The Experience card of the editor: a row per job, collapsed unless expanded, then "Add experience". */
 export function ExperienceEditorCard({

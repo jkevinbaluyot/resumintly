@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EntryListRow } from "@/components/editor/editor-entry-row";
-import type { EntryListEvents, EntryRow } from "@/lib/editor-fixture";
+import type { EntryListEvents, EntryRow, EntrySectionData, SectionTitleRowEvents } from "@/lib/editor-fixture";
 
 export type EntryListProps = EntryListEvents & {
   rows: EntryRow[];
@@ -12,6 +12,14 @@ export type EntryListProps = EntryListEvents & {
   /** The expanded row's form. */
   expandedSlot?: ReactNode;
 };
+
+/** The data an Education or Experience card shows, and what it reports. */
+export type EntrySectionEditorProps = SectionTitleRowEvents &
+  EntryListEvents &
+  EntrySectionData & {
+    /** The expanded row's form, shown in place of the row whose id is `expandedId`. */
+    expandedSlot?: ReactNode;
+  };
 
 /** The rows of an entry section, collapsed except the expanded one, then its add button. */
 export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, onMove, onAdd }: EntryListProps) {

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { exampleResume } from "./example-resume.ts";
 import type { EducationItem, ExperienceItem, HeaderLink, Resume } from "./resume-schema.ts";
 
@@ -116,14 +115,6 @@ export type EntrySectionData = {
   /** The row shown expanded, as `expandedSlot`, instead of collapsed. */
   expandedId?: string;
 };
-
-/** The data an Education or Experience card shows, and what it reports. */
-export type EntrySectionEditorProps = SectionTitleRowEvents &
-  EntryListEvents &
-  EntrySectionData & {
-    /** The expanded row's form, shown in place of the row whose id is `expandedId`. */
-    expandedSlot?: ReactNode;
-  };
 
 /** The count shown in an entry list's title row: "1 entry", "4 entries". */
 export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count} entries`);

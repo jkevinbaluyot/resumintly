@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { educationEditorFixture, entryListFixtures, type EntrySectionEditorProps } from "../../lib/editor-fixture.ts";
+import { educationEditorFixture, entryListFixtures } from "../../lib/editor-fixture.ts";
+import type { EntrySectionEditorProps } from "./editor-entry-list.tsx";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const modules = await loadComponents(
