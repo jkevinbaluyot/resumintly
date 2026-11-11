@@ -162,3 +162,36 @@ export const experienceEditorFixture: EntrySectionData = {
   visible: exampleResume.experience.visible,
   rows: entryListFixtures.fourRows,
 };
+
+/** An expanded experience entry's field that holds plain text. */
+export type ExperienceEditorField = Exclude<keyof ExperienceItem, "id" | "bullets">;
+
+/** What an expanded experience entry reports. Bullets have no ids, so they are named by position. */
+export type ExperienceEntryEvents = {
+  onFieldChange: (field: ExperienceEditorField, value: string) => void;
+  onBulletChange: (index: number, text: string) => void;
+  onAddBullet: () => void;
+  onRemoveBullet: (index: number) => void;
+  onMoveBullet: (index: number, direction: MoveDirection) => void;
+  onCollapse: () => void;
+  onRemove: () => void;
+};
+
+/** The data an expanded experience entry shows, and what it reports. */
+export type ExperienceEntryProps = ExperienceEntryEvents & {
+  item: ExperienceItem;
+  /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
+  onMove: (direction: MoveDirection) => void;
+};
+
+const [northwind] = exampleResume.experience.items;
+
+/** Dummy entries for the expanded experience form until it is wired to the resume store: one per variant. */
+export const experienceEntryFixtures = {
+  /** The design's Northwind Labs entry, whose second bullet has **bold** markers. */
+  threeBullets: northwind,
+  /** A single bullet, not typed yet. */
+  emptyBullet: { ...northwind, bullets: [""] },
+  /** A bullet whose **bold** markers show as typed, not as bold text. */
+  boldBullet: { ...northwind, bullets: [northwind.bullets[1]] },
+} satisfies Record<string, ExperienceItem>;

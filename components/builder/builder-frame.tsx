@@ -14,6 +14,7 @@ import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
+import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
 import { SummaryEditorCard } from "@/components/editor/editor-summary-card";
 import {
   useResumeStorage,
@@ -25,7 +26,12 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { educationEditorFixture, experienceEditorFixture, summaryEditorFixture } from "@/lib/editor-fixture";
+import {
+  educationEditorFixture,
+  experienceEditorFixture,
+  experienceEntryFixtures,
+  summaryEditorFixture,
+} from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -419,8 +425,23 @@ export function BuilderFrame() {
               onMove={noop}
               onAdd={noop}
             />
+            {/* Northwind Labs expanded, as in the design. */}
             <ExperienceEditorCard
               {...experienceEditorFixture}
+              expandedId={experienceEntryFixtures.threeBullets.id}
+              expandedSlot={
+                <ExperienceEntryForm
+                  item={experienceEntryFixtures.threeBullets}
+                  onFieldChange={noop}
+                  onBulletChange={noop}
+                  onAddBullet={noop}
+                  onRemoveBullet={noop}
+                  onMoveBullet={noop}
+                  onCollapse={noop}
+                  onRemove={noop}
+                  onMove={noop}
+                />
+              }
               onToggleVisible={noop}
               onMoveSection={noop}
               onExpand={noop}
