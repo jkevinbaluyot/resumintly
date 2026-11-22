@@ -1,10 +1,10 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import { skillsEditorFixtures, type SkillsEditorProps } from "../../lib/editor-fixture.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
   readdirSync(import.meta.dirname)
@@ -140,6 +140,117 @@ test("a category with no skills still ends with \"+ Add\"; the card ends with \"
   assert.deepEqual(chips(empty).map((chip) => textOf(chip)), ["Add"]);
   assert.equal(textOf([...container.querySelectorAll("button")].at(-1) ?? null), "Add category");
   await unmount();
+});
+
+// The accessible name of every button or input in a category, in order.
+const controlNames = (category: Element) =>
+  [...category.querySelectorAll("button, input")].map((control) => control.getAttribute("aria-label"));
+
+test("a category's controls are named by its label, and its chips' by their skill", async () => {
+  const { container, unmount } = await renderCard();
+  assert.deepEqual(controlNames(categories(container)[0]), [
+    "Category 1 label",
+    "Move Languages up",
+    "Move Languages down",
+    "Remove category Languages",
+    "Languages skill 1",
+    "Remove skill TypeScript",
+    "Languages skill 2",
+    "Remove skill JavaScript",
+    "Languages skill 3",
+    "Remove skill Python",
+    "Languages skill 4",
+    "Remove skill SQL",
+    "Add skill to Languages",
+  ]);
+  const tools = controlNames(categories(container)[2]);
+  assert.equal(tools[0], "Category 3 label");
+  assert.ok(tools.includes("Remove category Tools"), "no \"Remove category Tools\"");
+  assert.ok(tools.includes("Remove skill AWS"), "no \"Remove skill AWS\"");
+  await unmount();
+});
+
+test("a blank label or skill is named \"untitled category\" or \"untitled skill\"", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [{ id: "skills-blank", label: "  ", items: [" "] }],
+  });
+  assert.deepEqual(controlNames(categories(container)[0]), [
+    "Category 1 label",
+    "Move untitled category up",
+    "Move untitled category down",
+    "Remove category untitled category",
+    "untitled category skill 1",
+    "Remove skill untitled skill",
+    "Add skill to untitled category",
+  ]);
+  await unmount();
+});
+
+test("every control calls its handler with its category's id and the skill's position", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
+    onToggleVisible: (next) => calls.push(["visible", next]),
+    onMoveSection: (direction) => calls.push(["section", direction]),
+    onAddSkill: (id) => calls.push(["add skill", id]),
+    onRemoveSkill: (id, index) => calls.push(["remove skill", id, index]),
+    onAddCategory: () => calls.push(["add category"]),
+    onRemoveCategory: (id) => calls.push(["remove category", id]),
+    onMoveCategory: (id, direction) => calls.push(["move category", id, direction]),
+  });
+  for (const button of container.querySelectorAll("button")) await act(async () => button.click());
+  const languages = "skills-languages";
+  const frameworks = "skills-frameworks";
+  const tools = "skills-tools";
+  assert.deepEqual(calls, [
+    ["section", "up"],
+    ["section", "down"],
+    ["visible", false],
+    ...[
+      [languages, 4],
+      [frameworks, 4],
+      [tools, 5],
+    ].flatMap(([id, count]) => [
+      ["move category", id, "up"],
+      ["move category", id, "down"],
+      ["remove category", id],
+      ...Array.from({ length: Number(count) }, (_, index) => ["remove skill", id, index]),
+      ["add skill", id],
+    ]),
+    ["add category"],
+  ]);
+  await unmount();
+});
+
+test("typing in a label or a chip calls onLabelChange or onSkillChange", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
+    onLabelChange: (id, label) => calls.push(["label", id, label]),
+    onSkillChange: (id, index, text) => calls.push(["skill", id, index, text]),
+  });
+  const input = (name: string) => {
+    const found = container.querySelector(`input[aria-label="${name}"]`);
+    assert.ok(found instanceof window.HTMLInputElement, `no "${name}" input`);
+    return found;
+  };
+  await typeInto(input("Category 2 label"), "Libraries");
+  await typeInto(input("Tools skill 5"), "Azure");
+  assert.deepEqual(calls, [
+    ["label", "skills-frameworks", "Libraries"],
+    ["skill", "skills-tools", 4, "Azure"],
+  ]);
+  await unmount();
+});
+
+test("the Skills card and its pieces import no store or storage", () => {
+  // Only the presentational pieces: React, the icons, the other editor components and types.
+  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/;
+  for (const file of ["editor-skills-card.tsx", "editor-skill-category.tsx", "editor-skill-chip.tsx"]) {
+    const source = readFileSync(join(import.meta.dirname, file), "utf8");
+    for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {
+      assert.match(specifier, allowed, `${file} imports ${specifier}`);
+    }
+  }
 });
 
 test("the card's visibility switch follows skills.visible", async () => {
