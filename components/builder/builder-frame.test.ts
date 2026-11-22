@@ -452,13 +452,13 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
-test("the Editor pane shows the Header, Summary, Education, Experience and Skills cards, in order", async () => {
+test("the Editor pane shows the Header, Summary, Education, Experience, Skills and References cards, in order", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Summary", "Education", "Experience", "Skills"],
+    ["Header", "Summary", "Education", "Experience", "Skills", "References"],
   );
   const switches = [...editor.querySelectorAll('[role="switch"]')];
   assert.deepEqual(
@@ -468,12 +468,13 @@ test("the Editor pane shows the Header, Summary, Education, Experience and Skill
       ["Show Education", "true"],
       ["Show Experience", "true"],
       ["Show Skills", "true"],
+      ["Show References", "true"],
     ],
   );
   await unmount();
 });
 
-test("the Education and Experience cards show the design's entries, all collapsed", async () => {
+test("the Education, Experience and References cards show the design's entries, all collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
@@ -489,10 +490,19 @@ test("the Education and Experience cards show the design's entries, all collapse
       "Expand Brightline Studio · Software Engineer",
       "Expand Kalye Digital · Junior Web Developer",
       "Expand Freelance · Web Developer",
+      "Expand Maria Santos · Northwind Labs",
+      "Expand David Chen · Brightline Studio",
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
-  assert.deepEqual(addButtons, ["Add link", "Add education", "Add experience", "Add category"]);
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add experience", "Add category", "Add reference"]);
+  assert.deepEqual(
+    [...editor.querySelectorAll('[role="radio"]')].map((radio) => [textOf(radio), radio.getAttribute("aria-checked")]),
+    [
+      ["Show entries", "true"],
+      ['"Available upon request"', "false"],
+    ],
+  );
   await unmount();
 });
 

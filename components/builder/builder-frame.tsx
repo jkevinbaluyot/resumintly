@@ -15,6 +15,7 @@ import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
+import { ReferencesEditorCard } from "@/components/editor/editor-references-card";
 import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import {
   useResumeStorage,
@@ -26,7 +27,7 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { educationEditorFixture, skillsEditorFixtures } from "@/lib/editor-fixture";
+import { educationEditorFixture, referencesEditorFixture, skillsEditorFixtures } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -427,6 +428,14 @@ export function BuilderFrame() {
               onAddCategory={noop}
               onRemoveCategory={noop}
               onMoveCategory={noop}
+            />
+            <ReferencesEditorCard
+              {...referencesEditorFixture}
+              onToggleVisible={noop}
+              onModeChange={noop}
+              onExpand={noop}
+              onMove={noop}
+              onAdd={noop}
             />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
