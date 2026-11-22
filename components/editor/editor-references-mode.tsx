@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { REFERENCES_MODES, type ReferencesMode } from "@/lib/resume-schema";
+import { REFERENCES_MODES, type ReferencesMode } from "@/lib/editor-fixture";
 
 export type ReferencesModeControlProps = {
   mode: ReferencesMode;

@@ -1,6 +1,10 @@
 import { exampleResume } from "./example-resume.ts";
 import type { EducationItem, ExperienceItem, HeaderLink, ReferenceItem, ReferencesMode, Resume } from "./resume-schema.ts";
 
+/** The References modes, re-exported so editor components need not import the schema module. */
+export { REFERENCES_MODES } from "./resume-schema.ts";
+export type { ReferencesMode };
+
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
 
