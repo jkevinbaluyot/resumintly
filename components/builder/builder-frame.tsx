@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
+import { BuilderExperienceEditor } from "@/components/builder/builder-experience-editor";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
 import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
@@ -14,8 +15,6 @@ import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
-import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
-import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
 import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import {
   useResumeStorage,
@@ -27,12 +26,7 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import {
-  educationEditorFixture,
-  experienceEditorFixture,
-  experienceEntryFixtures,
-  skillsEditorFixtures,
-} from "@/lib/editor-fixture";
+import { educationEditorFixture, skillsEditorFixtures } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -421,29 +415,7 @@ export function BuilderFrame() {
               onMove={noop}
               onAdd={noop}
             />
-            {/* Northwind Labs expanded, as in the design. */}
-            <ExperienceEditorCard
-              {...experienceEditorFixture}
-              expandedId={experienceEntryFixtures.threeBullets.id}
-              expandedSlot={
-                <ExperienceEntryForm
-                  item={experienceEntryFixtures.threeBullets}
-                  onFieldChange={noop}
-                  onBulletChange={noop}
-                  onAddBullet={noop}
-                  onRemoveBullet={noop}
-                  onMoveBullet={noop}
-                  onCollapse={noop}
-                  onRemove={noop}
-                  onMove={noop}
-                />
-              }
-              onToggleVisible={noop}
-              onMoveSection={noop}
-              onExpand={noop}
-              onMove={noop}
-              onAdd={noop}
-            />
+            <BuilderExperienceEditor />
             <SkillsEditorCard
               skills={skillsEditorFixtures.design}
               onToggleVisible={noop}

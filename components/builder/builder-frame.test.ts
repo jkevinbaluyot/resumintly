@@ -34,7 +34,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -167,7 +167,7 @@ const counter = (container: HTMLElement) => {
 const dialogNamed = (title: string) =>
   [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
 
-test("the Editor pane's inputs show the design's values: the Header card, Northwind Labs, then the skills", async () => {
+test("the Editor pane's inputs show the design's values: the Header card and the skills, every entry collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
@@ -181,13 +181,6 @@ test("the Editor pane's inputs show the design's values: the Header card, Northw
     "",
     "github.com/arivera",
     "",
-    "Northwind Labs",
-    "Senior Frontend Engineer",
-    "Manila, Philippines",
-    "Mar 2022 – Present",
-    "Led the migration of a 40-screen design system to React 19 and TypeScript",
-    "Cut dashboard load time by **38%** through code-splitting and image optimisation",
-    "Mentored four engineers and introduced weekly accessibility reviews",
     "Languages",
     "TypeScript",
     "JavaScript",
@@ -441,7 +434,7 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   const CheckWhileLoading = () => {
     useLayoutEffect(() => {
       const editor = document.querySelector('section[aria-label="Editor"]');
-      // Only the Header card's: the expanded Experience entry shows dummy data, not the store's.
+      // Only the Header card's: the Skills card shows dummy data, not the store's.
       inputsWhileLoading = [...(editor?.querySelectorAll("input") ?? [])].filter(
         (input) => input.closest("section")?.querySelector("h2")?.textContent === "Header",
       ).length;
@@ -480,25 +473,26 @@ test("the Editor pane shows the Header, Summary, Education, Experience and Skill
   await unmount();
 });
 
-test("the Education and Experience cards show the design's entries, Northwind Labs expanded", async () => {
+test("the Education and Experience cards show the design's entries, all collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h3")].map((heading) => textOf(heading)),
-    ["Northwind Labs"],
+    [],
   );
   assert.deepEqual(
     [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
     [
       "Expand University of the Philippines Diliman · B.S. Computer Science",
+      "Expand Northwind Labs · Senior Frontend Engineer",
       "Expand Brightline Studio · Software Engineer",
       "Expand Kalye Digital · Junior Web Developer",
       "Expand Freelance · Web Developer",
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
-  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience", "Add category"]);
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add experience", "Add category"]);
   await unmount();
 });
 
