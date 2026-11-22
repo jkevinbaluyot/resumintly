@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   educationEditorFixture,
   educationEntryFixtures,
+  educationName,
   educationRows,
   entryCount,
   entryListFixtures,
@@ -14,15 +15,30 @@ import {
 } from "./editor-fixture.ts";
 import { exampleResume } from "./example-resume.ts";
 
-test("education rows show the school, then the dates, and are named by the school", () => {
+test("education rows show the school, then the dates, and are named by school · degree", () => {
   assert.deepEqual(educationRows(exampleResume.education.items), [
     {
       id: "education-up-diliman",
       primary: "University of the Philippines Diliman",
       secondary: "Jun 2014 – Apr 2018",
-      name: "University of the Philippines Diliman",
+      name: "University of the Philippines Diliman · B.S. Computer Science",
     },
   ]);
+});
+
+test("two degrees at one school get different names", () => {
+  const [item] = exampleResume.education.items;
+  const names = educationRows([
+    { ...item, id: "a", degree: "B.S. Computer Science" },
+    { ...item, id: "b", degree: "M.S. Computer Science" },
+  ]).map(({ name }) => name);
+  assert.notEqual(names[0], names[1]);
+});
+
+test("an education entry's name uses whichever of school and degree is set, trimmed", () => {
+  assert.equal(educationName({ school: " UP Diliman ", degree: "  " }), "UP Diliman");
+  assert.equal(educationName({ school: "", degree: " B.A. " }), "B.A.");
+  assert.equal(educationName({ school: " ", degree: "" }), "");
 });
 
 test("experience rows show company · title, then the dates, and are named by that text", () => {
@@ -55,8 +71,8 @@ test("education rows trim the school, as experience rows trim theirs", () => {
   const [item] = exampleResume.education.items;
   assert.deepEqual(
     educationRows([
-      { ...item, school: "  UP Diliman " },
-      { ...item, school: "  " },
+      { ...item, school: "  UP Diliman ", degree: " " },
+      { ...item, school: "  ", degree: "" },
     ]).map(({ primary, name }) => [primary, name]),
     [
       ["UP Diliman", "UP Diliman"],

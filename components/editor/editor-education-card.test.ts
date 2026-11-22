@@ -63,9 +63,9 @@ test("the card shows the design's row, then \"Add education\"", async () => {
   assert.deepEqual(
     [...rows[0].querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
     [
-      "Move University of the Philippines Diliman up",
-      "Move University of the Philippines Diliman down",
-      "Expand University of the Philippines Diliman",
+      "Move University of the Philippines Diliman · B.S. Computer Science up",
+      "Move University of the Philippines Diliman · B.S. Computer Science down",
+      "Expand University of the Philippines Diliman · B.S. Computer Science",
     ],
   );
   assert.equal(textOf([...container.querySelectorAll("button")].at(-1) ?? null), "Add education");

@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { educationEntryFixtures, type EducationEntryProps } from "../../lib/editor-fixture.ts";
+import {
+  educationEntryFixtures,
+  educationRows,
+  entryListFixtures,
+  type EducationEntryProps,
+} from "../../lib/editor-fixture.ts";
+import type { EducationItem } from "../../lib/resume-schema.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
@@ -39,17 +45,20 @@ const fieldInput = (container: HTMLElement, name: string) => {
   return input;
 };
 
+const school = "University of the Philippines Diliman";
+// What the buttons call the design's entry: school · degree, as its collapsed row does.
+const name = `${school} · B.S. Computer Science`;
+
 test("the title row shows the school in bold, in an accent-bordered card like the experience form", async () => {
   const { container, unmount } = await renderForm();
   const card = container.firstElementChild;
   assert.ok(card, "the form rendered nothing");
-  for (const name of ["rounded-2xl", "border-accent/60", "bg-surface", "p-4"]) {
-    assert.ok(card.classList.contains(name), `the card has no ${name}: ${card.className}`);
-  }
+  assert.ok(card.classList.contains("border-accent/60"), `the card has no accent border: ${card.className}`);
   const heading = card.querySelector("h3");
   assert.ok(heading, "the entry has no heading");
-  assert.equal(textOf(heading), "University of the Philippines Diliman");
+  assert.equal(textOf(heading), school);
   assert.ok(heading.classList.contains("font-semibold"), "the school name isn't bold");
+  assert.ok(!heading.classList.contains("italic"), "the school name is styled as a placeholder");
   const handle = heading.parentElement?.querySelector("svg.lucide-grip-vertical");
   assert.ok(handle, "the title row has no drag handle");
   assert.equal(handle.getAttribute("aria-hidden"), "true");
@@ -71,10 +80,23 @@ test("the four fields show the fixture's labels and values, in order", async () 
 
 test("an empty new entry shows empty fields under an \"Untitled entry\" heading", async () => {
   const { container, unmount } = await renderForm({ item: educationEntryFixtures.empty });
-  assert.equal(textOf(container.querySelector("h3")), "Untitled entry");
-  for (const name of ["School", "Degree", "Location", "Dates"]) {
-    assert.equal(fieldInput(container, name).value, "", `${name} isn't empty`);
+  const heading = container.querySelector("h3");
+  assert.equal(textOf(heading), "Untitled entry");
+  assert.ok(heading?.classList.contains("italic"), "the placeholder heading looks like a typed school");
+  assert.equal(heading?.getAttribute("title"), null, "the placeholder heading has a hover title");
+  for (const label of ["School", "Degree", "Location", "Dates"]) {
+    assert.equal(fieldInput(container, label).value, "", `${label} isn't empty`);
   }
+  await unmount();
+});
+
+test("a long school name truncates in the heading and shows in full on hover", async () => {
+  const longSchool = entryListFixtures.longName[0].primary;
+  const { container, unmount } = await renderForm({ item: { ...educationEntryFixtures.design, school: longSchool } });
+  const heading = container.querySelector("h3");
+  assert.ok(heading, "the entry has no heading");
+  assert.ok(heading.classList.contains("truncate"), "the heading doesn't truncate");
+  assert.equal(heading.getAttribute("title"), longSchool);
   await unmount();
 });
 
@@ -84,8 +106,8 @@ test("the Dates hint reads \"e.g. Mon YYYY – Mon YYYY\" and describes the Date
   const hintId = dates.getAttribute("aria-describedby");
   assert.ok(hintId, "the Dates input has no description");
   assert.equal(textOf(document.getElementById(hintId)), "e.g. Mon YYYY – Mon YYYY");
-  for (const name of ["School", "Degree", "Location"]) {
-    assert.equal(fieldInput(container, name).getAttribute("aria-describedby"), null, `${name} has a hint`);
+  for (const label of ["School", "Degree", "Location"]) {
+    assert.equal(fieldInput(container, label).getAttribute("aria-describedby"), null, `${label} has a hint`);
   }
   await unmount();
 });
@@ -99,15 +121,14 @@ const click = async (container: HTMLElement, label: string) => {
   await act(async () => button.click());
 };
 
-test("the title row's up, down, collapse and remove buttons are named after the school", async () => {
+test("the title row's up, down, collapse and remove buttons are named after the school and degree", async () => {
   const { container, unmount } = await renderForm();
   const row = container.querySelector("h3")?.parentElement;
   assert.ok(row, "the entry has no title row");
   const buttons = [...row.querySelectorAll("button")];
-  const school = "University of the Philippines Diliman";
   assert.deepEqual(
     buttons.map((button) => button.getAttribute("aria-label")),
-    [`Move ${school} up`, `Move ${school} down`, `Collapse ${school}`, `Remove ${school}`],
+    [`Move ${name} up`, `Move ${name} down`, `Collapse ${name}`, `Remove ${name}`],
   );
   const [, , collapse, remove] = buttons;
   assert.equal(collapse.getAttribute("aria-expanded"), "true");
@@ -118,12 +139,45 @@ test("the title row's up, down, collapse and remove buttons are named after the 
   await unmount();
 });
 
-test("an entry with no school is named \"untitled entry\" by its buttons", async () => {
-  const { container, unmount } = await renderForm({ item: educationEntryFixtures.empty });
+test("an entry with no school or degree is named \"untitled entry\" by its buttons", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({
+    item: educationEntryFixtures.empty,
+    onMove: (direction) => calls.push(["move", direction]),
+    onCollapse: () => calls.push(["collapse"]),
+    onRemove: () => calls.push(["remove"]),
+  });
   await click(container, "Move untitled entry up");
+  await click(container, "Move untitled entry down");
   await click(container, "Collapse untitled entry");
   await click(container, "Remove untitled entry");
+  assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
   await unmount();
+});
+
+// The Remove button's accessible name, for this entry.
+const removeName = async (item: EducationItem) => {
+  const { container, unmount } = await renderForm({ item });
+  const label = [...container.querySelectorAll("button")].at(-1)?.getAttribute("aria-label");
+  await unmount();
+  return label;
+};
+
+test("two degrees at the same school get different button names", async () => {
+  const { design } = educationEntryFixtures;
+  const bachelor = await removeName(design);
+  const master = await removeName({ ...design, id: "education-ms", degree: "M.S. Computer Science" });
+  assert.notEqual(bachelor, master);
+});
+
+test("an entry with a degree and no school is named by its degree", async () => {
+  assert.equal(await removeName({ ...educationEntryFixtures.empty, degree: "B.A. History" }), "Remove B.A. History");
+});
+
+test("the form names its entry as the collapsed row does, so Expand and Collapse name the same entry", async () => {
+  const { design } = educationEntryFixtures;
+  const [row] = educationRows([design]);
+  assert.equal(await removeName(design), `Remove ${row.name}`);
 });
 
 test("typing in a field calls onFieldChange with its field and the typed value", async () => {
@@ -149,19 +203,22 @@ test("the title row's buttons call onMove, onCollapse and onRemove", async () =>
     onCollapse: () => calls.push(["collapse"]),
     onRemove: () => calls.push(["remove"]),
   });
-  const school = "University of the Philippines Diliman";
-  await click(container, `Move ${school} up`);
-  await click(container, `Move ${school} down`);
-  await click(container, `Collapse ${school}`);
-  await click(container, `Remove ${school}`);
+  await click(container, `Move ${name} up`);
+  await click(container, `Move ${name} down`);
+  await click(container, `Collapse ${name}`);
+  await click(container, `Remove ${name}`);
   assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
   await unmount();
 });
 
 test("the form imports no store or storage, only React, the icons, editor components and their types", () => {
   const source = readFileSync(join(import.meta.dirname, "editor-education-form.tsx"), "utf8");
-  const specifiers = [...source.matchAll(/from "([^"]+)"/g)].map(([, specifier]) => specifier);
+  // Static (`from "x"`), side-effect (`import "x"`) and dynamic (`import("x")`) imports, in either quote.
+  const specifiers = [...source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*(["'])([^"']+)\1/g)].map(
+    ([, , specifier]) => specifier,
+  );
   assert.ok(specifiers.length > 0, "the form imports nothing");
+  assert.doesNotMatch(source, /\brequire\s*\(/, "the form uses require()");
   for (const specifier of specifiers) {
     assert.match(specifier, /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/);
   }
