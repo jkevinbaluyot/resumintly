@@ -191,7 +191,7 @@ export const experienceEntryFixtures = {
   /** The design's Northwind Labs entry, whose second bullet has **bold** markers. */
   threeBullets: northwind,
   /** A single bullet, not typed yet. */
-  emptyBullet: { ...northwind, bullets: [""] },
+  emptyBullet: { ...northwind, bullets: [{ id: `${northwind.id}-bullet-empty`, text: "" }] },
   /** A bullet whose **bold** markers show as typed, not as bold text. */
   boldBullet: { ...northwind, bullets: [northwind.bullets[1]] },
 } satisfies Record<string, ExperienceItem>;

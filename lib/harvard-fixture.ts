@@ -19,7 +19,10 @@ export const harvardLongBulletFixture: Resume = {
         ...firstEntry,
         bullets: [
           ...firstEntry.bullets,
-          "Partnered with product, design and QA to plan a two-year roadmap for the customer dashboard, splitting the rewrite into small releases so every team could ship without a code freeze",
+          {
+            id: `${firstEntry.id}-bullet-long`,
+            text: "Partnered with product, design and QA to plan a two-year roadmap for the customer dashboard, splitting the rewrite into small releases so every team could ship without a code freeze",
+          },
         ],
       },
       ...otherEntries,

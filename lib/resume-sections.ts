@@ -3,12 +3,20 @@ import type { EducationItem, ExperienceItem, ReferenceItem, Resume, SectionKey, 
 // Whether `value` has non-whitespace text.
 export const isText = (value: string) => value.trim() !== "";
 
-// Whether any field of `item` but its `id` has text, including the strings in a list field,
+// The text of a field's part: a string, or the `text` of a list item such as a bullet.
+const partText = (part: unknown) =>
+  typeof part === "string" ? part : typeof part === "object" && part !== null && "text" in part ? part.text : undefined;
+
+// Whether any field of `item` but its `id` has text, including the texts in a list field,
 // so a field added to the schema counts without being listed here.
 const hasText = (item: { id: string }) =>
-  Object.entries(item).some(
-    ([key, value]) => key !== "id" && [value].flat().some((part) => typeof part === "string" && isText(part)),
-  );
+  Object.entries(item).some(([key, value]) => {
+    if (key === "id") return false;
+    return [value].flat().some((part) => {
+      const text = partText(part);
+      return typeof text === "string" && isText(text);
+    });
+  });
 
 // The education entries to show: those with a non-blank field.
 export function visibleEducation(items: readonly EducationItem[]): EducationItem[] {
@@ -17,7 +25,7 @@ export function visibleEducation(items: readonly EducationItem[]): EducationItem
 
 // The experience entries to show, without their blank bullets: those with a non-blank field or bullet.
 export function visibleExperience(items: readonly ExperienceItem[]): ExperienceItem[] {
-  return items.map((item) => ({ ...item, bullets: item.bullets.filter(isText) })).filter(hasText);
+  return items.map((item) => ({ ...item, bullets: item.bullets.filter((bullet) => isText(bullet.text)) })).filter(hasText);
 }
 
 // The skill groups to show, without their blank skills: those with at least one skill,

@@ -176,11 +176,15 @@ test("error messages never show Zod jargon", async () => {
   for (const error of errors) assert.doesNotMatch(error, /Invalid input|expected|received|\[|\{/);
 });
 
-test("a version 1 file imports as version 2, its string skills turned into skills with ids", async () => {
+test("a version 1 file imports as version 2, its string bullets and skills given ids", async () => {
   const example = createExampleResume();
   const versionOne = {
     ...example,
     schemaVersion: 1,
+    experience: {
+      ...example.experience,
+      items: example.experience.items.map((job) => ({ ...job, bullets: job.bullets.map(({ text }) => text) })),
+    },
     skills: {
       ...example.skills,
       items: example.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
@@ -192,5 +196,9 @@ test("a version 1 file imports as version 2, its string skills turned into skill
   assert.deepEqual(
     result.resume.skills.items.map((category) => category.items.map(({ text }) => text)),
     versionOne.skills.items.map((category) => category.items),
+  );
+  assert.deepEqual(
+    result.resume.experience.items.map((job) => job.bullets.map(({ text }) => text)),
+    versionOne.experience.items.map((job) => job.bullets),
   );
 });

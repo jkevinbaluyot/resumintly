@@ -30,7 +30,7 @@ test("exampleResume stores link URLs without a scheme", () => {
 
 test("exampleResume keeps Markdown markers as typed", () => {
   assert.match(exampleResume.summary.text, /\*mentoring\*/);
-  assert.ok(exampleResume.experience.items[0].bullets.some((bullet) => bullet.includes("**38%**")));
+  assert.ok(exampleResume.experience.items[0].bullets.some((bullet) => bullet.text.includes("**38%**")));
 });
 
 test("createExampleResume returns a copy that changes don't carry back to exampleResume", () => {
@@ -39,7 +39,7 @@ test("createExampleResume returns a copy that changes don't carry back to exampl
   assert.deepEqual(copy, exampleResume);
 
   copy.header.fullName = "Ada Lovelace";
-  copy.experience.items[0].bullets.push("Added bullet.");
+  copy.experience.items[0].bullets.push({ id: "added", text: "Added bullet." });
 
   assert.deepEqual(exampleResume, before);
   assert.notEqual(createExampleResume(), createExampleResume());

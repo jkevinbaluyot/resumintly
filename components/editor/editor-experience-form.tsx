@@ -79,7 +79,7 @@ export function ExperienceEntryForm({
                   <EditorInput
                     type="text"
                     aria-label={`Bullet ${index + 1}`}
-                    value={bullet}
+                    value={bullet.text}
                     onChange={(event) => onBulletChange(index, event.target.value)}
                   />
                 </ListRow>

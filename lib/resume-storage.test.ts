@@ -124,11 +124,15 @@ test('a resume already saved under the "resume" key still loads', async () => {
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
 });
 
-test("a resume saved by schema version 1 loads with ids on its string skills", async () => {
+test("a resume saved by schema version 1 loads with ids on its string bullets and skills", async () => {
   const local = createFakeStorage();
   const versionOne = {
     ...exampleResume,
     schemaVersion: 1,
+    experience: {
+      ...exampleResume.experience,
+      items: exampleResume.experience.items.map((job) => ({ ...job, bullets: job.bullets.map(({ text }) => text) })),
+    },
     skills: {
       ...exampleResume.skills,
       items: exampleResume.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
@@ -144,6 +148,10 @@ test("a resume saved by schema version 1 loads with ids on its string skills", a
   assert.deepEqual(
     resume.skills.items.map((category) => category.items.map(({ text }) => text)),
     versionOne.skills.items.map((category) => category.items),
+  );
+  assert.deepEqual(
+    resume.experience.items.map((job) => job.bullets.map(({ text }) => text)),
+    versionOne.experience.items.map((job) => job.bullets),
   );
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null, "the version 1 resume was treated as unreadable");
 });

@@ -18,10 +18,9 @@ export function HarvardExperience({ items }: HarvardExperienceProps) {
     >
       {item.bullets.length > 0 && (
         <ul className="mt-[1mm] list-disc pl-[4.5mm]">
-          {item.bullets.map((bullet, index) => (
-            // Bullets are plain strings with no id; their order is their identity.
-            <li key={index} className="pl-[0.5mm]">
-              <HarvardInlineMarkdown text={bullet} />
+          {item.bullets.map((bullet) => (
+            <li key={bullet.id} className="pl-[0.5mm]">
+              <HarvardInlineMarkdown text={bullet.text} />
             </li>
           ))}
         </ul>

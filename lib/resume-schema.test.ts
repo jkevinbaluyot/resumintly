@@ -33,7 +33,7 @@ type DraftResume = {
       title: string;
       location: string;
       dates: string;
-      bullets: string[];
+      bullets: { id: string; text: string }[];
     }[];
   };
   skills: { visible: boolean; items: { id: string; label: string; items: { id: string; text: string }[] }[] };
@@ -96,7 +96,10 @@ const validResume: Resume = {
         title: "Analyst",
         location: "",
         dates: "1842 - 1843",
-        bullets: ["Wrote the first published algorithm.", ""],
+        bullets: [
+          { id: "bullet-1-1", text: "Wrote the first published algorithm." },
+          { id: "bullet-1-2", text: "" },
+        ],
       },
     ],
   },
@@ -397,10 +400,14 @@ test("createId returns a non-empty string that differs between calls", () => {
   assert.notEqual(first, second);
 });
 
-// `validResume` as version 1 saved it: each skill a plain string.
+// `validResume` as version 1 saved it: each bullet and skill a plain string.
 const versionOneResume = {
   ...validResume,
   schemaVersion: 1,
+  experience: {
+    ...validResume.experience,
+    items: validResume.experience.items.map((job) => ({ ...job, bullets: job.bullets.map(({ text }) => text) })),
+  },
   skills: {
     ...validResume.skills,
     items: validResume.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
@@ -412,17 +419,27 @@ test("migrateResume returns a version 2 resume unchanged", () => {
   assert.equal(migrateResume(resume, 2), resume);
 });
 
-test("migrateResume turns version 1's string skills into skills with ids, keeping their text and order", () => {
+test("migrateResume turns version 1's string bullets and skills into ones with ids, keeping their text and order", () => {
   const migrated = ResumeSchema.parse(migrateResume(structuredClone(versionOneResume), 1));
   assert.equal(migrated.schemaVersion, 2);
+  const [job] = migrated.experience.items;
   const [category] = migrated.skills.items;
+  assert.deepEqual(
+    job.bullets.map(({ text }) => text),
+    ["Wrote the first published algorithm.", ""],
+  );
   assert.deepEqual(
     category.items.map(({ text }) => text),
     ["English", "French"],
   );
-  assert.equal(new Set(category.items.map(({ id }) => id)).size, 2, "the skills share an id");
-  assert.ok(category.items.every(({ id }) => id.length > 0), "a skill has an empty id");
-  assert.deepEqual({ ...migrated, skills: validResume.skills }, validResume, "the upgrade changed more than the skills");
+  const ids = [...job.bullets, ...category.items].map(({ id }) => id);
+  assert.equal(new Set(ids).size, 4, "two bullets or skills share an id");
+  assert.ok(ids.every((id) => id.length > 0), "a bullet or skill has an empty id");
+  assert.deepEqual(
+    { ...migrated, experience: validResume.experience, skills: validResume.skills },
+    validResume,
+    "the upgrade changed more than the bullets and skills",
+  );
 });
 
 test("migrateResume does not change the resume it is given", () => {
@@ -431,15 +448,20 @@ test("migrateResume does not change the resume it is given", () => {
   assert.deepEqual(input, versionOneResume);
 });
 
-for (const [name, skills] of [
-  ["no skills", undefined],
-  ["skills that are not a group of fields", "x"],
-  ["skill items that are not a list", { visible: true, items: "x" }],
-  ["a category that is not a group of fields", { visible: true, items: [5] }],
-  ["a skill that is neither text nor a skill", { visible: true, items: [{ id: "c", label: "", items: [5] }] }],
+for (const [name, change] of [
+  ["no skills", { skills: undefined }],
+  ["skills that are not a group of fields", { skills: "x" }],
+  ["skill items that are not a list", { skills: { visible: true, items: "x" } }],
+  ["a category that is not a group of fields", { skills: { visible: true, items: [5] } }],
+  ["a skill that is neither text nor a skill", { skills: { visible: true, items: [{ id: "c", label: "", items: [5] }] } }],
+  ["no experience", { experience: undefined }],
+  ["experience items that are not a list", { experience: { visible: true, items: "x" } }],
+  ["a job that is not a group of fields", { experience: { visible: true, items: [5] } }],
+  ["bullets that are not a list", { experience: { visible: true, items: [{ ...validResume.experience.items[0], bullets: "x" }] } }],
+  ["a bullet that is neither text nor a bullet", { experience: { visible: true, items: [{ ...validResume.experience.items[0], bullets: [5] }] } }],
 ] as const) {
   test(`migrateResume of a version 1 resume with ${name} leaves the shape for the schema to reject`, () => {
-    const migrated = migrateResume({ ...versionOneResume, skills }, 1);
+    const migrated = migrateResume({ ...versionOneResume, ...change }, 1);
     assert.equal(ResumeSchema.safeParse(migrated).success, false);
   });
 }

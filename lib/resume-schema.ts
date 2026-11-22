@@ -75,13 +75,19 @@ export const EducationSchema = z.object({
   items: z.array(EducationItemSchema),
 });
 
+/** A bullet has an id so the editor can key, change and remove it while others move or go. */
+export const BulletSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+});
+
 export const ExperienceItemSchema = z.object({
   id: z.string(),
   company: z.string(),
   title: z.string(),
   location: z.string(),
   dates: z.string(),
-  bullets: z.array(z.string()),
+  bullets: z.array(BulletSchema),
 });
 
 export const ExperienceSchema = z.object({
@@ -139,6 +145,7 @@ export type Settings = z.infer<typeof SettingsSchema>;
 export type HeaderLink = z.infer<typeof HeaderLinkSchema>;
 export type Header = z.infer<typeof HeaderSchema>;
 export type EducationItem = z.infer<typeof EducationItemSchema>;
+export type Bullet = z.infer<typeof BulletSchema>;
 export type ExperienceItem = z.infer<typeof ExperienceItemSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
 export type SkillCategory = z.infer<typeof SkillCategorySchema>;
@@ -154,28 +161,32 @@ export type ResumeInput = z.input<typeof ResumeSchema>;
  */
 export function migrateResume(data: unknown, fromVersion: number): unknown {
   let resume = data;
-  if (fromVersion < 2) resume = giveSkillsIds(resume);
+  if (fromVersion < 2) resume = giveListTextIds(resume);
   return resume;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// Version 1 to 2: each skill goes from a string to `{ id, text }`.
-function giveSkillsIds(data: unknown): unknown {
+// Each string of `list` becomes `{ id, text }`. Anything else, list or not, is left as it is.
+const withIds = (list: unknown): unknown =>
+  Array.isArray(list)
+    ? list.map((text: unknown) => (typeof text === "string" ? { id: createId(), text } : text))
+    : list;
+
+// Each item of `section.items` with `update` applied, when both are objects; otherwise `section` as it is.
+function mapItems(section: unknown, update: (item: Record<string, unknown>) => Record<string, unknown>): unknown {
+  if (!isRecord(section) || !Array.isArray(section.items)) return section;
+  return { ...section, items: section.items.map((item: unknown) => (isRecord(item) ? update(item) : item)) };
+}
+
+// Version 1 to 2: each experience bullet and each skill goes from a string to `{ id, text }`.
+function giveListTextIds(data: unknown): unknown {
   if (!isRecord(data)) return data;
-  const { skills } = data;
   const upgraded: Record<string, unknown> = { ...data, schemaVersion: 2 };
-  if (!isRecord(skills) || !Array.isArray(skills.items)) return upgraded;
-  const items = skills.items.map((category: unknown) =>
-    isRecord(category) && Array.isArray(category.items)
-      ? {
-          ...category,
-          items: category.items.map((skill: unknown) => (typeof skill === "string" ? { id: createId(), text: skill } : skill)),
-        }
-      : category,
-  );
-  return { ...upgraded, skills: { ...skills, items } };
+  if ("experience" in data) upgraded.experience = mapItems(data.experience, (job) => ({ ...job, bullets: withIds(job.bullets) }));
+  if ("skills" in data) upgraded.skills = mapItems(data.skills, (category) => ({ ...category, items: withIds(category.items) }));
+  return upgraded;
 }
 
 export function createId(): string {

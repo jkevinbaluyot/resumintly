@@ -13,6 +13,8 @@ import {
   visibleSkills,
 } from "./resume-sections.ts";
 
+// Bullets with ids from their position, as `bullet-1`, `bullet-2`.
+const bulletsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `bullet-${index + 1}`, text }));
 // Skills with ids from their position, as `skill-1`, `skill-2`.
 const skillsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `skill-${index + 1}`, text }));
 
@@ -78,7 +80,7 @@ for (const [name, change] of [
     {
       experience: {
         visible: true,
-        items: [{ ...experience, company: "", title: " ", location: "", dates: "", bullets: ["", "  "] }],
+        items: [{ ...experience, company: "", title: " ", location: "", dates: "", bullets: bulletsOf("", "  ") }],
       },
     },
   ],
@@ -98,7 +100,7 @@ for (const [name, change] of [
   ["an education entry with only dates", { education: { visible: true, items: [{ ...education, school: "", location: "", degree: "" }] } }],
   [
     "an experience entry with only a bullet",
-    { experience: { visible: true, items: [{ ...experience, company: "", title: "", location: "", dates: "", bullets: ["Shipped"] }] } },
+    { experience: { visible: true, items: [{ ...experience, company: "", title: "", location: "", dates: "", bullets: bulletsOf("Shipped") }] } },
   ],
   ["a skill group with only a skill", { skills: { visible: true, items: [{ ...skills, label: "", items: skillsOf("", "Git") }] } }],
 ] satisfies [string, Partial<Resume>][]) {
@@ -150,9 +152,9 @@ test("visibleEducation counts a field it does not name", () => {
 });
 
 test("visibleExperience drops blank bullets, then entries with nothing left", () => {
-  const blank = { ...experience, id: "blank", company: "", title: " ", location: "", dates: "", bullets: ["", "  "] };
-  const acme = { ...experience, id: "acme", company: "Acme", bullets: ["", "Shipped", "  "] };
-  assert.deepEqual(visibleExperience([blank, acme]), [{ ...acme, bullets: ["Shipped"] }]);
+  const blank = { ...experience, id: "blank", company: "", title: " ", location: "", dates: "", bullets: bulletsOf("", "  ") };
+  const acme = { ...experience, id: "acme", company: "Acme", bullets: bulletsOf("", "Shipped", "  ") };
+  assert.deepEqual(visibleExperience([blank, acme]), [{ ...acme, bullets: [acme.bullets[1]] }]);
 });
 
 test("visibleSkills drops blank skills, then groups with no skill left", () => {

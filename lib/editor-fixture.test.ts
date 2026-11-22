@@ -86,8 +86,11 @@ test("the expanded entry's fixtures cover three bullets, one empty bullet and a 
   const { threeBullets, emptyBullet, boldBullet } = experienceEntryFixtures;
   assert.deepEqual(threeBullets, exampleResume.experience.items[0]);
   assert.equal(threeBullets.bullets.length, 3);
-  assert.deepEqual(emptyBullet.bullets, [""]);
-  assert.deepEqual(boldBullet.bullets, ["Cut dashboard load time by **38%** through code-splitting and image optimisation"]);
+  assert.deepEqual(emptyBullet.bullets.map(({ text }) => text), [""]);
+  assert.deepEqual(
+    boldBullet.bullets.map(({ text }) => text),
+    ["Cut dashboard load time by **38%** through code-splitting and image optimisation"],
+  );
   for (const item of [emptyBullet, boldBullet]) {
     assert.deepEqual({ ...item, bullets: [] }, { ...threeBullets, bullets: [] }, "a variant changes more than its bullets");
   }
