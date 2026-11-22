@@ -75,3 +75,27 @@ test("opening another entry collapses the open one and focuses the new form's Co
   assert.equal(document.activeElement, company, "focus isn't on the Company field");
   await unmount();
 });
+
+test("clicking an open entry's collapse chevron closes its form and focuses its row's chevron", async () => {
+  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  await act(async () => buttonNamed(container, "Expand Brightline Studio · Software Engineer").click());
+  await act(async () => buttonNamed(container, "Collapse Brightline Studio").click());
+
+  assert.equal(container.querySelectorAll("input").length, 0, "an entry's form is still open");
+  const chevron = buttonNamed(container, "Expand Brightline Studio · Software Engineer");
+  // `ok` rather than `equal`: a failed `equal` prints a diff of both DOM nodes, which can blow the memory cap.
+  assert.ok(document.activeElement === chevron, "focus isn't on the row's chevron");
+  await unmount();
+});
+
+test("collapsing an entry opened from another one focuses its own row's chevron", async () => {
+  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  await act(async () => buttonNamed(container, "Expand Brightline Studio · Software Engineer").click());
+  await act(async () => buttonNamed(container, "Expand Kalye Digital · Junior Web Developer").click());
+  await act(async () => buttonNamed(container, "Collapse Kalye Digital").click());
+
+  assert.equal(container.querySelectorAll("input").length, 0, "an entry's form is still open");
+  const chevron = buttonNamed(container, "Expand Kalye Digital · Junior Web Developer");
+  assert.ok(document.activeElement === chevron, "focus isn't on Kalye Digital's chevron");
+  await unmount();
+});

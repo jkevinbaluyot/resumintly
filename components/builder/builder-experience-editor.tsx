@@ -15,25 +15,38 @@ import { noop } from "@/lib/noop";
 export function BuilderExperienceEditor() {
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  // Set when an entry is expanded, so the effect below moves focus into its form once it is drawn.
-  const focusFormRef = useRef(false);
+  // Set when an entry is expanded or collapsed, so the effect below moves focus once the change is
+  // drawn: into the opened form, or to the chevron of the row that was collapsed (by its id).
+  const pendingFocusRef = useRef<{ to: "form" } | { to: "row"; id: string } | undefined>(undefined);
   const expandedItem = exampleResume.experience.items.find((item) => item.id === expandedId);
 
-  // Clicking a row's chevron swaps the row for its form, so the chevron is gone and focus falls to
-  // the page. Once the form is drawn, put focus on its first field.
+  // Expanding or collapsing swaps a row for its form or back, so the clicked chevron is gone and
+  // focus falls to the page. Once the swap is drawn, put focus on the form's first field, or on the
+  // collapsed row's chevron. The row is found by its position: two rows can share the same text.
   useEffect(() => {
-    if (!focusFormRef.current) return;
-    focusFormRef.current = false;
-    wrapperRef.current
-      ?.querySelector('[aria-expanded="true"]')
-      ?.closest("li")
-      ?.querySelector<HTMLElement>("input, textarea")
-      ?.focus();
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = undefined;
+    if (pending.to === "form") {
+      wrapperRef.current
+        ?.querySelector('[aria-expanded="true"]')
+        ?.closest("li")
+        ?.querySelector<HTMLElement>("input, textarea")
+        ?.focus();
+      return;
+    }
+    const index = experienceEditorFixture.rows.findIndex((row) => row.id === pending.id);
+    wrapperRef.current?.querySelectorAll<HTMLElement>('[aria-expanded="false"]')[index]?.focus();
   }, [expandedId]);
 
   function handleExpand(id: string) {
-    focusFormRef.current = true;
+    pendingFocusRef.current = { to: "form" };
     setExpandedId(id);
+  }
+
+  function handleCollapse(id: string) {
+    pendingFocusRef.current = { to: "row", id };
+    setExpandedId(undefined);
   }
 
   return (
@@ -51,7 +64,7 @@ export function BuilderExperienceEditor() {
               onAddBullet={noop}
               onRemoveBullet={noop}
               onMoveBullet={noop}
-              onCollapse={() => setExpandedId(undefined)}
+              onCollapse={() => handleCollapse(expandedItem.id)}
               onRemove={noop}
               onMove={noop}
             />
