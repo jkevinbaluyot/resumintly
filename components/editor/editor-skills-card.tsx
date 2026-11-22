@@ -1,15 +1,21 @@
 import { Star } from "lucide-react";
+import { AddButton } from "@/components/editor/editor-add-button";
 import { SectionCard } from "@/components/editor/editor-section-card";
 import { SkillCategoryBlock } from "@/components/editor/editor-skill-category";
 import { categoryCount, type SkillsEditorProps } from "@/lib/editor-fixture";
 
-/** The Skills card of the editor: a block per category, its label then its skill chips. */
+/** The Skills card of the editor: a block per category, its label then its skill chips, then "Add category". */
 export function SkillsEditorCard({
   skills,
   onToggleVisible,
   onMoveSection,
   onLabelChange,
   onSkillChange,
+  onAddSkill,
+  onRemoveSkill,
+  onAddCategory,
+  onRemoveCategory,
+  onMoveCategory,
 }: SkillsEditorProps) {
   return (
     <SectionCard
@@ -21,7 +27,7 @@ export function SkillsEditorCard({
       onMoveSection={onMoveSection}
     >
       {skills.items.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {skills.items.map((category, index) => (
             <SkillCategoryBlock
               key={category.id}
@@ -29,10 +35,15 @@ export function SkillsEditorCard({
               position={index + 1}
               onLabelChange={(label) => onLabelChange(category.id, label)}
               onSkillChange={(skillIndex, text) => onSkillChange(category.id, skillIndex, text)}
+              onAddSkill={() => onAddSkill(category.id)}
+              onRemoveSkill={(skillIndex) => onRemoveSkill(category.id, skillIndex)}
+              onRemove={() => onRemoveCategory(category.id)}
+              onMove={(direction) => onMoveCategory(category.id, direction)}
             />
           ))}
         </ul>
       )}
+      <AddButton label="Add category" onClick={onAddCategory} />
     </SectionCard>
   );
 }

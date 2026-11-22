@@ -1,6 +1,8 @@
+import { GripVertical, Plus, X } from "lucide-react";
 import { EditorInput } from "@/components/editor/editor-input";
+import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { SkillChip } from "@/components/editor/editor-skill-chip";
-import type { SkillsEditorProps } from "@/lib/editor-fixture";
+import type { MoveDirection, SkillsEditorProps } from "@/lib/editor-fixture";
 
 export type SkillCategoryBlockProps = {
   category: SkillsEditorProps["skills"]["items"][number];
@@ -8,32 +10,74 @@ export type SkillCategoryBlockProps = {
   position: number;
   onLabelChange: (label: string) => void;
   onSkillChange: (index: number, text: string) => void;
+  onAddSkill: () => void;
+  onRemoveSkill: (index: number) => void;
+  onRemove: () => void;
+  onMove: (direction: MoveDirection) => void;
 };
 
-/** A category of the Skills card, in its <ul>: the label input, then the skill chips. */
-export function SkillCategoryBlock({ category, position, onLabelChange, onSkillChange }: SkillCategoryBlockProps) {
+/** A category of the Skills card, in its <ul>: a drag handle, the label input with its buttons, then the skill chips and "+ Add". */
+export function SkillCategoryBlock({
+  category,
+  position,
+  onLabelChange,
+  onSkillChange,
+  onAddSkill,
+  onRemoveSkill,
+  onRemove,
+  onMove,
+}: SkillCategoryBlockProps) {
   const name = category.label.trim() || "untitled category";
   return (
-    <li className="flex flex-col gap-2">
-      <EditorInput
-        type="text"
-        aria-label={`Category ${position} label`}
-        value={category.label}
-        onChange={(event) => onLabelChange(event.target.value)}
-      />
-      {category.items.length > 0 && (
+    <li className="flex items-start gap-2">
+      {/* Decorative until categories can be dragged: up and down move them for now. */}
+      <GripVertical aria-hidden="true" className="mt-2.5 size-4 shrink-0 text-subtle" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <EditorInput
+            type="text"
+            aria-label={`Category ${position} label`}
+            value={category.label}
+            onChange={(event) => onLabelChange(event.target.value)}
+          />
+          {/* The × sits past the row's edge by its own padding, as in a list row. */}
+          <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+            <MoveButtons itemName={name} onMove={onMove} />
+            <button
+              type="button"
+              aria-label={`Remove category ${name}`}
+              onClick={onRemove}
+              className="inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </div>
         <ul className="flex gap-1.5">
           {category.items.map((skill, index) => (
             // Skills are plain strings with no id, so their position is their key.
             <SkillChip
               key={index}
               inputName={`${name} skill ${index + 1}`}
+              removeName={`Remove skill ${skill.trim() || "untitled skill"}`}
               value={skill}
               onChange={(text) => onSkillChange(index, text)}
+              onRemove={() => onRemoveSkill(index)}
             />
           ))}
+          <li>
+            <button
+              type="button"
+              aria-label={`Add skill to ${name}`}
+              onClick={onAddSkill}
+              className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2.5 text-sm text-accent hover:border-subtle"
+            >
+              <Plus aria-hidden="true" className="size-3" />
+              Add
+            </button>
+          </li>
         </ul>
-      )}
+      </div>
     </li>
   );
 }

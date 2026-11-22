@@ -1,14 +1,21 @@
+import { GripVertical, X } from "lucide-react";
+
 export type SkillChipProps = {
   /** What the chip's input is called, such as "Languages skill 1". */
   inputName: string;
+  /** What the chip's remove button is called, such as "Remove skill TypeScript". */
+  removeName: string;
   value: string;
   onChange: (text: string) => void;
+  onRemove: () => void;
 };
 
-/** A skill of a category, in its <ul>: a small pill holding the skill's input. */
-export function SkillChip({ inputName, value, onChange }: SkillChipProps) {
+/** A skill of a category, in its <ul>: a small pill with a drag handle, the skill's input and a remove button. */
+export function SkillChip({ inputName, removeName, value, onChange, onRemove }: SkillChipProps) {
   return (
-    <li className="inline-flex h-6.5 items-center gap-1 rounded-full bg-accent/15 px-2.5 text-sm text-accent">
+    <li className="inline-flex h-6.5 items-center gap-1 rounded-full bg-accent/15 pr-1 pl-2 text-sm text-accent">
+      {/* Decorative until skills can be dragged. */}
+      <GripVertical aria-hidden="true" className="size-3 shrink-0 text-accent/70" />
       <input
         type="text"
         aria-label={inputName}
@@ -16,6 +23,14 @@ export function SkillChip({ inputName, value, onChange }: SkillChipProps) {
         onChange={(event) => onChange(event.target.value)}
         className="min-w-0 bg-transparent text-accent outline-none"
       />
+      <button
+        type="button"
+        aria-label={removeName}
+        onClick={onRemove}
+        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-accent/70 hover:text-foreground"
+      >
+        <X aria-hidden="true" className="size-3" />
+      </button>
     </li>
   );
 }

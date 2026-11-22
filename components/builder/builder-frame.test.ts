@@ -498,7 +498,7 @@ test("the Education and Experience cards show the design's entries, Northwind La
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
-  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience"]);
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience", "Add category"]);
   await unmount();
 });
 

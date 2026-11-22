@@ -83,6 +83,65 @@ test("a category with no skills shows only its label, and the count follows the 
   await unmount();
 });
 
+// The chips of a category: the items of its own list.
+const chips = (category: Element) => {
+  const list = category.querySelector("ul");
+  assert.ok(list, "the category has no chip list");
+  return [...list.children];
+};
+
+test("each category has a decorative drag handle, its label input, up, down and remove", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    const handle = category.querySelector(":scope > svg.lucide-grip-vertical");
+    assert.ok(handle, "the category has no drag handle");
+    assert.equal(handle.getAttribute("aria-hidden"), "true");
+    const label = category.querySelector("input");
+    assert.ok(label, "the category has no label input");
+    const controls = label.parentElement?.querySelectorAll(":scope > div > button");
+    assert.equal(controls?.length, 3, "the label row hasn't up, down and remove");
+  }
+  const [languages] = categories(container);
+  const row = languages.querySelector("input")?.parentElement;
+  assert.ok(row);
+  assert.ok(row.querySelector("svg.lucide-chevron-up"), "no up button");
+  assert.ok(row.querySelector("svg.lucide-chevron-down"), "no down button");
+  assert.ok(row.querySelector("svg.lucide-x"), "no remove button");
+  await unmount();
+});
+
+test("each chip has a decorative drag handle, its input and a remove button; each category ends with \"+ Add\"", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    const items = chips(category);
+    const add = items.at(-1);
+    assert.ok(add, "the category has no chips");
+    for (const chip of items.slice(0, -1)) {
+      const handle = chip.querySelector("svg.lucide-grip-vertical");
+      assert.ok(handle, "the chip has no drag handle");
+      assert.equal(handle.getAttribute("aria-hidden"), "true");
+      assert.equal(chip.querySelectorAll("input").length, 1, "the chip has no input");
+      const buttons = chip.querySelectorAll("button");
+      assert.equal(buttons.length, 1, "the chip has no remove button");
+      assert.ok(buttons[0].querySelector("svg.lucide-x"), "the chip's button isn't an ×");
+    }
+    const addButton = add.querySelector("button");
+    assert.ok(addButton, "the category doesn't end with a button");
+    assert.equal(textOf(addButton), "Add");
+    assert.ok(addButton.querySelector("svg.lucide-plus"), "the add chip has no +");
+    assert.ok(addButton.classList.contains("border-dashed"), "the add chip isn't dashed");
+  }
+  await unmount();
+});
+
+test("a category with no skills still ends with \"+ Add\"; the card ends with \"Add category\"", async () => {
+  const { container, unmount } = await renderCard(skillsEditorFixtures.emptyCategory);
+  const empty = categories(container)[3];
+  assert.deepEqual(chips(empty).map((chip) => textOf(chip)), ["Add"]);
+  assert.equal(textOf([...container.querySelectorAll("button")].at(-1) ?? null), "Add category");
+  await unmount();
+});
+
 test("the card's visibility switch follows skills.visible", async () => {
   const { container, unmount } = await renderCard({ ...skillsEditorFixtures.design, visible: false });
   assert.equal(container.querySelector('[role="switch"]')?.getAttribute("aria-checked"), "false");
