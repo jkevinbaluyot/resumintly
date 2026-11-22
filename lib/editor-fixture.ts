@@ -1,5 +1,5 @@
 import { exampleResume } from "./example-resume.ts";
-import type { EducationItem, ExperienceItem, HeaderLink, Resume } from "./resume-schema.ts";
+import type { EducationItem, ExperienceItem, HeaderLink, ReferenceItem, ReferencesMode, Resume } from "./resume-schema.ts";
 
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
@@ -171,6 +171,40 @@ export const educationEditorFixture: EntrySectionData = {
 export const experienceEditorFixture: EntrySectionData = {
   visible: exampleResume.experience.visible,
   rows: entryListFixtures.fourRows,
+};
+
+/** Reference rows: "name · company" (whichever is set), then the role. Named by the same text. Email and phone stay in the form. */
+export const referenceRows = (items: readonly ReferenceItem[]): EntryRow[] =>
+  items.map(({ id, name, company, title }) => {
+    const text = [name, company]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" · ");
+    return { id, primary: text, secondary: title, name: text };
+  });
+
+/** What the References card reports: its entry list's events, and the mode picked in its segmented control. */
+export type ReferencesEditorEvents = EntryListEvents & {
+  onModeChange: (mode: ReferencesMode) => void;
+};
+
+/** The data the References card shows: whether its section is shown, its mode and its rows. */
+export type ReferencesSectionData = EntrySectionData & {
+  /** "full" lists the references; "onRequest" shows "Available upon request" instead. */
+  mode: ReferencesMode;
+};
+
+/** Dummy data for the References card until it is wired to the resume store. As in the design: both rows, "Show entries". */
+export const referencesEditorFixture: ReferencesSectionData = {
+  visible: exampleResume.references.visible,
+  mode: exampleResume.references.mode,
+  rows: referenceRows(exampleResume.references.items),
+};
+
+/** The References card with "Available upon request" picked. */
+export const referencesEditorOnRequestFixture: ReferencesSectionData = {
+  ...referencesEditorFixture,
+  mode: "onRequest",
 };
 
 /** An expanded experience entry's field that holds plain text. */
