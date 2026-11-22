@@ -53,7 +53,8 @@ export function SkillCategoryBlock({
             </button>
           </div>
         </div>
-        <ul className="flex gap-1.5">
+        {/* Chips that don't fit wrap onto the next line. */}
+        <ul className="flex flex-wrap gap-1.5">
           {category.items.map((skill, index) => (
             // Skills are plain strings with no id, so their position is their key.
             <SkillChip
@@ -70,7 +71,7 @@ export function SkillCategoryBlock({
               type="button"
               aria-label={`Add skill to ${name}`}
               onClick={onAddSkill}
-              className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2.5 text-sm text-accent hover:border-subtle"
+              className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2 text-sm text-accent hover:border-subtle"
             >
               <Plus aria-hidden="true" className="size-3" />
               Add

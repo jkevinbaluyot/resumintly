@@ -253,6 +253,37 @@ test("the Skills card and its pieces import no store or storage", () => {
   }
 });
 
+// jsdom lays nothing out, so the classes and the size attribute are the only check of wrapping and sizing.
+test("the chips wrap onto new lines when they don't fit", async () => {
+  const { container, unmount } = await renderCard(skillsEditorFixtures.manyChips);
+  const [tools] = categories(container);
+  const list = tools.querySelector("ul");
+  assert.ok(list, "the category has no chip list");
+  for (const name of ["flex", "flex-wrap"]) assert.ok(list.classList.contains(name), `the chip list has no ${name}`);
+  assert.ok([...list.classList].some((name) => name.startsWith("gap-")), "the chips have no gap between them");
+  assert.equal(chips(tools).length, 17);
+  await unmount();
+});
+
+test("each chip input sizes to its text, and an empty one keeps a character's width", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [{ id: "skills-sizes", label: "Mixed", items: ["Git", "Tailwind CSS", ""] }],
+  });
+  const inputs = [...categories(container)[0].querySelectorAll(":scope ul input")].filter(
+    (input) => input instanceof window.HTMLInputElement,
+  );
+  for (const input of inputs) {
+    assert.ok(input.classList.contains("field-sizing-content"), "the chip input doesn't size to its content");
+    assert.ok(!input.classList.contains("w-full"), "the chip input fills its row");
+  }
+  assert.deepEqual(
+    inputs.map((input) => input.size),
+    [3, 12, 1],
+  );
+  await unmount();
+});
+
 test("the card's visibility switch follows skills.visible", async () => {
   const { container, unmount } = await renderCard({ ...skillsEditorFixtures.design, visible: false });
   assert.equal(container.querySelector('[role="switch"]')?.getAttribute("aria-checked"), "false");
