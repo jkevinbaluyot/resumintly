@@ -98,7 +98,7 @@ test("clicking a collapsed row's chevron opens its form and focuses its Company 
   );
   const company = inputLabelled(container, "Company");
   assert.equal((company as HTMLInputElement).value, "Brightline Studio");
-  assert.equal(document.activeElement, company, "focus isn't on the Company field");
+  assert.ok(document.activeElement === company, "focus isn't on the Company field");
   await unmount();
 });
 
@@ -117,7 +117,7 @@ test("opening another entry collapses the open one and focuses the new form's Co
   buttonNamed(container, "Expand Brightline Studio · Software Engineer");
   const company = inputLabelled(container, "Company");
   assert.equal((company as HTMLInputElement).value, "Kalye Digital");
-  assert.equal(document.activeElement, company, "focus isn't on the Company field");
+  assert.ok(document.activeElement === company, "focus isn't on the Company field");
   await unmount();
 });
 
