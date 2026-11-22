@@ -159,11 +159,11 @@ test("removeLink with an unknown id changes nothing", () => {
 test("updateItem merges fields into the item with the given id", () => {
   const store = createResumeStore();
   const id = store.getState().addItem("experience");
-  store.getState().updateItem("experience", id, { company: "Engine Co", bullets: ["Built it"] });
+  store.getState().updateItem("experience", id, { company: "Engine Co", bullets: [{ id: "bullet-1", text: "Built it" }] });
   const [item] = store.getState().resume.experience.items;
   assert.equal(item.id, id);
   assert.equal(item.company, "Engine Co");
-  assert.deepEqual(item.bullets, ["Built it"]);
+  assert.deepEqual(item.bullets, [{ id: "bullet-1", text: "Built it" }]);
 });
 
 test("removeItem removes the item with the given id", () => {

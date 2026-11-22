@@ -167,7 +167,7 @@ const counter = (container: HTMLElement) => {
 const dialogNamed = (title: string) =>
   [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
 
-test("the Editor pane's inputs show the design's values: the Header card, then Northwind Labs", async () => {
+test("the Editor pane's inputs show the design's values: the Header card, Northwind Labs, then the skills", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
@@ -188,6 +188,22 @@ test("the Editor pane's inputs show the design's values: the Header card, then N
     "Led the migration of a 40-screen design system to React 19 and TypeScript",
     "Cut dashboard load time by **38%** through code-splitting and image optimisation",
     "Mentored four engineers and introduced weekly accessibility reviews",
+    "Languages",
+    "TypeScript",
+    "JavaScript",
+    "Python",
+    "SQL",
+    "Frameworks",
+    "React",
+    "Next.js",
+    "Node.js",
+    "Tailwind CSS",
+    "Tools",
+    "Git",
+    "Docker",
+    "Figma",
+    "Netlify",
+    "AWS",
   ]);
   await unmount();
 });
@@ -443,13 +459,13 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
-test("the Editor pane shows the Header, Summary, Education and Experience cards, in order", async () => {
+test("the Editor pane shows the Header, Summary, Education, Experience and Skills cards, in order", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Summary", "Education", "Experience"],
+    ["Header", "Summary", "Education", "Experience", "Skills"],
   );
   const switches = [...editor.querySelectorAll('[role="switch"]')];
   assert.deepEqual(
@@ -458,6 +474,7 @@ test("the Editor pane shows the Header, Summary, Education and Experience cards,
       ["Show Summary", "true"],
       ["Show Education", "true"],
       ["Show Experience", "true"],
+      ["Show Skills", "true"],
     ],
   );
   await unmount();
@@ -481,7 +498,7 @@ test("the Education and Experience cards show the design's entries, Northwind La
     ],
   );
   const addButtons = [...editor.querySelectorAll("button")].map((button) => textOf(button)).filter((text) => text.startsWith("Add "));
-  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience"]);
+  assert.deepEqual(addButtons, ["Add link", "Add education", "Add bullet", "Add experience", "Add category"]);
   await unmount();
 });
 
@@ -773,7 +790,7 @@ test("clicking Export JSON downloads one .json file named after the full name, p
   assert.equal(blobs[0].type, "application/json");
   const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
   assert.ok(result.success, "the file doesn't pass the schema");
-  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.schemaVersion, 2);
   assert.equal(result.data.header.fullName, "Ada Lovelace");
   await unmount();
 });
@@ -1295,7 +1312,7 @@ test("the file Export & delete downloads is the resume as edited, and passes the
   assert.equal(blobs.length, 1);
   const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
   assert.ok(result.success, "the file doesn't pass the schema");
-  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.schemaVersion, 2);
   assert.equal(result.data.header.fullName, "Ada Lovelace");
   await unmount();
 });
@@ -1730,7 +1747,7 @@ test("importing a file from a newer schema version says so", async () => {
   const { container, resume, type, unmount } = await renderFrame();
   await type("Ada Lovelace");
   const before = structuredClone(resume());
-  await chooseFile(container, new File([JSON.stringify({ ...createExampleResume(), schemaVersion: 2 })], "resume.json"));
+  await chooseFile(container, new File([JSON.stringify({ ...createExampleResume(), schemaVersion: 3 })], "resume.json"));
   assert.match(alertText(container) ?? "", /newer version/);
   assert.deepEqual(resume(), before, "the resume changed");
   await unmount();

@@ -1,0 +1,366 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, createElement, useState, type FunctionComponent } from "react";
+import { skillsEditorFixtures, type SkillsEditorProps } from "../../lib/editor-fixture.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
+
+// Skills with ids from their position, as `skill-1`, `skill-2`.
+const skillsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `skill-${index + 1}`, text }));
+
+const modules = await loadComponents(
+  readdirSync(import.meta.dirname)
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => join(import.meta.dirname, file)),
+);
+const SkillsEditorCard = modules["editor-skills-card"].SkillsEditorCard as FunctionComponent<SkillsEditorProps>;
+
+after(closeDom);
+
+const noop = () => {};
+
+// Renders the card with the given skills (the design's by default) and no-op handlers unless given.
+const renderCard = (skills = skillsEditorFixtures.design, props: Partial<SkillsEditorProps> = {}) =>
+  render(
+    createElement(SkillsEditorCard, {
+      skills,
+      onToggleVisible: noop,
+      onMoveSection: noop,
+      onLabelChange: noop,
+      onSkillChange: noop,
+      onAddSkill: noop,
+      onRemoveSkill: noop,
+      onAddCategory: noop,
+      onRemoveCategory: noop,
+      onMoveCategory: noop,
+      ...props,
+    }),
+  );
+
+const titleRow = (container: HTMLElement) => {
+  const row = container.querySelector("h2")?.parentElement;
+  assert.ok(row, "the card has no title row");
+  return row;
+};
+
+// The category blocks, in order: the items of the card's first list.
+const categories = (container: HTMLElement) => {
+  const list = container.querySelector("section ul");
+  assert.ok(list, "the card has no category list");
+  return [...list.children].filter((child) => child instanceof window.HTMLLIElement);
+};
+
+const inputValues = (element: Element) =>
+  [...element.querySelectorAll("input")].map((input) => input.value);
+
+test("the card is a section named by its Skills heading, with the star icon and \"3 categories\"", async () => {
+  const { container, unmount } = await renderCard();
+  const section = container.querySelector("section");
+  assert.ok(section, "the card is not a section");
+  assert.equal(textOf(document.getElementById(section.getAttribute("aria-labelledby") ?? "")), "Skills");
+  const row = titleRow(container);
+  assert.equal(textOf(row), "Skills3 categories");
+  assert.ok(row.querySelector("svg.lucide-star"), "the title row has no star icon");
+  assert.deepEqual(
+    [...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+    ["Move Skills up", "Move Skills down", "Show Skills"],
+  );
+  await unmount();
+});
+
+test("the design's three categories show their label, then their skills, in order", async () => {
+  const { container, unmount } = await renderCard();
+  assert.deepEqual(categories(container).map(inputValues), [
+    ["Languages", "TypeScript", "JavaScript", "Python", "SQL"],
+    ["Frameworks", "React", "Next.js", "Node.js", "Tailwind CSS"],
+    ["Tools", "Git", "Docker", "Figma", "Netlify", "AWS"],
+  ]);
+  await unmount();
+});
+
+test("a category with no skills shows only its label, and the count follows the categories", async () => {
+  const { container, unmount } = await renderCard(skillsEditorFixtures.emptyCategory);
+  assert.match(textOf(titleRow(container)), /4 categories$/);
+  assert.deepEqual(inputValues(categories(container)[3]), ["Soft skills"]);
+  await unmount();
+});
+
+// The chips of a category: the items of its own list.
+const chips = (category: Element) => {
+  const list = category.querySelector("ul");
+  assert.ok(list, "the category has no chip list");
+  return [...list.children];
+};
+
+test("each category has a decorative drag handle, its label input, up, down and remove", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    const handle = category.querySelector(":scope > svg.lucide-grip-vertical");
+    assert.ok(handle, "the category has no drag handle");
+    assert.equal(handle.getAttribute("aria-hidden"), "true");
+    const label = category.querySelector("input");
+    assert.ok(label, "the category has no label input");
+    const controls = label.parentElement?.querySelectorAll(":scope > div > button");
+    assert.equal(controls?.length, 3, "the label row hasn't up, down and remove");
+  }
+  const [languages] = categories(container);
+  const row = languages.querySelector("input")?.parentElement;
+  assert.ok(row);
+  assert.ok(row.querySelector("svg.lucide-chevron-up"), "no up button");
+  assert.ok(row.querySelector("svg.lucide-chevron-down"), "no down button");
+  assert.ok(row.querySelector("svg.lucide-x"), "no remove button");
+  await unmount();
+});
+
+test("each chip has a decorative drag handle, its input and a remove button; each category ends with \"+ Add\"", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    const items = chips(category);
+    const add = items.at(-1);
+    assert.ok(add, "the category has no chips");
+    for (const chip of items.slice(0, -1)) {
+      const handle = chip.querySelector("svg.lucide-grip-vertical");
+      assert.ok(handle, "the chip has no drag handle");
+      assert.equal(handle.getAttribute("aria-hidden"), "true");
+      assert.equal(chip.querySelectorAll("input").length, 1, "the chip has no input");
+      const buttons = chip.querySelectorAll("button");
+      assert.equal(buttons.length, 1, "the chip has no remove button");
+      assert.ok(buttons[0].querySelector("svg.lucide-x"), "the chip's button isn't an ×");
+    }
+    const addButton = add.querySelector("button");
+    assert.ok(addButton, "the category doesn't end with a button");
+    assert.equal(textOf(addButton), "Add");
+    assert.ok(addButton.querySelector("svg.lucide-plus"), "the add chip has no +");
+    assert.ok(addButton.classList.contains("border-dashed"), "the add chip isn't dashed");
+  }
+  await unmount();
+});
+
+// jsdom lays nothing out, so the size class is the only check. WCAG 2.5.8 asks for 24 by 24 px targets.
+test("every remove, move and add button is at least 24 px square", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    for (const button of category.querySelectorAll("button")) {
+      const sized = [...button.classList].some((name) => name === "size-6" || name === "h-6.5");
+      assert.ok(sized, `${button.getAttribute("aria-label")} is smaller than 24 px`);
+    }
+  }
+  await unmount();
+});
+
+test("a category with no skills still ends with \"+ Add\"; the card ends with \"Add category\"", async () => {
+  const { container, unmount } = await renderCard(skillsEditorFixtures.emptyCategory);
+  const empty = categories(container)[3];
+  assert.deepEqual(chips(empty).map((chip) => textOf(chip)), ["Add"]);
+  assert.equal(textOf([...container.querySelectorAll("button")].at(-1) ?? null), "Add category");
+  await unmount();
+});
+
+// The accessible name of every button or input in a category, in order.
+const controlNames = (category: Element) =>
+  [...category.querySelectorAll("button, input")].map((control) => control.getAttribute("aria-label"));
+
+test("a category's controls are named by its label, and its chips' by their skill", async () => {
+  const { container, unmount } = await renderCard();
+  assert.deepEqual(controlNames(categories(container)[0]), [
+    "Category 1 label",
+    "Move Languages up",
+    "Move Languages down",
+    "Remove category Languages",
+    "Languages skill 1",
+    "Remove TypeScript from Languages",
+    "Languages skill 2",
+    "Remove JavaScript from Languages",
+    "Languages skill 3",
+    "Remove Python from Languages",
+    "Languages skill 4",
+    "Remove SQL from Languages",
+    "Add skill to Languages",
+  ]);
+  const tools = controlNames(categories(container)[2]);
+  assert.equal(tools[0], "Category 3 label");
+  assert.ok(tools.includes("Remove category Tools"), "no \"Remove category Tools\"");
+  assert.ok(tools.includes("Remove AWS from Tools"), "no \"Remove AWS from Tools\"");
+  await unmount();
+});
+
+test("a blank label or skill is named \"untitled\" with its position", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [{ id: "skills-blank", label: "  ", items: skillsOf(" ") }],
+  });
+  assert.deepEqual(controlNames(categories(container)[0]), [
+    "Category 1 label",
+    "Move untitled category 1 up",
+    "Move untitled category 1 down",
+    "Remove category untitled category 1",
+    "untitled category 1 skill 1",
+    "Remove untitled skill 1 from untitled category 1",
+    "Add skill to untitled category 1",
+  ]);
+  await unmount();
+});
+
+test("no two controls share a name, with blank, repeated and repeated-blank labels and skills", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [
+      { id: "skills-a", label: "Tools", items: skillsOf("React", "react ", "", " ") },
+      { id: "skills-b", label: "tools", items: skillsOf("React") },
+      { id: "skills-c", label: "", items: skillsOf("") },
+      { id: "skills-d", label: " ", items: skillsOf("") },
+    ],
+  });
+  const names = categories(container).flatMap(controlNames);
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index);
+  assert.deepEqual(repeated, [], "some controls share a name");
+  assert.deepEqual(controlNames(categories(container)[0]).slice(1, 12), [
+    "Move Tools (category 1) up",
+    "Move Tools (category 1) down",
+    "Remove category Tools (category 1)",
+    "Tools (category 1) skill 1",
+    "Remove React (skill 1) from Tools (category 1)",
+    "Tools (category 1) skill 2",
+    "Remove react (skill 2) from Tools (category 1)",
+    "Tools (category 1) skill 3",
+    "Remove untitled skill 3 from Tools (category 1)",
+    "Tools (category 1) skill 4",
+    "Remove untitled skill 4 from Tools (category 1)",
+  ]);
+  await unmount();
+});
+
+test("every control calls its handler with its category's id and the skill's id", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
+    onToggleVisible: (next) => calls.push(["visible", next]),
+    onMoveSection: (direction) => calls.push(["section", direction]),
+    onAddSkill: (id) => calls.push(["add skill", id]),
+    onRemoveSkill: (id, skillId) => calls.push(["remove skill", id, skillId]),
+    onAddCategory: () => calls.push(["add category"]),
+    onRemoveCategory: (id) => calls.push(["remove category", id]),
+    onMoveCategory: (id, direction) => calls.push(["move category", id, direction]),
+  });
+  for (const button of container.querySelectorAll("button")) await act(async () => button.click());
+  assert.deepEqual(calls, [
+    ["section", "up"],
+    ["section", "down"],
+    ["visible", false],
+    ...skillsEditorFixtures.design.items.flatMap(({ id, items }) => [
+      ["move category", id, "up"],
+      ["move category", id, "down"],
+      ["remove category", id],
+      ...items.map((skill) => ["remove skill", id, skill.id]),
+      ["add skill", id],
+    ]),
+    ["add category"],
+  ]);
+  await unmount();
+});
+
+test("typing in a label or a chip calls onLabelChange or onSkillChange", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
+    onLabelChange: (id, label) => calls.push(["label", id, label]),
+    onSkillChange: (id, skillId, text) => calls.push(["skill", id, skillId, text]),
+  });
+  const input = (name: string) => {
+    const found = container.querySelector(`input[aria-label="${name}"]`);
+    assert.ok(found instanceof window.HTMLInputElement, `no "${name}" input`);
+    return found;
+  };
+  await typeInto(input("Category 2 label"), "Libraries");
+  await typeInto(input("Tools skill 5"), "Azure");
+  assert.deepEqual(calls, [
+    ["label", "skills-frameworks", "Libraries"],
+    ["skill", "skills-tools", "skills-tools-aws", "Azure"],
+  ]);
+  await unmount();
+});
+
+// The card over its own copy of the design's skills, where removing a skill takes it out.
+function CardRemovingSkills() {
+  const [skills, setSkills] = useState(skillsEditorFixtures.design);
+  return createElement(SkillsEditorCard, {
+    skills,
+    onToggleVisible: noop,
+    onMoveSection: noop,
+    onLabelChange: noop,
+    onSkillChange: noop,
+    onAddSkill: noop,
+    onRemoveSkill: (id, skillId) =>
+      setSkills((current) => ({
+        ...current,
+        items: current.items.map((category) =>
+          category.id === id ? { ...category, items: category.items.filter((skill) => skill.id !== skillId) } : category,
+        ),
+      })),
+    onAddCategory: noop,
+    onRemoveCategory: noop,
+    onMoveCategory: noop,
+  });
+}
+
+test("removing a skill keeps focus on the skill that had it, not the one that moves into its place", async () => {
+  const { container, unmount } = await render(createElement(CardRemovingSkills));
+  const [, , python] = categories(container)[0].querySelectorAll(":scope ul input");
+  assert.ok(python instanceof window.HTMLInputElement);
+  assert.equal(python.value, "Python");
+  python.focus();
+  const removeJavaScript = container.querySelector('button[aria-label="Remove JavaScript from Languages"]');
+  assert.ok(removeJavaScript instanceof window.HTMLButtonElement, "no button removes JavaScript");
+  await act(async () => removeJavaScript.click());
+  assert.deepEqual(inputValues(categories(container)[0]), ["Languages", "TypeScript", "Python", "SQL"]);
+  assert.ok(document.activeElement instanceof window.HTMLInputElement, "focus left the chip inputs");
+  assert.equal(document.activeElement.value, "Python");
+  await unmount();
+});
+
+test("the Skills card and its pieces import no store or storage", () => {
+  // Only the presentational pieces: React, the icons, the other editor components, types and the naming helper.
+  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/(editor-fixture|unique-names))$/;
+  for (const file of ["editor-skills-card.tsx", "editor-skill-category.tsx", "editor-skill-chip.tsx"]) {
+    const source = readFileSync(join(import.meta.dirname, file), "utf8");
+    for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {
+      assert.match(specifier, allowed, `${file} imports ${specifier}`);
+    }
+  }
+});
+
+// jsdom lays nothing out, so the classes and the size attribute are the only check of wrapping and sizing.
+test("the chips wrap onto new lines when they don't fit", async () => {
+  const { container, unmount } = await renderCard(skillsEditorFixtures.manyChips);
+  const [tools] = categories(container);
+  const list = tools.querySelector("ul");
+  assert.ok(list, "the category has no chip list");
+  for (const name of ["flex", "flex-wrap"]) assert.ok(list.classList.contains(name), `the chip list has no ${name}`);
+  assert.ok([...list.classList].some((name) => name.startsWith("gap-")), "the chips have no gap between them");
+  assert.equal(chips(tools).length, 17);
+  await unmount();
+});
+
+test("each chip input sizes to its text, and an empty one keeps a character's width", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [{ id: "skills-sizes", label: "Mixed", items: skillsOf("Git", "Tailwind CSS", "") }],
+  });
+  const inputs = [...categories(container)[0].querySelectorAll(":scope ul input")].filter(
+    (input) => input instanceof window.HTMLInputElement,
+  );
+  for (const input of inputs) {
+    assert.ok(input.classList.contains("field-sizing-content"), "the chip input doesn't size to its content");
+    assert.ok(!input.classList.contains("w-full"), "the chip input fills its row");
+  }
+  assert.deepEqual(
+    inputs.map((input) => input.size),
+    [3, 12, 1],
+  );
+  await unmount();
+});
+
+test("the card's visibility switch follows skills.visible", async () => {
+  const { container, unmount } = await renderCard({ ...skillsEditorFixtures.design, visible: false });
+  assert.equal(container.querySelector('[role="switch"]')?.getAttribute("aria-checked"), "false");
+  await unmount();
+});

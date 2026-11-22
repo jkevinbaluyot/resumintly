@@ -7,7 +7,7 @@ import type { Resume } from "./resume-schema.ts";
  * Markdown markers.
  */
 export const exampleResume: Resume = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   settings: {
     template: "harvard",
     accentColor: "#1F3A5F",
@@ -49,9 +49,9 @@ export const exampleResume: Resume = {
         location: "Manila, Philippines",
         dates: "Mar 2022 – Present",
         bullets: [
-          "Led the migration of a 40-screen design system to React 19 and TypeScript",
-          "Cut dashboard load time by **38%** through code-splitting and image optimisation",
-          "Mentored four engineers and introduced weekly accessibility reviews",
+          { id: "experience-northwind-bullet-1", text: "Led the migration of a 40-screen design system to React 19 and TypeScript" },
+          { id: "experience-northwind-bullet-2", text: "Cut dashboard load time by **38%** through code-splitting and image optimisation" },
+          { id: "experience-northwind-bullet-3", text: "Mentored four engineers and introduced weekly accessibility reviews" },
         ],
       },
       {
@@ -61,9 +61,9 @@ export const exampleResume: Resume = {
         location: "Remote",
         dates: "Jun 2019 – Feb 2022",
         bullets: [
-          "Built a booking platform serving 120,000 monthly customers",
-          "Designed a component library adopted by three product teams",
-          "Reduced checkout errors by 22% with end-to-end test coverage",
+          { id: "experience-brightline-bullet-1", text: "Built a booking platform serving 120,000 monthly customers" },
+          { id: "experience-brightline-bullet-2", text: "Designed a component library adopted by three product teams" },
+          { id: "experience-brightline-bullet-3", text: "Reduced checkout errors by 22% with end-to-end test coverage" },
         ],
       },
       {
@@ -73,8 +73,8 @@ export const exampleResume: Resume = {
         location: "Quezon City, Philippines",
         dates: "Jul 2018 – May 2019",
         bullets: [
-          "Shipped marketing sites for 15 clients using Next.js and a headless CMS",
-          "Automated deploys to Netlify, cutting release time from hours to minutes",
+          { id: "experience-kalye-bullet-1", text: "Shipped marketing sites for 15 clients using Next.js and a headless CMS" },
+          { id: "experience-kalye-bullet-2", text: "Automated deploys to Netlify, cutting release time from hours to minutes" },
         ],
       },
       {
@@ -84,8 +84,8 @@ export const exampleResume: Resume = {
         location: "Manila, Philippines",
         dates: "Jan 2017 – Jun 2018",
         bullets: [
-          "Built websites for small businesses and student organisations",
-          "Handled hosting, domains and maintenance for eight long-term clients",
+          { id: "experience-freelance-bullet-1", text: "Built websites for small businesses and student organisations" },
+          { id: "experience-freelance-bullet-2", text: "Handled hosting, domains and maintenance for eight long-term clients" },
         ],
       },
     ],
@@ -96,17 +96,33 @@ export const exampleResume: Resume = {
       {
         id: "skills-languages",
         label: "Languages",
-        items: ["TypeScript", "JavaScript", "Python", "SQL"],
+        items: [
+          { id: "skills-languages-typescript", text: "TypeScript" },
+          { id: "skills-languages-javascript", text: "JavaScript" },
+          { id: "skills-languages-python", text: "Python" },
+          { id: "skills-languages-sql", text: "SQL" },
+        ],
       },
       {
         id: "skills-frameworks",
         label: "Frameworks",
-        items: ["React", "Next.js", "Node.js", "Tailwind CSS"],
+        items: [
+          { id: "skills-frameworks-react", text: "React" },
+          { id: "skills-frameworks-next-js", text: "Next.js" },
+          { id: "skills-frameworks-node-js", text: "Node.js" },
+          { id: "skills-frameworks-tailwind-css", text: "Tailwind CSS" },
+        ],
       },
       {
         id: "skills-tools",
         label: "Tools",
-        items: ["Git", "Docker", "Figma", "Netlify", "AWS"],
+        items: [
+          { id: "skills-tools-git", text: "Git" },
+          { id: "skills-tools-docker", text: "Docker" },
+          { id: "skills-tools-figma", text: "Figma" },
+          { id: "skills-tools-netlify", text: "Netlify" },
+          { id: "skills-tools-aws", text: "AWS" },
+        ],
       },
     ],
   },

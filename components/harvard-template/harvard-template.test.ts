@@ -4,6 +4,11 @@ import { exampleResume } from "../../lib/example-resume.ts";
 import type { SectionKey } from "../../lib/resume-schema.ts";
 import { closeDom, renderTemplate, templateSources, textOf } from "./harvard-test-dom.ts";
 
+// Bullets with ids from their position, as `bullet-1`, `bullet-2`.
+const bulletsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `bullet-${index + 1}`, text }));
+// Skills with ids from their position, as `skill-1`, `skill-2`.
+const skillsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `skill-${index + 1}`, text }));
+
 after(closeDom);
 
 test("HarvardTemplate takes its accent from resume.settings.accentColor", async () => {
@@ -145,7 +150,7 @@ test("experience bullets show their Markdown as formatting in a disc list, with 
     assert.match(list.className, /\blist-disc\b/, `${company} bullets have no disc markers`);
     assert.deepEqual(
       [...list.querySelectorAll("li")].map(textOf),
-      bullets.map((bullet) => bullet.replace("**38%**", "38%")),
+      bullets.map((bullet) => bullet.text.replace("**38%**", "38%")),
     );
   });
   const bold = sectionOf(container, "Experience").querySelectorAll("li strong");
@@ -159,7 +164,7 @@ const withFreeText = (text: string) => {
   return {
     ...exampleResume,
     summary: { ...exampleResume.summary, text },
-    experience: { ...exampleResume.experience, items: [{ ...job, bullets: [text] }] },
+    experience: { ...exampleResume.experience, items: [{ ...job, bullets: bulletsOf(text) }] },
   };
 };
 
@@ -236,7 +241,7 @@ test("Markdown markers in other fields still show as typed", async () => {
     },
     skills: {
       ...exampleResume.skills,
-      items: [{ ...group, label: "*Tools*", items: ["**Git**", "[Docker](https://a.com)"] }],
+      items: [{ ...group, label: "*Tools*", items: skillsOf("**Git**", "[Docker](https://a.com)") }],
     },
     references: {
       ...exampleResume.references,
@@ -276,7 +281,7 @@ test("skills show a bold label and comma-separated items", async () => {
 test("a skill group with a blank or whitespace-only label shows only its skills, with no colon or empty bold", async () => {
   const [group] = exampleResume.skills.items;
   for (const label of ["", "  "]) {
-    const resume = { ...exampleResume, skills: { visible: true, items: [{ ...group, label, items: ["Git"] }] } };
+    const resume = { ...exampleResume, skills: { visible: true, items: [{ ...group, label, items: skillsOf("Git") }] } };
     const { container, unmount } = await renderTemplate(resume);
     const [line] = entriesOf(sectionOf(container, "Skills"));
     assert.equal(line.textContent, "Git");
@@ -289,7 +294,7 @@ test("a skill group with a label shows the bold label, one space, then its skill
   const [group] = exampleResume.skills.items;
   const resume = {
     ...exampleResume,
-    skills: { visible: true, items: [{ ...group, label: "Tools", items: ["Git", "Docker"] }] },
+    skills: { visible: true, items: [{ ...group, label: "Tools", items: skillsOf("Git", "Docker") }] },
   };
   const { container, unmount } = await renderTemplate(resume);
   const [line] = entriesOf(sectionOf(container, "Skills"));
@@ -416,16 +421,16 @@ test("blank entries, bullets and skills inside a shown section do not show", asy
     experience: {
       visible: true,
       items: [
-        { ...job, bullets: ["", "Shipped", "  "] },
-        { ...job, id: "blank", company: "", title: "", location: "", dates: " ", bullets: [" "] },
+        { ...job, bullets: bulletsOf("", "Shipped", "  ") },
+        { ...job, id: "blank", company: "", title: "", location: "", dates: " ", bullets: bulletsOf(" ") },
       ],
     },
     skills: {
       visible: true,
       items: [
-        { ...group, items: ["Git", " "] },
+        { ...group, items: skillsOf("Git", " ") },
         { ...group, id: "label", label: "Frameworks", items: [] },
-        { ...group, id: "blank", label: " ", items: [""] },
+        { ...group, id: "blank", label: " ", items: skillsOf("") },
       ],
     },
     references: {

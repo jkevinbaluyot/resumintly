@@ -25,5 +25,5 @@ test("harvardOnRequestFixture only switches references to on request", () => {
 
 test("harvardLongBulletFixture adds a bullet long enough to wrap", () => {
   const bullets = harvardLongBulletFixture.experience.items[0].bullets;
-  assert.ok(bullets.some((bullet) => bullet.length > 150));
+  assert.ok(bullets.some((bullet) => bullet.text.length > 150));
 });

@@ -167,11 +167,11 @@ for (const [label, createResume] of [
     assert.deepEqual(result.data, resume);
   });
 
-  test(`resumeJson of the ${label} resume has schemaVersion 1 at the top level`, () => {
+  test(`resumeJson of the ${label} resume has schemaVersion 2 at the top level`, () => {
     const parsed: unknown = JSON.parse(resumeJson(createResume()));
     assert.ok(typeof parsed === "object" && parsed !== null);
     assert.ok("schemaVersion" in parsed);
-    assert.equal(parsed.schemaVersion, 1);
+    assert.equal(parsed.schemaVersion, 2);
   });
 
   test(`resumeJson of the ${label} resume has no persist envelope`, () => {
@@ -189,7 +189,7 @@ test("resumeJson indents with 2 spaces and ends with a newline", () => {
 });
 
 test("resumeJson still serialises a resume that fails the schema", () => {
-  const invalid = { ...createEmptyResume(), schemaVersion: 2 as unknown as 1 };
+  const invalid = { ...createEmptyResume(), schemaVersion: 3 as unknown as 2 };
   assert.ok(!ResumeSchema.safeParse(invalid).success);
   assert.deepEqual(JSON.parse(resumeJson(invalid)), invalid);
 });

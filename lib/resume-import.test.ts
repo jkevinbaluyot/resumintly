@@ -54,9 +54,9 @@ test("a file of exactly 1 MB is not rejected for its size", async () => {
 });
 
 const newerVersionCases: [string, unknown][] = [
-  ["version 2 of an otherwise valid file", { ...createEmptyResume(), schemaVersion: 2 }],
+  ["version 3 of an otherwise valid file", { ...createEmptyResume(), schemaVersion: 3 }],
   ["version 99 of an otherwise valid file", { ...createEmptyResume(), schemaVersion: 99 }],
-  ["version 2 with an unknown shape", { schemaVersion: 2, anything: "else" }],
+  ["version 3 with an unknown shape", { schemaVersion: 3, anything: "else" }],
 ];
 
 for (const [name, content] of newerVersionCases) {
@@ -69,7 +69,7 @@ for (const [name, content] of newerVersionCases) {
 
 const wrongShapeCases: [string, unknown][] = [
   ["a missing schemaVersion", { ...createEmptyResume(), schemaVersion: undefined }],
-  ["a string schemaVersion", { ...createEmptyResume(), schemaVersion: "2" }],
+  ["a string schemaVersion", { ...createEmptyResume(), schemaVersion: "3" }],
   ["a fractional schemaVersion", { ...createEmptyResume(), schemaVersion: 1.5 }],
   ["a top-level array", [createEmptyResume()]],
   ["a top-level null", null],
@@ -174,4 +174,31 @@ test("error messages never show Zod jargon", async () => {
     await importBroken([["references", "mode"], "x"]),
   ];
   for (const error of errors) assert.doesNotMatch(error, /Invalid input|expected|received|\[|\{/);
+});
+
+test("a version 1 file imports as version 2, its string bullets and skills given ids", async () => {
+  const example = createExampleResume();
+  const versionOne = {
+    ...example,
+    schemaVersion: 1,
+    experience: {
+      ...example.experience,
+      items: example.experience.items.map((job) => ({ ...job, bullets: job.bullets.map(({ text }) => text) })),
+    },
+    skills: {
+      ...example.skills,
+      items: example.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
+    },
+  };
+  const result = await readResumeFile(new File([JSON.stringify(versionOne)], "r.json"));
+  assert.ok(result.ok, "the version 1 file was rejected");
+  assert.equal(result.resume.schemaVersion, 2);
+  assert.deepEqual(
+    result.resume.skills.items.map((category) => category.items.map(({ text }) => text)),
+    versionOne.skills.items.map((category) => category.items),
+  );
+  assert.deepEqual(
+    result.resume.experience.items.map((job) => job.bullets.map(({ text }) => text)),
+    versionOne.experience.items.map((job) => job.bullets),
+  );
 });

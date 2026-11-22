@@ -14,7 +14,7 @@ export function HarvardSkills({ items }: HarvardSkillsProps) {
           <strong className="font-bold">{`${category.label}:`}</strong>{" "}
         </>
       )}
-      {category.items.join(", ")}
+      {category.items.map((skill) => skill.text).join(", ")}
     </p>
   ));
 }

@@ -166,13 +166,13 @@ export const experienceEditorFixture: EntrySectionData = {
 /** An expanded experience entry's field that holds plain text. */
 export type ExperienceEditorField = Exclude<keyof ExperienceItem, "id" | "bullets">;
 
-/** What an expanded experience entry reports. Bullets have no ids, so they are named by position. */
+/** What an expanded experience entry reports. Bullets are named by id, as their positions change. */
 export type ExperienceEntryEvents = {
   onFieldChange: (field: ExperienceEditorField, value: string) => void;
-  onBulletChange: (index: number, text: string) => void;
+  onBulletChange: (bulletId: string, text: string) => void;
   onAddBullet: () => void;
-  onRemoveBullet: (index: number) => void;
-  onMoveBullet: (index: number, direction: MoveDirection) => void;
+  onRemoveBullet: (bulletId: string) => void;
+  onMoveBullet: (bulletId: string, direction: MoveDirection) => void;
   onCollapse: () => void;
   onRemove: () => void;
 };
@@ -191,7 +191,65 @@ export const experienceEntryFixtures = {
   /** The design's Northwind Labs entry, whose second bullet has **bold** markers. */
   threeBullets: northwind,
   /** A single bullet, not typed yet. */
-  emptyBullet: { ...northwind, bullets: [""] },
+  emptyBullet: { ...northwind, bullets: [{ id: `${northwind.id}-bullet-empty`, text: "" }] },
   /** A bullet whose **bold** markers show as typed, not as bold text. */
   boldBullet: { ...northwind, bullets: [northwind.bullets[1]] },
 } satisfies Record<string, ExperienceItem>;
+
+/** What the Skills card reports. Categories and skills are named by id, as their positions change. */
+export type SkillsEditorEvents = SectionTitleRowEvents & {
+  onLabelChange: (id: string, label: string) => void;
+  onSkillChange: (id: string, skillId: string, text: string) => void;
+  onAddSkill: (id: string) => void;
+  onRemoveSkill: (id: string, skillId: string) => void;
+  onAddCategory: () => void;
+  onRemoveCategory: (id: string) => void;
+  onMoveCategory: (id: string, direction: MoveDirection) => void;
+};
+
+/** The data the Skills card shows, and what it reports. Its visibility is `skills.visible`. */
+export type SkillsEditorProps = SkillsEditorEvents & {
+  skills: Resume["skills"];
+};
+
+/** The count shown in the Skills title row: "1 category", "3 categories". */
+export const categoryCount = (count: number) => (count === 1 ? "1 category" : `${count} categories`);
+
+/** Dummy data for the Skills card until it is wired to the resume store: one per variant. */
+export const skillsEditorFixtures = {
+  /** The design's three categories: Languages, Frameworks and Tools. */
+  design: exampleResume.skills,
+  /** The design's categories, then one with no skills yet: only its "+ Add" chip. */
+  emptyCategory: {
+    ...exampleResume.skills,
+    items: [...exampleResume.skills.items, { id: "skills-soft", label: "Soft skills", items: [] }],
+  },
+  /** One category with more chips than fit on a line, so they wrap. */
+  manyChips: {
+    ...exampleResume.skills,
+    items: [
+      {
+        id: "skills-tools-many",
+        label: "Tools",
+        items: [
+          { id: "skills-tools-many-git", text: "Git" },
+          { id: "skills-tools-many-docker", text: "Docker" },
+          { id: "skills-tools-many-figma", text: "Figma" },
+          { id: "skills-tools-many-netlify", text: "Netlify" },
+          { id: "skills-tools-many-aws", text: "AWS" },
+          { id: "skills-tools-many-kubernetes", text: "Kubernetes" },
+          { id: "skills-tools-many-terraform", text: "Terraform" },
+          { id: "skills-tools-many-github-actions", text: "GitHub Actions" },
+          { id: "skills-tools-many-storybook", text: "Storybook" },
+          { id: "skills-tools-many-playwright", text: "Playwright" },
+          { id: "skills-tools-many-vite", text: "Vite" },
+          { id: "skills-tools-many-webpack", text: "Webpack" },
+          { id: "skills-tools-many-postgresql", text: "PostgreSQL" },
+          { id: "skills-tools-many-redis", text: "Redis" },
+          { id: "skills-tools-many-vitest", text: "Vitest" },
+          { id: "skills-tools-many-jira", text: "Jira" },
+        ],
+      },
+    ],
+  },
+} satisfies Record<string, Resume["skills"]>;

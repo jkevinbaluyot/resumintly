@@ -16,6 +16,7 @@ import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-tit
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
+import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -30,6 +31,7 @@ import {
   educationEditorFixture,
   experienceEditorFixture,
   experienceEntryFixtures,
+  skillsEditorFixtures,
 } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
@@ -441,6 +443,18 @@ export function BuilderFrame() {
               onExpand={noop}
               onMove={noop}
               onAdd={noop}
+            />
+            <SkillsEditorCard
+              skills={skillsEditorFixtures.design}
+              onToggleVisible={noop}
+              onMoveSection={noop}
+              onLabelChange={noop}
+              onSkillChange={noop}
+              onAddSkill={noop}
+              onRemoveSkill={noop}
+              onAddCategory={noop}
+              onRemoveCategory={noop}
+              onMoveCategory={noop}
             />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
