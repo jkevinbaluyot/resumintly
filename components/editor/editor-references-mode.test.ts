@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import type { ReferencesMode } from "../../lib/resume-schema.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
-
-type ReferencesModeControlProps = { mode: ReferencesMode; onModeChange: (mode: ReferencesMode) => void };
+import type { ReferencesModeControlProps } from "./editor-references-mode.tsx";
 
 const modules = await loadComponents([join(import.meta.dirname, "editor-references-mode.tsx")]);
 const ReferencesModeControl = modules["editor-references-mode"].ReferencesModeControl as FunctionComponent<ReferencesModeControlProps>;
