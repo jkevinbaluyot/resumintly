@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   educationEditorFixture,
+  educationEntryFixtures,
+  educationName,
   educationRows,
   entryCount,
   entryListFixtures,
@@ -13,15 +15,30 @@ import {
 } from "./editor-fixture.ts";
 import { exampleResume } from "./example-resume.ts";
 
-test("education rows show the school, then the dates, and are named by the school", () => {
+test("education rows show the school, then the dates, and are named by school · degree", () => {
   assert.deepEqual(educationRows(exampleResume.education.items), [
     {
       id: "education-up-diliman",
       primary: "University of the Philippines Diliman",
       secondary: "Jun 2014 – Apr 2018",
-      name: "University of the Philippines Diliman",
+      name: "University of the Philippines Diliman · B.S. Computer Science",
     },
   ]);
+});
+
+test("two degrees at one school get different names", () => {
+  const [item] = exampleResume.education.items;
+  const names = educationRows([
+    { ...item, id: "a", degree: "B.S. Computer Science" },
+    { ...item, id: "b", degree: "M.S. Computer Science" },
+  ]).map(({ name }) => name);
+  assert.notEqual(names[0], names[1]);
+});
+
+test("an education entry's name uses whichever of school and degree is set, trimmed", () => {
+  assert.equal(educationName({ school: " UP Diliman ", degree: "  " }), "UP Diliman");
+  assert.equal(educationName({ school: "", degree: " B.A. " }), "B.A.");
+  assert.equal(educationName({ school: " ", degree: "" }), "");
 });
 
 test("experience rows show company · title, then the dates, and are named by that text", () => {
@@ -54,8 +71,8 @@ test("education rows trim the school, as experience rows trim theirs", () => {
   const [item] = exampleResume.education.items;
   assert.deepEqual(
     educationRows([
-      { ...item, school: "  UP Diliman " },
-      { ...item, school: "  " },
+      { ...item, school: "  UP Diliman ", degree: " " },
+      { ...item, school: "  ", degree: "" },
     ]).map(({ primary, name }) => [primary, name]),
     [
       ["UP Diliman", "UP Diliman"],
@@ -117,4 +134,17 @@ test("the Skills fixtures cover the design's three categories, a category with n
   assert.deepEqual(emptyCategory.items.at(-1)?.items, []);
   assert.equal(manyChips.items.length, 1);
   assert.ok(manyChips.items[0].items.length > 10, "the many-chips fixture has too few chips to wrap");
+});
+
+test("the expanded education entry's fixtures cover the design's entry and an empty one", () => {
+  const { design, empty } = educationEntryFixtures;
+  assert.deepEqual(design, {
+    id: "education-up-diliman",
+    school: "University of the Philippines Diliman",
+    location: "Quezon City, Philippines",
+    degree: "B.S. Computer Science",
+    dates: "Jun 2014 – Apr 2018",
+  });
+  assert.ok(empty.id, "the empty entry has no id");
+  assert.deepEqual({ ...empty, id: "" }, { id: "", school: "", degree: "", location: "", dates: "" });
 });

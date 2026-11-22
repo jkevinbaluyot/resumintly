@@ -119,9 +119,19 @@ export type EntrySectionData = {
 /** The count shown in an entry list's title row: "1 entry", "4 entries". */
 export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count} entries`);
 
-/** Education rows: the school, then the dates. */
+/**
+ * What an education entry's buttons call it, collapsed or expanded: "school · degree" (whichever is set),
+ * so two degrees at one school differ. Blank when both are; the buttons then say "untitled entry".
+ */
+export const educationName = ({ school, degree }: Pick<EducationItem, "school" | "degree">) =>
+  [school, degree]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+
+/** Education rows: the school, then the dates. Named by `educationName`, as the expanded form is. */
 export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
-  items.map(({ id, school, dates }) => ({ id, primary: school.trim(), secondary: dates, name: school.trim() }));
+  items.map((item) => ({ id: item.id, primary: item.school.trim(), secondary: item.dates, name: educationName(item) }));
 
 /** Experience rows: "company · title" (whichever is set), then the dates. Named by the same text, so two roles at one company differ. */
 export const experienceRows = (items: readonly ExperienceItem[]): EntryRow[] =>
@@ -253,3 +263,30 @@ export const skillsEditorFixtures = {
     ],
   },
 } satisfies Record<string, Resume["skills"]>;
+
+/** An expanded education entry's field: every one holds plain text. */
+export type EducationEditorField = Exclude<keyof EducationItem, "id">;
+
+/** What an expanded education entry reports. */
+export type EducationEntryEvents = {
+  onFieldChange: (field: EducationEditorField, value: string) => void;
+  onCollapse: () => void;
+  onRemove: () => void;
+};
+
+/** The data an expanded education entry shows, and what it reports. */
+export type EducationEntryProps = EducationEntryEvents & {
+  item: EducationItem;
+  /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
+  onMove: (direction: MoveDirection) => void;
+};
+
+const [diliman] = exampleResume.education.items;
+
+/** Dummy entries for the expanded education form until it is wired to the resume store: one per variant. */
+export const educationEntryFixtures = {
+  /** The design's University of the Philippines Diliman entry. */
+  design: diliman,
+  /** A new entry, not typed yet. */
+  empty: { id: "education-new", school: "", degree: "", location: "", dates: "" },
+} satisfies Record<string, EducationItem>;

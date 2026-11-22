@@ -491,7 +491,7 @@ test("the Education and Experience cards show the design's entries, Northwind La
   assert.deepEqual(
     [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
     [
-      "Expand University of the Philippines Diliman",
+      "Expand University of the Philippines Diliman · B.S. Computer Science",
       "Expand Brightline Studio · Software Engineer",
       "Expand Kalye Digital · Junior Web Developer",
       "Expand Freelance · Web Developer",
