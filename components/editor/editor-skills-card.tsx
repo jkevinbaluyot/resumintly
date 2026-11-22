@@ -3,6 +3,7 @@ import { AddButton } from "@/components/editor/editor-add-button";
 import { SectionCard } from "@/components/editor/editor-section-card";
 import { SkillCategoryBlock } from "@/components/editor/editor-skill-category";
 import { categoryCount, type SkillsEditorProps } from "@/lib/editor-fixture";
+import { uniqueNames } from "@/lib/unique-names";
 
 /** The Skills card of the editor: a block per category, its label then its skill chips, then "Add category". */
 export function SkillsEditorCard({
@@ -17,6 +18,10 @@ export function SkillsEditorCard({
   onRemoveCategory,
   onMoveCategory,
 }: SkillsEditorProps) {
+  const names = uniqueNames(
+    skills.items.map(({ label }) => label),
+    "category",
+  );
   return (
     <SectionCard
       title="Skills"
@@ -33,6 +38,7 @@ export function SkillsEditorCard({
               key={category.id}
               category={category}
               position={index + 1}
+              name={names[index]}
               onLabelChange={(label) => onLabelChange(category.id, label)}
               onSkillChange={(skillId, text) => onSkillChange(category.id, skillId, text)}
               onAddSkill={() => onAddSkill(category.id)}

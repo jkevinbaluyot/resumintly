@@ -3,11 +3,14 @@ import { EditorInput } from "@/components/editor/editor-input";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { SkillChip } from "@/components/editor/editor-skill-chip";
 import type { MoveDirection, SkillsEditorProps } from "@/lib/editor-fixture";
+import { uniqueNames } from "@/lib/unique-names";
 
 export type SkillCategoryBlockProps = {
   category: SkillsEditorProps["skills"]["items"][number];
   /** The category's place in the list, from 1, as in "Category 1 label". */
   position: number;
+  /** What its controls call the category: its label, unique among the categories (see `uniqueNames`). */
+  name: string;
   onLabelChange: (label: string) => void;
   onSkillChange: (skillId: string, text: string) => void;
   onAddSkill: () => void;
@@ -20,6 +23,7 @@ export type SkillCategoryBlockProps = {
 export function SkillCategoryBlock({
   category,
   position,
+  name,
   onLabelChange,
   onSkillChange,
   onAddSkill,
@@ -27,7 +31,10 @@ export function SkillCategoryBlock({
   onRemove,
   onMove,
 }: SkillCategoryBlockProps) {
-  const name = category.label.trim() || "untitled category";
+  const skillNames = uniqueNames(
+    category.items.map(({ text }) => text),
+    "skill",
+  );
   return (
     <li className="flex items-start gap-2">
       {/* Decorative until categories can be dragged: up and down move them for now. */}
@@ -59,7 +66,7 @@ export function SkillCategoryBlock({
             <SkillChip
               key={skill.id}
               inputName={`${name} skill ${index + 1}`}
-              removeName={`Remove skill ${skill.text.trim() || "untitled skill"}`}
+              removeName={`Remove ${skillNames[index]} from ${name}`}
               value={skill.text}
               onChange={(text) => onSkillChange(skill.id, text)}
               onRemove={() => onRemoveSkill(skill.id)}

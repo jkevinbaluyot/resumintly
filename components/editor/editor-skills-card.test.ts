@@ -169,35 +169,64 @@ test("a category's controls are named by its label, and its chips' by their skil
     "Move Languages down",
     "Remove category Languages",
     "Languages skill 1",
-    "Remove skill TypeScript",
+    "Remove TypeScript from Languages",
     "Languages skill 2",
-    "Remove skill JavaScript",
+    "Remove JavaScript from Languages",
     "Languages skill 3",
-    "Remove skill Python",
+    "Remove Python from Languages",
     "Languages skill 4",
-    "Remove skill SQL",
+    "Remove SQL from Languages",
     "Add skill to Languages",
   ]);
   const tools = controlNames(categories(container)[2]);
   assert.equal(tools[0], "Category 3 label");
   assert.ok(tools.includes("Remove category Tools"), "no \"Remove category Tools\"");
-  assert.ok(tools.includes("Remove skill AWS"), "no \"Remove skill AWS\"");
+  assert.ok(tools.includes("Remove AWS from Tools"), "no \"Remove AWS from Tools\"");
   await unmount();
 });
 
-test("a blank label or skill is named \"untitled category\" or \"untitled skill\"", async () => {
+test("a blank label or skill is named \"untitled\" with its position", async () => {
   const { container, unmount } = await renderCard({
     visible: true,
     items: [{ id: "skills-blank", label: "  ", items: skillsOf(" ") }],
   });
   assert.deepEqual(controlNames(categories(container)[0]), [
     "Category 1 label",
-    "Move untitled category up",
-    "Move untitled category down",
-    "Remove category untitled category",
-    "untitled category skill 1",
-    "Remove skill untitled skill",
-    "Add skill to untitled category",
+    "Move untitled category 1 up",
+    "Move untitled category 1 down",
+    "Remove category untitled category 1",
+    "untitled category 1 skill 1",
+    "Remove untitled skill 1 from untitled category 1",
+    "Add skill to untitled category 1",
+  ]);
+  await unmount();
+});
+
+test("no two controls share a name, with blank, repeated and repeated-blank labels and skills", async () => {
+  const { container, unmount } = await renderCard({
+    visible: true,
+    items: [
+      { id: "skills-a", label: "Tools", items: skillsOf("React", "react ", "", " ") },
+      { id: "skills-b", label: "tools", items: skillsOf("React") },
+      { id: "skills-c", label: "", items: skillsOf("") },
+      { id: "skills-d", label: " ", items: skillsOf("") },
+    ],
+  });
+  const names = categories(container).flatMap(controlNames);
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index);
+  assert.deepEqual(repeated, [], "some controls share a name");
+  assert.deepEqual(controlNames(categories(container)[0]).slice(1, 12), [
+    "Move Tools (category 1) up",
+    "Move Tools (category 1) down",
+    "Remove category Tools (category 1)",
+    "Tools (category 1) skill 1",
+    "Remove React (skill 1) from Tools (category 1)",
+    "Tools (category 1) skill 2",
+    "Remove react (skill 2) from Tools (category 1)",
+    "Tools (category 1) skill 3",
+    "Remove untitled skill 3 from Tools (category 1)",
+    "Tools (category 1) skill 4",
+    "Remove untitled skill 4 from Tools (category 1)",
   ]);
   await unmount();
 });
@@ -279,7 +308,7 @@ test("removing a skill keeps focus on the skill that had it, not the one that mo
   assert.ok(python instanceof window.HTMLInputElement);
   assert.equal(python.value, "Python");
   python.focus();
-  const removeJavaScript = container.querySelector('button[aria-label="Remove skill JavaScript"]');
+  const removeJavaScript = container.querySelector('button[aria-label="Remove JavaScript from Languages"]');
   assert.ok(removeJavaScript instanceof window.HTMLButtonElement, "no button removes JavaScript");
   await act(async () => removeJavaScript.click());
   assert.deepEqual(inputValues(categories(container)[0]), ["Languages", "TypeScript", "Python", "SQL"]);
@@ -289,8 +318,8 @@ test("removing a skill keeps focus on the skill that had it, not the one that mo
 });
 
 test("the Skills card and its pieces import no store or storage", () => {
-  // Only the presentational pieces: React, the icons, the other editor components and types.
-  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/;
+  // Only the presentational pieces: React, the icons, the other editor components, types and the naming helper.
+  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/(editor-fixture|unique-names))$/;
   for (const file of ["editor-skills-card.tsx", "editor-skill-category.tsx", "editor-skill-chip.tsx"]) {
     const source = readFileSync(join(import.meta.dirname, file), "utf8");
     for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {

@@ -371,8 +371,8 @@ test("the link buttons and Add link call their handlers with the link's id", asy
 });
 
 test("the card and its shared components import no store or storage", () => {
-  // Only the presentational pieces: React, the icons, the other editor components and types.
-  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/;
+  // Only the presentational pieces: React, the icons, the other editor components, types and the naming helper.
+  const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/(editor-fixture|unique-names))$/;
   for (const file of readdirSync(import.meta.dirname).filter((name) => name.endsWith(".tsx"))) {
     const source = readFileSync(join(import.meta.dirname, file), "utf8");
     for (const [, specifier] of source.matchAll(/from "([^"]+)"/g)) {

@@ -3,7 +3,7 @@ import { GripVertical, X } from "lucide-react";
 export type SkillChipProps = {
   /** What the chip's input is called, such as "Languages skill 1". */
   inputName: string;
-  /** What the chip's remove button is called, such as "Remove skill TypeScript". */
+  /** What the chip's remove button is called, such as "Remove TypeScript from Languages". */
   removeName: string;
   value: string;
   onChange: (text: string) => void;
