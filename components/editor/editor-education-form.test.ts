@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent } from "react";
 import { educationEntryFixtures, type EducationEntryProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -87,5 +87,41 @@ test("the Dates hint reads \"e.g. Mon YYYY – Mon YYYY\" and describes the Date
   for (const name of ["School", "Degree", "Location"]) {
     assert.equal(fieldInput(container, name).getAttribute("aria-describedby"), null, `${name} has a hint`);
   }
+  await unmount();
+});
+
+// Clicks the button whose accessible name (or text) is `label`.
+const click = async (container: HTMLElement, label: string) => {
+  const button = [...container.querySelectorAll("button")].find(
+    (candidate) => (candidate.getAttribute("aria-label") ?? textOf(candidate)) === label,
+  );
+  assert.ok(button, `no "${label}" button`);
+  await act(async () => button.click());
+};
+
+test("the title row's up, down, collapse and remove buttons are named after the school", async () => {
+  const { container, unmount } = await renderForm();
+  const row = container.querySelector("h3")?.parentElement;
+  assert.ok(row, "the entry has no title row");
+  const buttons = [...row.querySelectorAll("button")];
+  const school = "University of the Philippines Diliman";
+  assert.deepEqual(
+    buttons.map((button) => button.getAttribute("aria-label")),
+    [`Move ${school} up`, `Move ${school} down`, `Collapse ${school}`, `Remove ${school}`],
+  );
+  const [, , collapse, remove] = buttons;
+  assert.equal(collapse.getAttribute("aria-expanded"), "true");
+  assert.ok(collapse.querySelector("svg.lucide-chevron-up"), "Collapse has no up chevron");
+  assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
+  for (const button of buttons) assert.equal(button.type, "button");
+  assert.equal(container.querySelectorAll("button").length, 4, "the form has buttons outside its title row");
+  await unmount();
+});
+
+test("an entry with no school is named \"untitled entry\" by its buttons", async () => {
+  const { container, unmount } = await renderForm({ item: educationEntryFixtures.empty });
+  await click(container, "Move untitled entry up");
+  await click(container, "Collapse untitled entry");
+  await click(container, "Remove untitled entry");
   await unmount();
 });
