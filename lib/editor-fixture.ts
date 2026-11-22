@@ -253,3 +253,30 @@ export const skillsEditorFixtures = {
     ],
   },
 } satisfies Record<string, Resume["skills"]>;
+
+/** An expanded education entry's field: every one holds plain text. */
+export type EducationEditorField = Exclude<keyof EducationItem, "id">;
+
+/** What an expanded education entry reports. */
+export type EducationEntryEvents = {
+  onFieldChange: (field: EducationEditorField, value: string) => void;
+  onCollapse: () => void;
+  onRemove: () => void;
+};
+
+/** The data an expanded education entry shows, and what it reports. */
+export type EducationEntryProps = EducationEntryEvents & {
+  item: EducationItem;
+  /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
+  onMove: (direction: MoveDirection) => void;
+};
+
+const [diliman] = exampleResume.education.items;
+
+/** Dummy entries for the expanded education form until it is wired to the resume store: one per variant. */
+export const educationEntryFixtures = {
+  /** The design's University of the Philippines Diliman entry. */
+  design: diliman,
+  /** A new entry, not typed yet. */
+  empty: { id: "education-new", school: "", degree: "", location: "", dates: "" },
+} satisfies Record<string, EducationItem>;

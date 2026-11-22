@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   educationEditorFixture,
+  educationEntryFixtures,
   educationRows,
   entryCount,
   entryListFixtures,
@@ -117,4 +118,17 @@ test("the Skills fixtures cover the design's three categories, a category with n
   assert.deepEqual(emptyCategory.items.at(-1)?.items, []);
   assert.equal(manyChips.items.length, 1);
   assert.ok(manyChips.items[0].items.length > 10, "the many-chips fixture has too few chips to wrap");
+});
+
+test("the expanded education entry's fixtures cover the design's entry and an empty one", () => {
+  const { design, empty } = educationEntryFixtures;
+  assert.deepEqual(design, {
+    id: "education-up-diliman",
+    school: "University of the Philippines Diliman",
+    location: "Quezon City, Philippines",
+    degree: "B.S. Computer Science",
+    dates: "Jun 2014 – Apr 2018",
+  });
+  assert.ok(empty.id, "the empty entry has no id");
+  assert.deepEqual({ ...empty, id: "" }, { id: "", school: "", degree: "", location: "", dates: "" });
 });
