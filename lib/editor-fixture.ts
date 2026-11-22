@@ -196,12 +196,12 @@ export const experienceEntryFixtures = {
   boldBullet: { ...northwind, bullets: [northwind.bullets[1]] },
 } satisfies Record<string, ExperienceItem>;
 
-/** What the Skills card reports. Categories are named by id, as their positions change; skills have no ids, so they are named by position. */
+/** What the Skills card reports. Categories and skills are named by id, as their positions change. */
 export type SkillsEditorEvents = SectionTitleRowEvents & {
   onLabelChange: (id: string, label: string) => void;
-  onSkillChange: (id: string, index: number, text: string) => void;
+  onSkillChange: (id: string, skillId: string, text: string) => void;
   onAddSkill: (id: string) => void;
-  onRemoveSkill: (id: string, index: number) => void;
+  onRemoveSkill: (id: string, skillId: string) => void;
   onAddCategory: () => void;
   onRemoveCategory: (id: string) => void;
   onMoveCategory: (id: string, direction: MoveDirection) => void;

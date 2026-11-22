@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, useState, type FunctionComponent } from "react";
 import { skillsEditorFixtures, type SkillsEditorProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
@@ -190,34 +190,27 @@ test("a blank label or skill is named \"untitled category\" or \"untitled skill\
   await unmount();
 });
 
-test("every control calls its handler with its category's id and the skill's position", async () => {
+test("every control calls its handler with its category's id and the skill's id", async () => {
   const calls: unknown[][] = [];
   const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
     onToggleVisible: (next) => calls.push(["visible", next]),
     onMoveSection: (direction) => calls.push(["section", direction]),
     onAddSkill: (id) => calls.push(["add skill", id]),
-    onRemoveSkill: (id, index) => calls.push(["remove skill", id, index]),
+    onRemoveSkill: (id, skillId) => calls.push(["remove skill", id, skillId]),
     onAddCategory: () => calls.push(["add category"]),
     onRemoveCategory: (id) => calls.push(["remove category", id]),
     onMoveCategory: (id, direction) => calls.push(["move category", id, direction]),
   });
   for (const button of container.querySelectorAll("button")) await act(async () => button.click());
-  const languages = "skills-languages";
-  const frameworks = "skills-frameworks";
-  const tools = "skills-tools";
   assert.deepEqual(calls, [
     ["section", "up"],
     ["section", "down"],
     ["visible", false],
-    ...[
-      [languages, 4],
-      [frameworks, 4],
-      [tools, 5],
-    ].flatMap(([id, count]) => [
+    ...skillsEditorFixtures.design.items.flatMap(({ id, items }) => [
       ["move category", id, "up"],
       ["move category", id, "down"],
       ["remove category", id],
-      ...Array.from({ length: Number(count) }, (_, index) => ["remove skill", id, index]),
+      ...items.map((skill) => ["remove skill", id, skill.id]),
       ["add skill", id],
     ]),
     ["add category"],
@@ -229,7 +222,7 @@ test("typing in a label or a chip calls onLabelChange or onSkillChange", async (
   const calls: unknown[][] = [];
   const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
     onLabelChange: (id, label) => calls.push(["label", id, label]),
-    onSkillChange: (id, index, text) => calls.push(["skill", id, index, text]),
+    onSkillChange: (id, skillId, text) => calls.push(["skill", id, skillId, text]),
   });
   const input = (name: string) => {
     const found = container.querySelector(`input[aria-label="${name}"]`);
@@ -240,8 +233,46 @@ test("typing in a label or a chip calls onLabelChange or onSkillChange", async (
   await typeInto(input("Tools skill 5"), "Azure");
   assert.deepEqual(calls, [
     ["label", "skills-frameworks", "Libraries"],
-    ["skill", "skills-tools", 4, "Azure"],
+    ["skill", "skills-tools", "skills-tools-aws", "Azure"],
   ]);
+  await unmount();
+});
+
+// The card over its own copy of the design's skills, where removing a skill takes it out.
+function CardRemovingSkills() {
+  const [skills, setSkills] = useState(skillsEditorFixtures.design);
+  return createElement(SkillsEditorCard, {
+    skills,
+    onToggleVisible: noop,
+    onMoveSection: noop,
+    onLabelChange: noop,
+    onSkillChange: noop,
+    onAddSkill: noop,
+    onRemoveSkill: (id, skillId) =>
+      setSkills((current) => ({
+        ...current,
+        items: current.items.map((category) =>
+          category.id === id ? { ...category, items: category.items.filter((skill) => skill.id !== skillId) } : category,
+        ),
+      })),
+    onAddCategory: noop,
+    onRemoveCategory: noop,
+    onMoveCategory: noop,
+  });
+}
+
+test("removing a skill keeps focus on the skill that had it, not the one that moves into its place", async () => {
+  const { container, unmount } = await render(createElement(CardRemovingSkills));
+  const [, , python] = categories(container)[0].querySelectorAll(":scope ul input");
+  assert.ok(python instanceof window.HTMLInputElement);
+  assert.equal(python.value, "Python");
+  python.focus();
+  const removeJavaScript = container.querySelector('button[aria-label="Remove skill JavaScript"]');
+  assert.ok(removeJavaScript instanceof window.HTMLButtonElement, "no button removes JavaScript");
+  await act(async () => removeJavaScript.click());
+  assert.deepEqual(inputValues(categories(container)[0]), ["Languages", "TypeScript", "Python", "SQL"]);
+  assert.ok(document.activeElement instanceof window.HTMLInputElement, "focus left the chip inputs");
+  assert.equal(document.activeElement.value, "Python");
   await unmount();
 });
 

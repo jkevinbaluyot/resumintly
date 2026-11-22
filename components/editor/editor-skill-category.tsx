@@ -9,9 +9,9 @@ export type SkillCategoryBlockProps = {
   /** The category's place in the list, from 1, as in "Category 1 label". */
   position: number;
   onLabelChange: (label: string) => void;
-  onSkillChange: (index: number, text: string) => void;
+  onSkillChange: (skillId: string, text: string) => void;
   onAddSkill: () => void;
-  onRemoveSkill: (index: number) => void;
+  onRemoveSkill: (skillId: string) => void;
   onRemove: () => void;
   onMove: (direction: MoveDirection) => void;
 };
@@ -56,14 +56,13 @@ export function SkillCategoryBlock({
         {/* Chips that don't fit wrap onto the next line. */}
         <ul className="flex flex-wrap gap-1.5">
           {category.items.map((skill, index) => (
-            // Skills are plain strings with no id, so their position is their key.
             <SkillChip
-              key={index}
+              key={skill.id}
               inputName={`${name} skill ${index + 1}`}
               removeName={`Remove skill ${skill.text.trim() || "untitled skill"}`}
               value={skill.text}
-              onChange={(text) => onSkillChange(index, text)}
-              onRemove={() => onRemoveSkill(index)}
+              onChange={(text) => onSkillChange(skill.id, text)}
+              onRemove={() => onRemoveSkill(skill.id)}
             />
           ))}
           <li>

@@ -34,9 +34,9 @@ export function SkillsEditorCard({
               category={category}
               position={index + 1}
               onLabelChange={(label) => onLabelChange(category.id, label)}
-              onSkillChange={(skillIndex, text) => onSkillChange(category.id, skillIndex, text)}
+              onSkillChange={(skillId, text) => onSkillChange(category.id, skillId, text)}
               onAddSkill={() => onAddSkill(category.id)}
-              onRemoveSkill={(skillIndex) => onRemoveSkill(category.id, skillIndex)}
+              onRemoveSkill={(skillId) => onRemoveSkill(category.id, skillId)}
               onRemove={() => onRemoveCategory(category.id)}
               onMove={(direction) => onMoveCategory(category.id, direction)}
             />
