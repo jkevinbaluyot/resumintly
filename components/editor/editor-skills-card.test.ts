@@ -137,6 +137,18 @@ test("each chip has a decorative drag handle, its input and a remove button; eac
   await unmount();
 });
 
+// jsdom lays nothing out, so the size class is the only check. WCAG 2.5.8 asks for 24 by 24 px targets.
+test("every remove, move and add button is at least 24 px square", async () => {
+  const { container, unmount } = await renderCard();
+  for (const category of categories(container)) {
+    for (const button of category.querySelectorAll("button")) {
+      const sized = [...button.classList].some((name) => name === "size-6" || name === "h-6.5");
+      assert.ok(sized, `${button.getAttribute("aria-label")} is smaller than 24 px`);
+    }
+  }
+  await unmount();
+});
+
 test("a category with no skills still ends with \"+ Add\"; the card ends with \"Add category\"", async () => {
   const { container, unmount } = await renderCard(skillsEditorFixtures.emptyCategory);
   const empty = categories(container)[3];
