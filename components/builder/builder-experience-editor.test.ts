@@ -56,3 +56,22 @@ test("clicking a collapsed row's chevron opens its form and focuses its Company 
   assert.equal(document.activeElement, company, "focus isn't on the Company field");
   await unmount();
 });
+
+test("opening another entry collapses the open one and focuses the new form's Company field", async () => {
+  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const first = buttonNamed(container, "Expand Brightline Studio · Software Engineer");
+  await act(async () => first.click());
+  const second = buttonNamed(container, "Expand Kalye Digital · Junior Web Developer");
+  await act(async () => second.click());
+
+  assert.deepEqual(
+    [...container.querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Kalye Digital"],
+    "Kalye Digital's form isn't the only one open",
+  );
+  buttonNamed(container, "Expand Brightline Studio · Software Engineer");
+  const company = inputLabelled(container, "Company");
+  assert.equal((company as HTMLInputElement).value, "Kalye Digital");
+  assert.equal(document.activeElement, company, "focus isn't on the Company field");
+  await unmount();
+});
