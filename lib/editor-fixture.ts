@@ -195,3 +195,61 @@ export const experienceEntryFixtures = {
   /** A bullet whose **bold** markers show as typed, not as bold text. */
   boldBullet: { ...northwind, bullets: [northwind.bullets[1]] },
 } satisfies Record<string, ExperienceItem>;
+
+/** What the Skills card reports. Categories are named by id, as their positions change; skills have no ids, so they are named by position. */
+export type SkillsEditorEvents = SectionTitleRowEvents & {
+  onLabelChange: (id: string, label: string) => void;
+  onSkillChange: (id: string, index: number, text: string) => void;
+  onAddSkill: (id: string) => void;
+  onRemoveSkill: (id: string, index: number) => void;
+  onAddCategory: () => void;
+  onRemoveCategory: (id: string) => void;
+  onMoveCategory: (id: string, direction: MoveDirection) => void;
+};
+
+/** The data the Skills card shows, and what it reports. Its visibility is `skills.visible`. */
+export type SkillsEditorProps = SkillsEditorEvents & {
+  skills: Resume["skills"];
+};
+
+/** The count shown in the Skills title row: "1 category", "3 categories". */
+export const categoryCount = (count: number) => (count === 1 ? "1 category" : `${count} categories`);
+
+/** Dummy data for the Skills card until it is wired to the resume store: one per variant. */
+export const skillsEditorFixtures = {
+  /** The design's three categories: Languages, Frameworks and Tools. */
+  design: exampleResume.skills,
+  /** The design's categories, then one with no skills yet: only its "+ Add" chip. */
+  emptyCategory: {
+    ...exampleResume.skills,
+    items: [...exampleResume.skills.items, { id: "skills-soft", label: "Soft skills", items: [] }],
+  },
+  /** One category with more chips than fit on a line, so they wrap. */
+  manyChips: {
+    ...exampleResume.skills,
+    items: [
+      {
+        id: "skills-tools-many",
+        label: "Tools",
+        items: [
+          "Git",
+          "Docker",
+          "Figma",
+          "Netlify",
+          "AWS",
+          "Kubernetes",
+          "Terraform",
+          "GitHub Actions",
+          "Storybook",
+          "Playwright",
+          "Vite",
+          "Webpack",
+          "PostgreSQL",
+          "Redis",
+          "Vitest",
+          "Jira",
+        ],
+      },
+    ],
+  },
+} satisfies Record<string, Resume["skills"]>;

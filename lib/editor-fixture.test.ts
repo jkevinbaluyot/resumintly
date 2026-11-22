@@ -8,6 +8,8 @@ import {
   experienceEditorFixture,
   experienceEntryFixtures,
   experienceRows,
+  categoryCount,
+  skillsEditorFixtures,
 } from "./editor-fixture.ts";
 import { exampleResume } from "./example-resume.ts";
 
@@ -89,4 +91,27 @@ test("the expanded entry's fixtures cover three bullets, one empty bullet and a 
   for (const item of [emptyBullet, boldBullet]) {
     assert.deepEqual({ ...item, bullets: [] }, { ...threeBullets, bullets: [] }, "a variant changes more than its bullets");
   }
+});
+
+test("the category count reads as in the design", () => {
+  assert.equal(categoryCount(0), "0 categories");
+  assert.equal(categoryCount(1), "1 category");
+  assert.equal(categoryCount(3), "3 categories");
+});
+
+test("the Skills fixtures cover the design's three categories, a category with no skills and many chips", () => {
+  const { design, emptyCategory, manyChips } = skillsEditorFixtures;
+  assert.deepEqual(
+    design.items.map(({ label, items }) => [label, items]),
+    [
+      ["Languages", ["TypeScript", "JavaScript", "Python", "SQL"]],
+      ["Frameworks", ["React", "Next.js", "Node.js", "Tailwind CSS"]],
+      ["Tools", ["Git", "Docker", "Figma", "Netlify", "AWS"]],
+    ],
+  );
+  assert.equal(design.visible, true);
+  assert.deepEqual(emptyCategory.items.slice(0, 3), design.items);
+  assert.deepEqual(emptyCategory.items.at(-1)?.items, []);
+  assert.equal(manyChips.items.length, 1);
+  assert.ok(manyChips.items[0].items.length > 10, "the many-chips fixture has too few chips to wrap");
 });

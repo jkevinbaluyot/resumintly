@@ -167,7 +167,7 @@ const counter = (container: HTMLElement) => {
 const dialogNamed = (title: string) =>
   [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
 
-test("the Editor pane's inputs show the design's values: the Header card, then Northwind Labs", async () => {
+test("the Editor pane's inputs show the design's values: the Header card, Northwind Labs, then the skills", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
@@ -188,6 +188,22 @@ test("the Editor pane's inputs show the design's values: the Header card, then N
     "Led the migration of a 40-screen design system to React 19 and TypeScript",
     "Cut dashboard load time by **38%** through code-splitting and image optimisation",
     "Mentored four engineers and introduced weekly accessibility reviews",
+    "Languages",
+    "TypeScript",
+    "JavaScript",
+    "Python",
+    "SQL",
+    "Frameworks",
+    "React",
+    "Next.js",
+    "Node.js",
+    "Tailwind CSS",
+    "Tools",
+    "Git",
+    "Docker",
+    "Figma",
+    "Netlify",
+    "AWS",
   ]);
   await unmount();
 });
@@ -443,13 +459,13 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
-test("the Editor pane shows the Header, Summary, Education and Experience cards, in order", async () => {
+test("the Editor pane shows the Header, Summary, Education, Experience and Skills cards, in order", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Summary", "Education", "Experience"],
+    ["Header", "Summary", "Education", "Experience", "Skills"],
   );
   const switches = [...editor.querySelectorAll('[role="switch"]')];
   assert.deepEqual(
@@ -458,6 +474,7 @@ test("the Editor pane shows the Header, Summary, Education and Experience cards,
       ["Show Summary", "true"],
       ["Show Education", "true"],
       ["Show Experience", "true"],
+      ["Show Skills", "true"],
     ],
   );
   await unmount();
