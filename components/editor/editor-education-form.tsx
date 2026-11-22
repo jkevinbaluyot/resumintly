@@ -15,7 +15,12 @@ export function EducationEntryForm({ item, onFieldChange }: EducationEntryProps)
       <TextField label="School" value={item.school} onChange={(value) => onFieldChange("school", value)} />
       <TextField label="Degree" value={item.degree} onChange={(value) => onFieldChange("degree", value)} />
       <TextField label="Location" value={item.location} onChange={(value) => onFieldChange("location", value)} />
-      <TextField label="Dates" value={item.dates} onChange={(value) => onFieldChange("dates", value)} />
+      <TextField
+        label="Dates"
+        hint="e.g. Mon YYYY – Mon YYYY"
+        value={item.dates}
+        onChange={(value) => onFieldChange("dates", value)}
+      />
     </div>
   );
 }

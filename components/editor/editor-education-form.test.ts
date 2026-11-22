@@ -77,3 +77,15 @@ test("an empty new entry shows empty fields under an \"Untitled entry\" heading"
   }
   await unmount();
 });
+
+test("the Dates hint reads \"e.g. Mon YYYY – Mon YYYY\" and describes the Dates input", async () => {
+  const { container, unmount } = await renderForm();
+  const dates = fieldInput(container, "Dates");
+  const hintId = dates.getAttribute("aria-describedby");
+  assert.ok(hintId, "the Dates input has no description");
+  assert.equal(textOf(document.getElementById(hintId)), "e.g. Mon YYYY – Mon YYYY");
+  for (const name of ["School", "Degree", "Location"]) {
+    assert.equal(fieldInput(container, name).getAttribute("aria-describedby"), null, `${name} has a hint`);
+  }
+  await unmount();
+});
