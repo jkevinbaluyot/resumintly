@@ -7,7 +7,7 @@ import type { Resume } from "./resume-schema.ts";
  * Markdown markers.
  */
 export const exampleResume: Resume = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   settings: {
     template: "harvard",
     accentColor: "#1F3A5F",
@@ -96,17 +96,33 @@ export const exampleResume: Resume = {
       {
         id: "skills-languages",
         label: "Languages",
-        items: ["TypeScript", "JavaScript", "Python", "SQL"],
+        items: [
+          { id: "skills-languages-typescript", text: "TypeScript" },
+          { id: "skills-languages-javascript", text: "JavaScript" },
+          { id: "skills-languages-python", text: "Python" },
+          { id: "skills-languages-sql", text: "SQL" },
+        ],
       },
       {
         id: "skills-frameworks",
         label: "Frameworks",
-        items: ["React", "Next.js", "Node.js", "Tailwind CSS"],
+        items: [
+          { id: "skills-frameworks-react", text: "React" },
+          { id: "skills-frameworks-next-js", text: "Next.js" },
+          { id: "skills-frameworks-node-js", text: "Node.js" },
+          { id: "skills-frameworks-tailwind-css", text: "Tailwind CSS" },
+        ],
       },
       {
         id: "skills-tools",
         label: "Tools",
-        items: ["Git", "Docker", "Figma", "Netlify", "AWS"],
+        items: [
+          { id: "skills-tools-git", text: "Git" },
+          { id: "skills-tools-docker", text: "Docker" },
+          { id: "skills-tools-figma", text: "Figma" },
+          { id: "skills-tools-netlify", text: "Netlify" },
+          { id: "skills-tools-aws", text: "AWS" },
+        ],
       },
     ],
   },

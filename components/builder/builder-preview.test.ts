@@ -169,7 +169,7 @@ for (const [label, raw] of [
   ["not JSON", "not json"],
   [
     "a resume that fails the schema",
-    JSON.stringify({ state: { resume: { ...exampleResume, schemaVersion: 2 } }, version: RESUME_STORE_VERSION }),
+    JSON.stringify({ state: { resume: { ...exampleResume, schemaVersion: 3 } }, version: RESUME_STORE_VERSION }),
   ],
 ]) {
   test(`the preview shows the empty resume, not the example, when the saved value is ${label}`, async () => {

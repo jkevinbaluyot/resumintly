@@ -60,8 +60,8 @@ export function SkillCategoryBlock({
             <SkillChip
               key={index}
               inputName={`${name} skill ${index + 1}`}
-              removeName={`Remove skill ${skill.trim() || "untitled skill"}`}
-              value={skill}
+              removeName={`Remove skill ${skill.text.trim() || "untitled skill"}`}
+              value={skill.text}
               onChange={(text) => onSkillChange(index, text)}
               onRemove={() => onRemoveSkill(index)}
             />

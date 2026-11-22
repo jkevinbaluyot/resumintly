@@ -13,6 +13,9 @@ import {
   visibleSkills,
 } from "./resume-sections.ts";
 
+// Skills with ids from their position, as `skill-1`, `skill-2`.
+const skillsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `skill-${index + 1}`, text }));
+
 const [education] = exampleResume.education.items;
 const [experience] = exampleResume.experience.items;
 const [skills] = exampleResume.skills.items;
@@ -80,8 +83,8 @@ for (const [name, change] of [
     },
   ],
   ["no skill groups", { skills: { visible: true, items: [] } }],
-  ["only blank skill groups", { skills: { visible: true, items: [{ ...skills, label: "  ", items: ["", " "] }] } }],
-  ["a skill group with only a label", { skills: { visible: true, items: [{ ...skills, items: ["", " "] }] } }],
+  ["only blank skill groups", { skills: { visible: true, items: [{ ...skills, label: "  ", items: skillsOf("", " ") }] } }],
+  ["a skill group with only a label", { skills: { visible: true, items: [{ ...skills, items: skillsOf("", " ") }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections leaves out a section with ${name}`, () => {
     const resume = { ...exampleResume, ...change };
@@ -97,7 +100,7 @@ for (const [name, change] of [
     "an experience entry with only a bullet",
     { experience: { visible: true, items: [{ ...experience, company: "", title: "", location: "", dates: "", bullets: ["Shipped"] }] } },
   ],
-  ["a skill group with only a skill", { skills: { visible: true, items: [{ ...skills, label: "", items: ["", "Git"] }] } }],
+  ["a skill group with only a skill", { skills: { visible: true, items: [{ ...skills, label: "", items: skillsOf("", "Git") }] } }],
 ] satisfies [string, Partial<Resume>][]) {
   test(`bodySections keeps a section with ${name}`, () => {
     const resume = { ...exampleResume, ...change };
@@ -153,10 +156,10 @@ test("visibleExperience drops blank bullets, then entries with nothing left", ()
 });
 
 test("visibleSkills drops blank skills, then groups with no skill left", () => {
-  const labelOnly = { ...skills, id: "label", label: "Languages", items: ["", " "] };
+  const labelOnly = { ...skills, id: "label", label: "Languages", items: skillsOf("", " ") };
   const blank = { ...skills, id: "blank", label: " ", items: [] };
-  const tools = { ...skills, id: "tools", label: "Tools", items: ["Git", " ", "Docker"] };
-  assert.deepEqual(visibleSkills([labelOnly, blank, tools]), [{ ...tools, items: ["Git", "Docker"] }]);
+  const tools = { ...skills, id: "tools", label: "Tools", items: skillsOf("Git", " ", "Docker") };
+  assert.deepEqual(visibleSkills([labelOnly, blank, tools]), [{ ...tools, items: [tools.items[0], tools.items[2]] }]);
 });
 
 test("visibleReferences drops blank references and keeps one with any field", () => {

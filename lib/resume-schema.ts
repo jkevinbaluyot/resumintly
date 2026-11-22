@@ -9,7 +9,7 @@ export const TemplateKeySchema = z.enum(TEMPLATE_KEYS);
 export const ReferencesModeSchema = z.enum(REFERENCES_MODES);
 
 /** The resume format version this app reads and writes. */
-export const RESUME_SCHEMA_VERSION = 1;
+export const RESUME_SCHEMA_VERSION = 2;
 
 const DEFAULT_ACCENT_COLOR = "#000000";
 
@@ -89,10 +89,16 @@ export const ExperienceSchema = z.object({
   items: z.array(ExperienceItemSchema),
 });
 
+/** A skill has an id so the editor can key, change and remove it while others move or go. */
+export const SkillSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+});
+
 export const SkillCategorySchema = z.object({
   id: z.string(),
   label: z.string(),
-  items: z.array(z.string()),
+  items: z.array(SkillSchema),
 });
 
 export const SkillsSchema = z.object({
@@ -134,6 +140,7 @@ export type HeaderLink = z.infer<typeof HeaderLinkSchema>;
 export type Header = z.infer<typeof HeaderSchema>;
 export type EducationItem = z.infer<typeof EducationItemSchema>;
 export type ExperienceItem = z.infer<typeof ExperienceItemSchema>;
+export type Skill = z.infer<typeof SkillSchema>;
 export type SkillCategory = z.infer<typeof SkillCategorySchema>;
 export type ReferenceItem = z.infer<typeof ReferenceItemSchema>;
 export type Resume = z.infer<typeof ResumeSchema>;
@@ -142,13 +149,33 @@ export type ResumeInput = z.input<typeof ResumeSchema>;
 
 /**
  * Brings a resume saved or exported under an older `schemaVersion` up to the current one. The
- * single place future upgrades go; version 1 is current, so it changes nothing. Not to be confused
- * with persist's store version (`RESUME_STORE_VERSION`).
+ * single place upgrades go. Not to be confused with persist's store version (`RESUME_STORE_VERSION`).
+ * Only shapes it recognises are changed: anything else is left for `ResumeSchema` to reject.
  */
 export function migrateResume(data: unknown, fromVersion: number): unknown {
-  // Upgrades for `fromVersion` below the current version go here.
-  void fromVersion;
-  return data;
+  let resume = data;
+  if (fromVersion < 2) resume = giveSkillsIds(resume);
+  return resume;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Version 1 to 2: each skill goes from a string to `{ id, text }`.
+function giveSkillsIds(data: unknown): unknown {
+  if (!isRecord(data)) return data;
+  const { skills } = data;
+  const upgraded: Record<string, unknown> = { ...data, schemaVersion: 2 };
+  if (!isRecord(skills) || !Array.isArray(skills.items)) return upgraded;
+  const items = skills.items.map((category: unknown) =>
+    isRecord(category) && Array.isArray(category.items)
+      ? {
+          ...category,
+          items: category.items.map((skill: unknown) => (typeof skill === "string" ? { id: createId(), text: skill } : skill)),
+        }
+      : category,
+  );
+  return { ...upgraded, skills: { ...skills, items } };
 }
 
 export function createId(): string {

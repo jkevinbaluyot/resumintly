@@ -102,7 +102,7 @@ test("the category count reads as in the design", () => {
 test("the Skills fixtures cover the design's three categories, a category with no skills and many chips", () => {
   const { design, emptyCategory, manyChips } = skillsEditorFixtures;
   assert.deepEqual(
-    design.items.map(({ label, items }) => [label, items]),
+    design.items.map(({ label, items }) => [label, items.map(({ text }) => text)]),
     [
       ["Languages", ["TypeScript", "JavaScript", "Python", "SQL"]],
       ["Frameworks", ["React", "Next.js", "Node.js", "Tailwind CSS"]],

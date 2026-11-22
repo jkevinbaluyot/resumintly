@@ -6,6 +6,9 @@ import { act, createElement, type FunctionComponent } from "react";
 import { skillsEditorFixtures, type SkillsEditorProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
+// Skills with ids from their position, as `skill-1`, `skill-2`.
+const skillsOf = (...texts: string[]) => texts.map((text, index) => ({ id: `skill-${index + 1}`, text }));
+
 const modules = await loadComponents(
   readdirSync(import.meta.dirname)
     .filter((file) => file.endsWith(".tsx"))
@@ -173,7 +176,7 @@ test("a category's controls are named by its label, and its chips' by their skil
 test("a blank label or skill is named \"untitled category\" or \"untitled skill\"", async () => {
   const { container, unmount } = await renderCard({
     visible: true,
-    items: [{ id: "skills-blank", label: "  ", items: [" "] }],
+    items: [{ id: "skills-blank", label: "  ", items: skillsOf(" ") }],
   });
   assert.deepEqual(controlNames(categories(container)[0]), [
     "Category 1 label",
@@ -268,7 +271,7 @@ test("the chips wrap onto new lines when they don't fit", async () => {
 test("each chip input sizes to its text, and an empty one keeps a character's width", async () => {
   const { container, unmount } = await renderCard({
     visible: true,
-    items: [{ id: "skills-sizes", label: "Mixed", items: ["Git", "Tailwind CSS", ""] }],
+    items: [{ id: "skills-sizes", label: "Mixed", items: skillsOf("Git", "Tailwind CSS", "") }],
   });
   const inputs = [...categories(container)[0].querySelectorAll(":scope ul input")].filter(
     (input) => input instanceof window.HTMLInputElement,

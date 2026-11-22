@@ -790,7 +790,7 @@ test("clicking Export JSON downloads one .json file named after the full name, p
   assert.equal(blobs[0].type, "application/json");
   const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
   assert.ok(result.success, "the file doesn't pass the schema");
-  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.schemaVersion, 2);
   assert.equal(result.data.header.fullName, "Ada Lovelace");
   await unmount();
 });
@@ -1312,7 +1312,7 @@ test("the file Export & delete downloads is the resume as edited, and passes the
   assert.equal(blobs.length, 1);
   const result = ResumeSchema.safeParse(JSON.parse(await blobs[0].text()));
   assert.ok(result.success, "the file doesn't pass the schema");
-  assert.equal(result.data.schemaVersion, 1);
+  assert.equal(result.data.schemaVersion, 2);
   assert.equal(result.data.header.fullName, "Ada Lovelace");
   await unmount();
 });
@@ -1747,7 +1747,7 @@ test("importing a file from a newer schema version says so", async () => {
   const { container, resume, type, unmount } = await renderFrame();
   await type("Ada Lovelace");
   const before = structuredClone(resume());
-  await chooseFile(container, new File([JSON.stringify({ ...createExampleResume(), schemaVersion: 2 })], "resume.json"));
+  await chooseFile(container, new File([JSON.stringify({ ...createExampleResume(), schemaVersion: 3 })], "resume.json"));
   assert.match(alertText(container) ?? "", /newer version/);
   assert.deepEqual(resume(), before, "the resume changed");
   await unmount();

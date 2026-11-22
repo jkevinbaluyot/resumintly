@@ -124,6 +124,30 @@ test('a resume already saved under the "resume" key still loads', async () => {
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), null);
 });
 
+test("a resume saved by schema version 1 loads with ids on its string skills", async () => {
+  const local = createFakeStorage();
+  const versionOne = {
+    ...exampleResume,
+    schemaVersion: 1,
+    skills: {
+      ...exampleResume.skills,
+      items: exampleResume.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
+    },
+  };
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: versionOne }, version: 1 }));
+  const store = createResumeStore({ storage: createResumeStorage(local) });
+
+  await store.persist.rehydrate();
+
+  const { resume } = store.getState();
+  assert.equal(resume.schemaVersion, 2);
+  assert.deepEqual(
+    resume.skills.items.map((category) => category.items.map(({ text }) => text)),
+    versionOne.skills.items.map((category) => category.items),
+  );
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), null, "the version 1 resume was treated as unreadable");
+});
+
 test("rehydrating with nothing saved keeps the empty resume", async () => {
   const local = createFakeStorage();
   const store = createResumeStore({ storage: createResumeStorage(local) });
@@ -199,7 +223,7 @@ const badStoredValues: [string, string][] = [
   ["invalid JSON", '{"state": {"resume": '],
   [
     "a resume with the wrong schemaVersion",
-    JSON.stringify({ state: { resume: { ...createEmptyResume(), schemaVersion: 2 } }, version: 1 }),
+    JSON.stringify({ state: { resume: { ...createEmptyResume(), schemaVersion: 3 } }, version: 1 }),
   ],
   [
     "a resume missing a field",

@@ -7,7 +7,7 @@ import type { Resume } from "./resume-schema.ts";
 // The draft data model from the spec, written out by hand only to check the
 // inferred type against it. App code must use the exported `Resume` type.
 type DraftResume = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   settings: {
     template: "harvard";
     accentColor: string;
@@ -36,7 +36,7 @@ type DraftResume = {
       bullets: string[];
     }[];
   };
-  skills: { visible: boolean; items: { id: string; label: string; items: string[] }[] };
+  skills: { visible: boolean; items: { id: string; label: string; items: { id: string; text: string }[] }[] };
   references: {
     visible: boolean;
     mode: "full" | "onRequest";
@@ -58,7 +58,7 @@ type Equals<A, B> =
 const resumeMatchesDraft: Equals<Resume, DraftResume> = true;
 
 const validResume: Resume = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   settings: {
     template: "harvard",
     accentColor: "#1a2B3c",
@@ -102,7 +102,16 @@ const validResume: Resume = {
   },
   skills: {
     visible: false,
-    items: [{ id: "skill-1", label: "Languages", items: ["English", "French"] }],
+    items: [
+      {
+        id: "skill-1",
+        label: "Languages",
+        items: [
+          { id: "skill-1-1", text: "English" },
+          { id: "skill-1-2", text: "French" },
+        ],
+      },
+    ],
   },
   references: {
     visible: true,
@@ -252,7 +261,7 @@ function prettyError(input: unknown): string {
   return result.error ? z.prettifyError(result.error) : "";
 }
 
-for (const schemaVersion of [2, 0, "1"]) {
+for (const schemaVersion of [1, 3, 0, "2"]) {
   test(`schemaVersion ${JSON.stringify(schemaVersion)} fails at schemaVersion`, () => {
     assert.deepEqual(failurePaths({ ...validResume, schemaVersion }), [["schemaVersion"]]);
   });
@@ -343,7 +352,7 @@ test("createEmptyResume returns a resume that passes the schema unchanged", () =
 
 test("createEmptyResume uses the default settings, visible sections and empty content", () => {
   assert.deepEqual(createEmptyResume(), {
-    schemaVersion: 1,
+    schemaVersion: 2,
     settings: {
       template: "harvard",
       accentColor: "#000000",
@@ -388,7 +397,53 @@ test("createId returns a non-empty string that differs between calls", () => {
   assert.notEqual(first, second);
 });
 
-test("migrateResume returns a version 1 resume unchanged", () => {
+// `validResume` as version 1 saved it: each skill a plain string.
+const versionOneResume = {
+  ...validResume,
+  schemaVersion: 1,
+  skills: {
+    ...validResume.skills,
+    items: validResume.skills.items.map((category) => ({ ...category, items: category.items.map(({ text }) => text) })),
+  },
+};
+
+test("migrateResume returns a version 2 resume unchanged", () => {
   const resume = createEmptyResume();
-  assert.equal(migrateResume(resume, 1), resume);
+  assert.equal(migrateResume(resume, 2), resume);
+});
+
+test("migrateResume turns version 1's string skills into skills with ids, keeping their text and order", () => {
+  const migrated = ResumeSchema.parse(migrateResume(structuredClone(versionOneResume), 1));
+  assert.equal(migrated.schemaVersion, 2);
+  const [category] = migrated.skills.items;
+  assert.deepEqual(
+    category.items.map(({ text }) => text),
+    ["English", "French"],
+  );
+  assert.equal(new Set(category.items.map(({ id }) => id)).size, 2, "the skills share an id");
+  assert.ok(category.items.every(({ id }) => id.length > 0), "a skill has an empty id");
+  assert.deepEqual({ ...migrated, skills: validResume.skills }, validResume, "the upgrade changed more than the skills");
+});
+
+test("migrateResume does not change the resume it is given", () => {
+  const input = structuredClone(versionOneResume);
+  migrateResume(input, 1);
+  assert.deepEqual(input, versionOneResume);
+});
+
+for (const [name, skills] of [
+  ["no skills", undefined],
+  ["skills that are not a group of fields", "x"],
+  ["skill items that are not a list", { visible: true, items: "x" }],
+  ["a category that is not a group of fields", { visible: true, items: [5] }],
+  ["a skill that is neither text nor a skill", { visible: true, items: [{ id: "c", label: "", items: [5] }] }],
+] as const) {
+  test(`migrateResume of a version 1 resume with ${name} leaves the shape for the schema to reject`, () => {
+    const migrated = migrateResume({ ...versionOneResume, skills }, 1);
+    assert.equal(ResumeSchema.safeParse(migrated).success, false);
+  });
+}
+
+test("migrateResume of version 1 data that is not an object returns it unchanged", () => {
+  for (const data of [null, 5, "resume", [1]]) assert.deepEqual(migrateResume(data, 1), data);
 });

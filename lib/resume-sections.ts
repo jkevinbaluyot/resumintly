@@ -23,7 +23,7 @@ export function visibleExperience(items: readonly ExperienceItem[]): ExperienceI
 // The skill groups to show, without their blank skills: those with at least one skill,
 // as a label alone has nothing to list.
 export function visibleSkills(items: readonly SkillCategory[]): SkillCategory[] {
-  return items.map((item) => ({ ...item, items: item.items.filter(isText) })).filter((item) => item.items.length > 0);
+  return items.map((item) => ({ ...item, items: item.items.filter((skill) => isText(skill.text)) })).filter((item) => item.items.length > 0);
 }
 
 // The references to show in full mode: those with a non-blank field.
