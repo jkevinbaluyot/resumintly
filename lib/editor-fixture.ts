@@ -166,13 +166,13 @@ export const experienceEditorFixture: EntrySectionData = {
 /** An expanded experience entry's field that holds plain text. */
 export type ExperienceEditorField = Exclude<keyof ExperienceItem, "id" | "bullets">;
 
-/** What an expanded experience entry reports. Bullets have no ids, so they are named by position. */
+/** What an expanded experience entry reports. Bullets are named by id, as their positions change. */
 export type ExperienceEntryEvents = {
   onFieldChange: (field: ExperienceEditorField, value: string) => void;
-  onBulletChange: (index: number, text: string) => void;
+  onBulletChange: (bulletId: string, text: string) => void;
   onAddBullet: () => void;
-  onRemoveBullet: (index: number) => void;
-  onMoveBullet: (index: number, direction: MoveDirection) => void;
+  onRemoveBullet: (bulletId: string) => void;
+  onMoveBullet: (bulletId: string, direction: MoveDirection) => void;
   onCollapse: () => void;
   onRemove: () => void;
 };

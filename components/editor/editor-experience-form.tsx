@@ -66,21 +66,20 @@ export function ExperienceEntryForm({
           {item.bullets.length > 0 && (
             <ul className="flex flex-col gap-1">
               {item.bullets.map((bullet, index) => (
-                // Bullets are plain strings with no id, so their position is their key.
                 <ListRow
-                  key={index}
+                  key={bullet.id}
                   itemName={`bullet ${index + 1}`}
                   highlightFocus
-                  onMoveUp={() => onMoveBullet(index, "up")}
-                  onMoveDown={() => onMoveBullet(index, "down")}
-                  onRemove={() => onRemoveBullet(index)}
+                  onMoveUp={() => onMoveBullet(bullet.id, "up")}
+                  onMoveDown={() => onMoveBullet(bullet.id, "down")}
+                  onRemove={() => onRemoveBullet(bullet.id)}
                 >
                   {/* Shown as typed: **bold** markers stay as text. */}
                   <EditorInput
                     type="text"
                     aria-label={`Bullet ${index + 1}`}
                     value={bullet.text}
-                    onChange={(event) => onBulletChange(index, event.target.value)}
+                    onChange={(event) => onBulletChange(bullet.id, event.target.value)}
                   />
                 </ListRow>
               ))}

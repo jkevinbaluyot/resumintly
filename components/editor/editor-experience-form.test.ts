@@ -2,7 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, useState, type FunctionComponent } from "react";
 import { experienceEntryFixtures, type ExperienceEntryProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
@@ -173,26 +173,57 @@ test("an empty bullet shows an empty input, and **bold** markers show as typed",
   await bold.unmount();
 });
 
-test("typing in a bullet and its buttons call the bullet handlers with its index", async () => {
+test("typing in a bullet and its buttons call the bullet handlers with its id", async () => {
   const calls: unknown[][] = [];
   const { container, unmount } = await renderForm({
-    onBulletChange: (index, text) => calls.push(["change", index, text]),
+    onBulletChange: (bulletId, text) => calls.push(["change", bulletId, text]),
     onAddBullet: () => calls.push(["add"]),
-    onRemoveBullet: (index) => calls.push(["remove", index]),
-    onMoveBullet: (index, direction) => calls.push(["move", index, direction]),
+    onRemoveBullet: (bulletId) => calls.push(["remove", bulletId]),
+    onMoveBullet: (bulletId, direction) => calls.push(["move", bulletId, direction]),
   });
+  const [first, second, third] = experienceEntryFixtures.threeBullets.bullets.map(({ id }) => id);
   await typeInto(bulletInputs(container)[1], "Cut it");
   await click(container, "Move bullet 1 down");
   await click(container, "Move bullet 3 up");
   await click(container, "Remove bullet 2");
   await click(container, "Add bullet");
   assert.deepEqual(calls, [
-    ["change", 1, "Cut it"],
-    ["move", 0, "down"],
-    ["move", 2, "up"],
-    ["remove", 1],
+    ["change", second, "Cut it"],
+    ["move", first, "down"],
+    ["move", third, "up"],
+    ["remove", second],
     ["add"],
   ]);
+  await unmount();
+});
+
+// The form over its own copy of the design's entry, where removing a bullet takes it out.
+function FormRemovingBullets() {
+  const [item, setItem] = useState(experienceEntryFixtures.threeBullets);
+  return createElement(ExperienceEntryForm, {
+    item,
+    onFieldChange: noop,
+    onBulletChange: noop,
+    onAddBullet: noop,
+    onRemoveBullet: (bulletId) =>
+      setItem((current) => ({ ...current, bullets: current.bullets.filter((bullet) => bullet.id !== bulletId) })),
+    onMoveBullet: noop,
+    onCollapse: noop,
+    onRemove: noop,
+    onMove: noop,
+  });
+}
+
+test("removing a bullet keeps focus on the bullet that had it, not the one that moves into its place", async () => {
+  const { container, unmount } = await render(createElement(FormRemovingBullets));
+  const [, , third] = bulletInputs(container);
+  const thirdText = experienceEntryFixtures.threeBullets.bullets[2].text;
+  assert.equal(third.value, thirdText);
+  third.focus();
+  await click(container, "Remove bullet 2");
+  assert.equal(bulletInputs(container).length, 2);
+  assert.ok(document.activeElement instanceof window.HTMLInputElement, "focus left the bullet inputs");
+  assert.equal(document.activeElement.value, thirdText);
   await unmount();
 });
 
