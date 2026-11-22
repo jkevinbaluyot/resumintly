@@ -15,7 +15,7 @@ The builder's Editor pane shows a Skills card after the Experience card, from a 
 - It follows the Education card (`SectionCard` with a `count`) and the bullets block of the Experience form (inputs, remove buttons, `AddButton`). Types and fixtures live in `lib/editor-fixture.ts`. The card imports no store.
 - A category is written as its own markup, not a `ListRow`: `ListRow` has a single content slot, while a category's chips sit under its label row. `MoveButtons` is reused.
 - Chips get their own small `<input>`, since `EditorInput` is always full width. The input uses `field-sizing-content`, with `size={Math.max(value.length, 1)}` as a fallback for browsers without `field-sizing`.
-- Skills have ids: resume schema version 2 stores each skill as `{ id, text }`, and `migrateResume` upgrades version 1 string skills, both saved and imported. Chips are keyed by id, and `onSkillChange` and `onRemoveSkill` take `(categoryId, skillId)`.
+- Skills and experience bullets have ids: resume schema version 2 stores each as `{ id, text }`, and `migrateResume` upgrades version 1 strings, both saved and imported. Chips and bullet rows are keyed by id. `onSkillChange` and `onRemoveSkill` take `(categoryId, skillId)`; the bullet handlers take the bullet id. `hasText` reads a list item's `text`.
 - Names come from `uniqueNames` (`lib/unique-names.ts`), so no two controls share one. `<name>` below is the label or text, trimmed. A blank one is "untitled category N" or "untitled skill N". A repeated one, ignoring case, adds its position: "Tools (category 3)".
   - The label input is "Category N label" and the up/down buttons are "Move <name> up/down".
   - The remove button is "Remove category <name>".
@@ -33,8 +33,7 @@ The builder's Editor pane shows a Skills card after the Experience card, from a 
 
 ## Watch out for
 
-- New skills need an id: when wiring "+ Add", create `{ id: createId(), text: "" }`.
-- Experience bullets are still plain strings keyed by index, with the same focus problem skills had.
+- New skills and bullets need an id: when wiring "+ Add" or "Add bullet", create `{ id: createId(), text: "" }`.
 - The chip input has `outline-none` and no focus style of its own, so keyboard focus shows only as the caret. Other editor inputs use `focus-visible:outline-accent`.
 - Chip wrapping and sizing are tested only by class and `size` (jsdom does no layout). The many-chips and empty-category variants aren't on any route; check them by eye with a temporary route.
 - The card always shows the fixture and ignores the store.
