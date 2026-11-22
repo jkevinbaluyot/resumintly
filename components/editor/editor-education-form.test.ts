@@ -1,10 +1,10 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import { educationEntryFixtures, type EducationEntryProps } from "../../lib/editor-fixture.ts";
-import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
+import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
   readdirSync(import.meta.dirname)
@@ -124,4 +124,45 @@ test("an entry with no school is named \"untitled entry\" by its buttons", async
   await click(container, "Collapse untitled entry");
   await click(container, "Remove untitled entry");
   await unmount();
+});
+
+test("typing in a field calls onFieldChange with its field and the typed value", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({ onFieldChange: (field, value) => calls.push([field, value]) });
+  await typeInto(fieldInput(container, "School"), "Ateneo");
+  await typeInto(fieldInput(container, "Degree"), "B.A.");
+  await typeInto(fieldInput(container, "Location"), "Cebu");
+  await typeInto(fieldInput(container, "Dates"), "2024");
+  assert.deepEqual(calls, [
+    ["school", "Ateneo"],
+    ["degree", "B.A."],
+    ["location", "Cebu"],
+    ["dates", "2024"],
+  ]);
+  await unmount();
+});
+
+test("the title row's buttons call onMove, onCollapse and onRemove", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({
+    onMove: (direction) => calls.push(["move", direction]),
+    onCollapse: () => calls.push(["collapse"]),
+    onRemove: () => calls.push(["remove"]),
+  });
+  const school = "University of the Philippines Diliman";
+  await click(container, `Move ${school} up`);
+  await click(container, `Move ${school} down`);
+  await click(container, `Collapse ${school}`);
+  await click(container, `Remove ${school}`);
+  assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
+  await unmount();
+});
+
+test("the form imports no store or storage, only React, the icons, editor components and their types", () => {
+  const source = readFileSync(join(import.meta.dirname, "editor-education-form.tsx"), "utf8");
+  const specifiers = [...source.matchAll(/from "([^"]+)"/g)].map(([, specifier]) => specifier);
+  assert.ok(specifiers.length > 0, "the form imports nothing");
+  for (const specifier of specifiers) {
+    assert.match(specifier, /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/);
+  }
 });
