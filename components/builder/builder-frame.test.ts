@@ -1153,6 +1153,106 @@ test("removing a category takes it out of the Skills card and the autosaved resu
   await unmount();
 });
 
+// The text of the preview's skills line for the category labelled `label`, or undefined when there is none.
+const skillsLine = (container: HTMLElement, label: string) => {
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  return [...preview.querySelectorAll("p")].map((line) => textOf(line)).find((text) => text.startsWith(`${label}:`));
+};
+
+test("adding a skill and typing it stores it, shows it on the category's preview line and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, tools] = [resume()?.skills.items[0], resume()?.skills.items.at(-1)];
+  assert.ok(first && tools, "the design has no skill categories");
+  const before = tools.items.map((skill) => skill.text).join(", ");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}`, "the preview doesn't show the category's line");
+  const button = card.querySelector(`button[aria-label="Add skill to ${tools.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the last category has no Add skill button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const added = resume()?.skills.items.at(-1)?.items.at(-1);
+  assert.ok(added, "no skill was added");
+  assert.deepEqual(resume()?.skills.items.at(-1)?.items, [...tools.items, { id: added.id, text: "" }], "the store didn't append an empty skill");
+  assert.deepEqual(resume()?.skills.items[0], first, "adding a skill changed another category");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}`, "the preview shows the empty skill");
+  const input = card.querySelector(`input[aria-label="${tools.label} skill ${tools.items.length + 1}"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the new skill");
+
+  await typeInto(input, "Docker");
+  await settle();
+  assert.equal(resume()?.skills.items.at(-1)?.items.at(-1)?.text, "Docker", "the store didn't set the new skill's text");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}, Docker`, "the preview line didn't follow the new skill");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { text: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.skills.items.at(-1)?.items.at(-1)?.text, "Docker", "the new skill wasn't autosaved");
+  await unmount();
+});
+
+test("editing a skill stores it on that skill only, updates the category's preview line and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [languages, ...others] = resume()?.skills.items ?? [];
+  assert.ok(languages && languages.items.length >= 2, "the first category has fewer than two skills");
+  const input = card.querySelector(`input[aria-label="${languages.label} skill 2"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the first category's second skill");
+
+  await typeInto(input, "Rust");
+  await settle();
+  const edited = languages.items.map((skill, index) => (index === 1 ? { ...skill, text: "Rust" } : skill));
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: edited }, ...others], "the store didn't change only that skill");
+  assert.equal(
+    skillsLine(container, languages.label),
+    `${languages.label}: ${edited.map((skill) => skill.text).join(", ")}`,
+    "the preview line didn't follow the edit",
+  );
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { text: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.skills.items[0]?.items[1]?.text, "Rust", "the edit wasn't autosaved");
+  await unmount();
+});
+
+test("removing a skill takes it out of the Skills card, the category's preview line and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [languages, ...others] = resume()?.skills.items ?? [];
+  assert.ok(languages && languages.items.length >= 2, "the first category has fewer than two skills");
+  const removed = languages.items[0];
+  const button = card.querySelector(`button[aria-label="Remove ${removed.text} from ${languages.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the first skill has no remove button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const kept = languages.items.slice(1);
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: kept }, ...others], "the store didn't drop only that skill");
+  assert.ok(
+    card.querySelector(`button[aria-label="Remove ${removed.text} from ${languages.label}"]`) === null,
+    "the Skills card still shows the removed skill",
+  );
+  assert.equal(
+    skillsLine(container, languages.label),
+    `${languages.label}: ${kept.map((skill) => skill.text).join(", ")}`,
+    "the preview line still shows the removed skill",
+  );
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { id: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.skills.items[0]?.items.map((skill) => skill.id),
+    kept.map((skill) => skill.id),
+    "the removal wasn't autosaved",
+  );
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');

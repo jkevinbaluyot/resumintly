@@ -21,6 +21,22 @@ function educationIds(resume: Resume): string[] {
   return resume.education.items.map((item) => item.id);
 }
 
+function resumeWithSkills(): Resume {
+  const resume = createEmptyResume();
+  resume.skills.items = [
+    {
+      id: "languages",
+      label: "Languages",
+      items: [
+        { id: "languages-ts", text: "TypeScript" },
+        { id: "languages-go", text: "Go" },
+      ],
+    },
+    { id: "tools", label: "Tools", items: [{ id: "tools-git", text: "Git" }] },
+  ];
+  return resume;
+}
+
 test("a new store holds the empty resume", () => {
   const store = createResumeStore();
   assert.deepEqual(store.getState().resume, createEmptyResume());
@@ -196,6 +212,64 @@ test("removeItem removes the item with the given id", () => {
   assert.deepEqual(educationIds(store.getState().resume), ["a", "c"]);
 });
 
+test("addSkill appends a blank skill with a fresh id to the given category and returns it", () => {
+  const store = createResumeStore({ initialResume: resumeWithSkills() });
+  const first = store.getState().addSkill("tools");
+  const second = store.getState().addSkill("tools");
+  const [languages, tools] = store.getState().resume.skills.items;
+  assert.deepEqual(tools.items, [
+    { id: "tools-git", text: "Git" },
+    { id: first, text: "" },
+    { id: second, text: "" },
+  ]);
+  assert.deepEqual(languages, resumeWithSkills().skills.items[0]);
+  assert.notEqual(first, second);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("updateSkill sets the text of the skill with the given id in the given category only", () => {
+  const store = createResumeStore({ initialResume: resumeWithSkills() });
+  store.getState().updateSkill("languages", "languages-go", "Rust");
+  assert.deepEqual(store.getState().resume.skills.items, [
+    {
+      id: "languages",
+      label: "Languages",
+      items: [
+        { id: "languages-ts", text: "TypeScript" },
+        { id: "languages-go", text: "Rust" },
+      ],
+    },
+    resumeWithSkills().skills.items[1],
+  ]);
+});
+
+test("removeSkill removes only the skill with the given id from the given category", () => {
+  const store = createResumeStore({ initialResume: resumeWithSkills() });
+  store.getState().removeSkill("languages", "languages-ts");
+  assert.deepEqual(store.getState().resume.skills.items, [
+    { id: "languages", label: "Languages", items: [{ id: "languages-go", text: "Go" }] },
+    resumeWithSkills().skills.items[1],
+  ]);
+});
+
+test("skill actions with an unknown category or skill id leave the state unchanged", () => {
+  const store = createResumeStore({ initialResume: resumeWithSkills() });
+  const before = store.getState();
+  let notified = 0;
+  store.subscribe(() => {
+    notified += 1;
+  });
+  store.getState().addSkill("missing");
+  store.getState().updateSkill("missing", "languages-go", "Rust");
+  store.getState().updateSkill("languages", "missing", "Rust");
+  store.getState().updateSkill("tools", "languages-go", "Rust");
+  store.getState().removeSkill("missing", "languages-go");
+  store.getState().removeSkill("languages", "missing");
+  store.getState().removeSkill("tools", "languages-go");
+  assert.equal(store.getState(), before);
+  assert.equal(notified, 0);
+});
+
 test("moveItem moves an item forward by index", () => {
   const store = createResumeStore({ initialResume: resumeWithEducation(["a", "b", "c", "d"]) });
   store.getState().moveItem("education", 0, 2);
@@ -278,6 +352,18 @@ test("item actions do not mutate the previous resume", () => {
   store.getState().removeItem("education", "b");
   store.getState().updateHeader({ fullName: "Changed" });
   assert.deepEqual(before, snapshot);
+});
+
+test("skill actions do not mutate the previous resume", () => {
+  const store = createResumeStore({ initialResume: resumeWithSkills() });
+  const before = store.getState().resume;
+  const snapshot = structuredClone(before);
+  const added = store.getState().addSkill("languages");
+  store.getState().updateSkill("languages", added, "Rust");
+  store.getState().updateSkill("languages", "languages-go", "Zig");
+  store.getState().removeSkill("languages", "languages-ts");
+  assert.deepEqual(before, snapshot);
+  assert.equal(store.getState().resume.skills.items[1], before.skills.items[1], "an untouched category was copied");
 });
 
 test("startBlank resets to the empty resume but keeps the accent colour", () => {
