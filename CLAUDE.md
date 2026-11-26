@@ -17,6 +17,7 @@ Topic rules live in `.claude/rules/`. Scoped rules load only when matching files
 - `nextjs.md`: static export limits, no backend/analytics/cookies, App Router conventions. Always loaded.
 - `git-and-workflow.md`: branches, commits, checks before calling work done. Always loaded.
 - `react-components.md`: server vs client, hydration, hooks, accessibility. Scoped to `app/**/*.tsx`, `components/**/*.tsx`.
+- `editor-components.md`: the import allow-list for editor components and the test that enforces it. Scoped to `components/editor/**`.
 - `typescript.md`: strictness, schema-derived types, imports/exports, route types. Scoped to `**/*.ts`, `**/*.tsx`.
 - `state-and-data.md`: Zustand stores and Zod validation. Scoped to `lib/**/*.ts`, store and schema files.
 - `styling.md`: Tailwind v4 tokens, print and A4 preview. Scoped to CSS and `app/`/`components/` TSX.

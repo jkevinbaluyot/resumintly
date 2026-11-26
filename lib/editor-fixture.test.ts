@@ -12,6 +12,10 @@ import {
   experienceRows,
   categoryCount,
   skillsEditorFixtures,
+  referenceRows,
+  joinParts,
+  referencesEditorFixture,
+  referencesEditorOnRequestFixture,
 } from "./editor-fixture.ts";
 import { exampleResume } from "./example-resume.ts";
 
@@ -147,4 +151,50 @@ test("the expanded education entry's fixtures cover the design's entry and an em
   });
   assert.ok(empty.id, "the empty entry has no id");
   assert.deepEqual({ ...empty, id: "" }, { id: "", school: "", degree: "", location: "", dates: "" });
+});
+
+test("reference rows show name · company, then the role, and are named by that text", () => {
+  assert.deepEqual(referenceRows(exampleResume.references.items), [
+    {
+      id: "reference-maria",
+      primary: "Maria Santos · Northwind Labs",
+      secondary: "Engineering Manager",
+      name: "Maria Santos · Northwind Labs",
+    },
+    { id: "reference-david", primary: "David Chen · Brightline Studio", secondary: "CTO", name: "David Chen · Brightline Studio" },
+  ]);
+});
+
+test("a reference row's role is trimmed", () => {
+  const [item] = exampleResume.references.items;
+  assert.deepEqual(
+    referenceRows([{ ...item, title: "  CTO " }, { ...item, title: "  " }]).map(({ secondary }) => secondary),
+    ["CTO", ""],
+  );
+});
+
+test("joinParts joins the set parts, trimmed, with \" · \", and is blank when none is set", () => {
+  assert.equal(joinParts(" Acme ", "", " CTO"), "Acme · CTO");
+  assert.equal(joinParts(" ", "Acme"), "Acme");
+  assert.equal(joinParts(" ", ""), "");
+});
+
+test("a reference row with a blank name or company shows and is named by only what is set, trimmed", () => {
+  const [item] = exampleResume.references.items;
+  assert.deepEqual(
+    referenceRows([
+      { ...item, name: " ", company: " Acme " },
+      { ...item, name: "  Ana Cruz", company: "" },
+    ]).map(({ primary, name }) => [primary, name]),
+    [
+      ["Acme", "Acme"],
+      ["Ana Cruz", "Ana Cruz"],
+    ],
+  );
+});
+
+test("the References card's fixtures are the design's two rows, in full mode and on request", () => {
+  const rows = referenceRows(exampleResume.references.items);
+  assert.deepEqual(referencesEditorFixture, { visible: true, mode: "full", rows });
+  assert.deepEqual(referencesEditorOnRequestFixture, { visible: true, mode: "onRequest", rows });
 });

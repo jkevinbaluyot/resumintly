@@ -1,5 +1,9 @@
 import { exampleResume } from "./example-resume.ts";
-import type { EducationItem, ExperienceItem, HeaderLink, Resume } from "./resume-schema.ts";
+import type { EducationItem, ExperienceItem, HeaderLink, ReferenceItem, ReferencesMode, Resume } from "./resume-schema.ts";
+
+/** The References modes, re-exported so editor components need not import the schema module. */
+export { REFERENCES_MODES } from "./resume-schema.ts";
+export type { ReferencesMode };
 
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
@@ -119,15 +123,18 @@ export type EntrySectionData = {
 /** The count shown in an entry list's title row: "1 entry", "4 entries". */
 export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count} entries`);
 
+/** The parts that are set, trimmed, joined by " · ": "Acme · CTO", "Acme", or blank when none is. */
+export const joinParts = (...parts: string[]) =>
+  parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+
 /**
  * What an education entry's buttons call it, collapsed or expanded: "school · degree" (whichever is set),
  * so two degrees at one school differ. Blank when both are; the buttons then say "untitled entry".
  */
-export const educationName = ({ school, degree }: Pick<EducationItem, "school" | "degree">) =>
-  [school, degree]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" · ");
+export const educationName = ({ school, degree }: Pick<EducationItem, "school" | "degree">) => joinParts(school, degree);
 
 /** Education rows: the school, then the dates. Named by `educationName`, as the expanded form is. */
 export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
@@ -136,10 +143,7 @@ export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
 /** Experience rows: "company · title" (whichever is set), then the dates. Named by the same text, so two roles at one company differ. */
 export const experienceRows = (items: readonly ExperienceItem[]): EntryRow[] =>
   items.map(({ id, company, title, dates }) => {
-    const text = [company, title]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" · ");
+    const text = joinParts(company, title);
     return { id, primary: text, secondary: dates, name: text };
   });
 
@@ -171,6 +175,37 @@ export const educationEditorFixture: EntrySectionData = {
 export const experienceEditorFixture: EntrySectionData = {
   visible: exampleResume.experience.visible,
   rows: entryListFixtures.fourRows,
+};
+
+/** Reference rows: "name · company" (whichever is set), then the role, trimmed. Named by the same text. Email and phone stay in the form. */
+export const referenceRows = (items: readonly ReferenceItem[]): EntryRow[] =>
+  items.map(({ id, name, company, title }) => {
+    const text = joinParts(name, company);
+    return { id, primary: text, secondary: title.trim(), name: text };
+  });
+
+/** What the References card reports: its entry list's events, and the mode picked in its segmented control. */
+export type ReferencesEditorEvents = EntryListEvents & {
+  onModeChange: (mode: ReferencesMode) => void;
+};
+
+/** The data the References card shows: whether its section is shown, its mode and its rows. */
+export type ReferencesSectionData = EntrySectionData & {
+  /** "full" lists the references; "onRequest" shows "Available upon request" instead. */
+  mode: ReferencesMode;
+};
+
+/** Dummy data for the References card until it is wired to the resume store. As in the design: both rows, "Show entries". */
+export const referencesEditorFixture: ReferencesSectionData = {
+  visible: exampleResume.references.visible,
+  mode: exampleResume.references.mode,
+  rows: referenceRows(exampleResume.references.items),
+};
+
+/** The References card with "Available upon request" picked. */
+export const referencesEditorOnRequestFixture: ReferencesSectionData = {
+  ...referencesEditorFixture,
+  mode: "onRequest",
 };
 
 /** An expanded experience entry's field that holds plain text. */
