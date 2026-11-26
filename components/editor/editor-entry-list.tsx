@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EntryListRow } from "@/components/editor/editor-entry-row";
 import type { EntryListEvents, EntryRow, EntrySectionData, SectionTitleRowEvents } from "@/lib/editor-fixture";
@@ -21,19 +23,59 @@ export type EntrySectionEditorProps = SectionTitleRowEvents &
     expandedSlot?: ReactNode;
   };
 
-/** The rows of an entry section, collapsed except the expanded one, then its add button. */
+/** A text field that can take focus: not hidden, not disabled. */
+const focusableField = 'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled)';
+/** Any control that can take focus, for a form with no text field. */
+const focusableControl = `${focusableField}, select:not(:disabled), button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])`;
+
+/**
+ * The rows of an entry section, collapsed except the expanded one, then its add button.
+ *
+ * Expanding or collapsing swaps a row for its form or back, so the control that had focus is gone.
+ * When the expanded row changes after the first render, focus moves before the change is painted:
+ * into the opened form's first text field (or its first control), or, when a row collapses with
+ * none opened in its place, to that row's expand chevron.
+ */
 export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, onMove, onAdd }: EntryListProps) {
+  // The row actually drawn expanded: an id with no row, or with no slot, leaves every row collapsed.
+  const openId = expandedSlot != null && rows.some((row) => row.id === expandedId) ? expandedId : undefined;
+  const previousOpenIdRef = useRef(openId);
+  const openEntryRef = useRef<HTMLLIElement>(null);
+  const chevronsRef = useRef(new Map<string, HTMLButtonElement>());
+
+  useLayoutEffect(() => {
+    const previousOpenId = previousOpenIdRef.current;
+    previousOpenIdRef.current = openId;
+    if (openId === previousOpenId) return;
+    if (openId !== undefined) {
+      const entry = openEntryRef.current;
+      (entry?.querySelector<HTMLElement>(focusableField) ?? entry?.querySelector<HTMLElement>(focusableControl))?.focus();
+    } else if (previousOpenId !== undefined) {
+      // Absent when the collapsed entry was removed: there is no row to return to.
+      chevronsRef.current.get(previousOpenId)?.focus();
+    }
+  }, [openId]);
+
   return (
     <div className="flex flex-col gap-2">
       {rows.length > 0 && (
         <ul className="flex flex-col gap-2">
           {rows.map((row) =>
-            row.id === expandedId && expandedSlot != null ? (
-              <li key={row.id}>{expandedSlot}</li>
+            row.id === openId ? (
+              <li key={row.id} ref={openEntryRef}>
+                {expandedSlot}
+              </li>
             ) : (
               <EntryListRow
                 key={row.id}
                 row={row}
+                chevronRef={(chevron) => {
+                  if (!chevron) return;
+                  chevronsRef.current.set(row.id, chevron);
+                  return () => {
+                    chevronsRef.current.delete(row.id);
+                  };
+                }}
                 onExpand={() => onExpand(row.id)}
                 onMove={(direction) => onMove(row.id, direction)}
               />

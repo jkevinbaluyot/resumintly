@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, useState, type FunctionComponent, type ReactNode } from "react";
 import { entryListFixtures } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 import type { EntryListProps } from "./editor-entry-list.tsx";
@@ -97,5 +97,109 @@ test("with no rows, the list shows only the add button", async () => {
   const { container, unmount } = await renderList({ rows: entryListFixtures.empty });
   assert.equal(container.querySelector("ul"), null);
   assert.deepEqual([...container.querySelectorAll("button")].map((button) => textOf(button)), ["Add experience"]);
+  await unmount();
+});
+
+// The list with its expandedId held in state, as a card's container holds it. `setExpandedId`
+// changes it as a chevron click would; `slot` draws the expanded row's form.
+let setExpandedId: (id: string | undefined) => void = noop;
+const renderStatefulList = (slot: (id: string) => ReactNode, initialId?: string) => {
+  const StatefulList = () => {
+    const [expandedId, setId] = useState(initialId);
+    setExpandedId = setId;
+    return createElement(EntryList, {
+      rows: entryListFixtures.fourRows,
+      addLabel: "Add experience",
+      expandedId,
+      expandedSlot: expandedId && slot(expandedId),
+      onExpand: setId,
+      onMove: noop,
+      onAdd: noop,
+    });
+  };
+  return render(createElement(StatefulList));
+};
+
+// A form whose first focusable control is a button, then a text field labelled after its row.
+const formWithField = (id: string) =>
+  createElement(
+    "div",
+    null,
+    createElement("button", { type: "button" }, "Collapse"),
+    createElement("input", { type: "hidden", name: "id" }),
+    createElement("input", { "aria-label": `${id} field` }),
+  );
+
+// A form with no text field at all.
+const formWithoutField = () => createElement("div", null, createElement("button", { type: "button", "aria-label": "Collapse form" }));
+
+const field = (container: HTMLElement, id: string) => {
+  const input = container.querySelector(`input[aria-label="${id} field"]`);
+  assert.ok(input, `there is no field for ${id}`);
+  return input;
+};
+
+const chevron = (container: HTMLElement, name: string) => {
+  const button = container.querySelector(`button[aria-label="Expand ${name}"]`);
+  assert.ok(button, `there is no chevron for ${name}`);
+  return button;
+};
+
+test("expanding a row focuses its form's first text field", async () => {
+  const { container, unmount } = await renderStatefulList(formWithField);
+  await act(async () => (chevron(container, "Brightline Studio · Software Engineer") as HTMLButtonElement).click());
+  assert.ok(document.activeElement === field(container, "experience-brightline"), "focus isn't on the form's text field");
+  await unmount();
+});
+
+test("expanding another row focuses the new form's first text field", async () => {
+  const { container, unmount } = await renderStatefulList(formWithField, "experience-brightline");
+  await act(async () => setExpandedId("experience-kalye"));
+  assert.ok(document.activeElement === field(container, "experience-kalye"), "focus isn't on the new form's field");
+  await unmount();
+});
+
+test("collapsing a row focuses its own chevron, the first row's too", async () => {
+  for (const [id, name] of [
+    ["experience-northwind", "Northwind Labs · Senior Frontend Engineer"],
+    ["experience-kalye", "Kalye Digital · Junior Web Developer"],
+    ["experience-freelance", "Freelance · Web Developer"],
+  ]) {
+    const { container, unmount } = await renderStatefulList(formWithField, id);
+    await act(async () => setExpandedId(undefined));
+    assert.ok(document.activeElement === chevron(container, name), `focus isn't on ${name}'s chevron`);
+    await unmount();
+  }
+});
+
+test("a form with no text field gets focus on its first control", async () => {
+  const { container, unmount } = await renderStatefulList(formWithoutField);
+  await act(async () => setExpandedId("experience-kalye"));
+  const button = container.querySelector('button[aria-label="Collapse form"]');
+  assert.ok(button, "the form didn't open");
+  assert.ok(document.activeElement === button, "focus isn't on the form's button");
+  await unmount();
+});
+
+test("the first render takes no focus, even with a row expanded", async () => {
+  const { unmount } = await renderStatefulList(formWithField, "experience-kalye");
+  assert.ok(document.activeElement === document.body, "the list took focus on its first render");
+  await unmount();
+});
+
+test("expanding the open row again leaves focus where it is", async () => {
+  const { container, unmount } = await renderStatefulList(formWithField, "experience-kalye");
+  const other = chevron(container, "Northwind Labs · Senior Frontend Engineer") as HTMLButtonElement;
+  other.focus();
+  await act(async () => setExpandedId("experience-kalye"));
+  assert.ok(document.activeElement === other, "focus moved without the open row changing");
+  await unmount();
+});
+
+test("an expandedId with no row takes no focus and leaves every row collapsed", async () => {
+  const { container, unmount } = await renderStatefulList(formWithField);
+  await act(async () => setExpandedId("experience-missing"));
+  assert.equal(container.querySelectorAll('button[aria-label^="Expand "]').length, 4);
+  assert.ok(document.activeElement === document.body, "focus moved for a row that doesn't exist");
   await unmount();
 });

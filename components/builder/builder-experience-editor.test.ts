@@ -187,11 +187,10 @@ test("every chevron's aria-expanded matches whether its entry is open", async ()
 test("the collapsed rows are drawn exactly as the Experience card draws them on its own", async () => {
   const { container, unmount } = await render(createElement(BuilderExperienceEditor));
   const standalone = await renderStandaloneCard();
-  const wrapper = container.firstElementChild;
-  assert.ok(wrapper, "the editor rendered nothing");
+  // The whole container, so a wrapper box around the card would fail this too.
   // `ok` rather than `equal`: a failed `equal` prints a diff of both pages of markup.
   assert.ok(
-    withoutIds(wrapper.innerHTML) === withoutIds(standalone.container.innerHTML),
+    withoutIds(container.innerHTML) === withoutIds(standalone.container.innerHTML),
     "the editor's collapsed card differs from the standalone card",
   );
   await standalone.unmount();
