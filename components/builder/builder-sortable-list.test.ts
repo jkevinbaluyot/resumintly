@@ -133,3 +133,50 @@ test("Escape puts a row picked up with the keyboard back and reports no move", a
 
   assert.deepEqual(moves, [], "a cancelled keyboard drag reported a move");
 });
+
+// A touch event with one finger at (100, y) on `target`. jsdom has TouchEvent but no Touch, so the touch lists
+// hold plain points: dnd-kit reads only their coordinates. A lifted finger is in changedTouches, not touches.
+const touchEvent = (type: string, target: EventTarget, y: number) => {
+  const event = new window.TouchEvent(type, { bubbles: true, cancelable: true });
+  const finger = { identifier: 0, target, clientX: 100, clientY: y };
+  Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [finger] });
+  Object.defineProperty(event, "changedTouches", { value: [finger] });
+  return event;
+};
+
+// Drags the row's handle with a finger from its middle to `toY`, then lifts it there.
+// Touch events go to the element the finger first touched, so they are all dispatched on the handle.
+const touchDrag = async (handle: Element, fromY: number, toY: number) => {
+  await act(async () => {
+    handle.dispatchEvent(touchEvent("touchstart", handle, fromY));
+  });
+  await act(async () => {
+    handle.dispatchEvent(touchEvent("touchmove", handle, (fromY + toY) / 2));
+    handle.dispatchEvent(touchEvent("touchmove", handle, toY));
+  });
+  await act(async () => {
+    handle.dispatchEvent(touchEvent("touchend", handle, toY));
+  });
+};
+
+test("dragging the first row's handle with a finger onto the third row moves it from 0 to 2", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b", "c"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle, "the first row has no handle");
+
+  await touchDrag(handle, ROW_HEIGHT / 2, 2 * ROW_HEIGHT + ROW_HEIGHT / 2);
+
+  assert.deepEqual(moves, [[0, 2]], "the touch drop didn't report the move");
+});
+
+test("dragging the third row's handle with a finger onto the second row moves it from 2 to 1", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b", "c"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 3"]');
+  assert.ok(handle, "the third row has no handle");
+
+  await touchDrag(handle, 2 * ROW_HEIGHT + ROW_HEIGHT / 2, ROW_HEIGHT + ROW_HEIGHT / 2);
+
+  assert.deepEqual(moves, [[2, 1]], "the touch drop didn't report the move");
+});
