@@ -40,4 +40,4 @@ Tests use Node's built-in runner (`node:test` with `node:assert/strict`), run by
 - Render a component that calls `useRouter()` inside `AppRouterContext.Provider` with a fake router (as `components/builder/builder-frame.test.ts` does), and mock `push` before rendering.
   Why: without the provider `useRouter()` throws "invariant expected app router to be mounted", and it hands out a copy of the router, so a later mock is never called.
 - Compare DOM nodes by identity with a message (`assert.ok(document.activeElement === input, "focus is on Company")`), never with `assert.equal` or `assert.deepEqual`.
-  Why: when those fail, they print a diff of both jsdom nodes that passes the 3 GB memory guard and kills the test process, hiding the real failure.
+  Why: when those fail, they print a diff of both jsdom nodes that exceeds the 3 GB memory guard and kills the test process, hiding the real failure.
