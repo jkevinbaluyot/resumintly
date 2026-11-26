@@ -83,3 +83,53 @@ test("dropping a row back on its own place reports no move", async () => {
 
   assert.deepEqual(moves, [], "a drop in place reported a move");
 });
+
+// Presses a key on `target` as the keyboard would: dnd-kit reads the key's code.
+const press = async (target: EventTarget, code: string) => {
+  await act(async () => {
+    target.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+  });
+};
+
+test("picking up the first row's handle with Space, pressing ArrowDown twice and dropping with Space moves it from 0 to 2", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b", "c"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowDown");
+  await press(handle, "ArrowDown");
+  await press(handle, "Space");
+
+  assert.deepEqual(moves, [[0, 2]], "the keyboard drop didn't report the move");
+});
+
+test("picking up the third row's handle with Space, pressing ArrowUp and dropping with Space moves it from 2 to 1", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b", "c"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 3"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the third row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowUp");
+  await press(handle, "Space");
+
+  assert.deepEqual(moves, [[2, 1]], "the keyboard drop didn't report the move");
+});
+
+test("Escape puts a row picked up with the keyboard back and reports no move", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b", "c"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowDown");
+  await press(handle, "Escape");
+
+  assert.deepEqual(moves, [], "a cancelled keyboard drag reported a move");
+});

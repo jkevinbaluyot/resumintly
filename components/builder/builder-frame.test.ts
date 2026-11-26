@@ -482,6 +482,56 @@ test("dragging a link's handle onto the next link swaps them in the Editor, the 
   await unmount();
 });
 
+test("picking up a link's handle with Space and moving it down with the arrow keys swaps the links everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+  // jsdom lays nothing out, so each link row gets a box, stacked 40px apart.
+  const rows = [...editor.querySelectorAll('button[aria-label^="Drag link "]')].map((handle) => handle.closest("li"));
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  const handle = editor.querySelector('button[aria-label="Drag link 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first link has no drag handle");
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the moved link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+  const moved = editor.querySelector('button[aria-label="Drag link 2"]');
+  assert.ok(document.activeElement === handle && moved === handle, "focus didn't stay on the moved link's handle");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the keyboard move wasn't autosaved",
+  );
+  await unmount();
+});
+
 test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   const preview = container.querySelector('section[aria-label="Preview"]');
