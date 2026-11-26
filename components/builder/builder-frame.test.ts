@@ -537,6 +537,43 @@ test('picking "Available upon request" shows only that line in the preview and k
   await unmount();
 });
 
+test('switching back from "Available upon request" to "Show entries" shows the same reference entries, in the editor and the preview', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const radios = [...editor.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const full = radios.find((radio) => textOf(radio) === "Show entries");
+  assert.ok(full, 'the References card has no "Show entries" option');
+  const onRequest = radios.find((radio) => textOf(radio) === '"Available upon request"');
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  const items = resume()?.references.items;
+  assert.ok(items && items.length > 0, "the store has no reference entries");
+  const editorEntries = () =>
+    [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label"));
+  const previewReferences = () =>
+    [...preview.querySelectorAll("section")]
+      .filter((section) => textOf(section.querySelector("h2")) === "References")
+      .map((section) => textOf(section));
+  const entriesBefore = editorEntries();
+  const previewBefore = previewReferences();
+  assert.ok(previewBefore.length > 0, "the preview has no References section");
+
+  await act(async () => onRequest.click());
+  await settle();
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  await act(async () => full.click());
+  await settle();
+
+  assert.equal(resume()?.references.mode, "full", "switching back wasn't stored");
+  assert.ok(resume()?.references.items === items, "the reference entries changed");
+  assert.equal(full.getAttribute("aria-checked"), "true", '"Show entries" did not show as picked');
+  assert.deepEqual(editorEntries(), entriesBefore);
+  assert.deepEqual(previewReferences(), previewBefore);
+  await unmount();
+});
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
