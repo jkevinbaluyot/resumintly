@@ -165,6 +165,14 @@ test("reference rows show name · company, then the role, and are named by that 
   ]);
 });
 
+test("a reference row's role is trimmed", () => {
+  const [item] = exampleResume.references.items;
+  assert.deepEqual(
+    referenceRows([{ ...item, title: "  CTO " }, { ...item, title: "  " }]).map(({ secondary }) => secondary),
+    ["CTO", ""],
+  );
+});
+
 test("joinParts joins the set parts, trimmed, with \" · \", and is blank when none is set", () => {
   assert.equal(joinParts(" Acme ", "", " CTO"), "Acme · CTO");
   assert.equal(joinParts(" ", "Acme"), "Acme");

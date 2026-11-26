@@ -177,11 +177,11 @@ export const experienceEditorFixture: EntrySectionData = {
   rows: entryListFixtures.fourRows,
 };
 
-/** Reference rows: "name · company" (whichever is set), then the role. Named by the same text. Email and phone stay in the form. */
+/** Reference rows: "name · company" (whichever is set), then the role, trimmed. Named by the same text. Email and phone stay in the form. */
 export const referenceRows = (items: readonly ReferenceItem[]): EntryRow[] =>
   items.map(({ id, name, company, title }) => {
     const text = joinParts(name, company);
-    return { id, primary: text, secondary: title, name: text };
+    return { id, primary: text, secondary: title.trim(), name: text };
   });
 
 /** What the References card reports: its entry list's events, and the mode picked in its segmented control. */
