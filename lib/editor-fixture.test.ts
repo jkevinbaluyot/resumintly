@@ -13,6 +13,7 @@ import {
   categoryCount,
   skillsEditorFixtures,
   referenceRows,
+  joinParts,
   referencesEditorFixture,
   referencesEditorOnRequestFixture,
 } from "./editor-fixture.ts";
@@ -162,6 +163,12 @@ test("reference rows show name · company, then the role, and are named by that 
     },
     { id: "reference-david", primary: "David Chen · Brightline Studio", secondary: "CTO", name: "David Chen · Brightline Studio" },
   ]);
+});
+
+test("joinParts joins the set parts, trimmed, with \" · \", and is blank when none is set", () => {
+  assert.equal(joinParts(" Acme ", "", " CTO"), "Acme · CTO");
+  assert.equal(joinParts(" ", "Acme"), "Acme");
+  assert.equal(joinParts(" ", ""), "");
 });
 
 test("a reference row with a blank name or company shows and is named by only what is set, trimmed", () => {

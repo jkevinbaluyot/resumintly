@@ -123,15 +123,18 @@ export type EntrySectionData = {
 /** The count shown in an entry list's title row: "1 entry", "4 entries". */
 export const entryCount = (count: number) => (count === 1 ? "1 entry" : `${count} entries`);
 
+/** The parts that are set, trimmed, joined by " · ": "Acme · CTO", "Acme", or blank when none is. */
+export const joinParts = (...parts: string[]) =>
+  parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+
 /**
  * What an education entry's buttons call it, collapsed or expanded: "school · degree" (whichever is set),
  * so two degrees at one school differ. Blank when both are; the buttons then say "untitled entry".
  */
-export const educationName = ({ school, degree }: Pick<EducationItem, "school" | "degree">) =>
-  [school, degree]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" · ");
+export const educationName = ({ school, degree }: Pick<EducationItem, "school" | "degree">) => joinParts(school, degree);
 
 /** Education rows: the school, then the dates. Named by `educationName`, as the expanded form is. */
 export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
@@ -140,10 +143,7 @@ export const educationRows = (items: readonly EducationItem[]): EntryRow[] =>
 /** Experience rows: "company · title" (whichever is set), then the dates. Named by the same text, so two roles at one company differ. */
 export const experienceRows = (items: readonly ExperienceItem[]): EntryRow[] =>
   items.map(({ id, company, title, dates }) => {
-    const text = [company, title]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" · ");
+    const text = joinParts(company, title);
     return { id, primary: text, secondary: dates, name: text };
   });
 
@@ -180,10 +180,7 @@ export const experienceEditorFixture: EntrySectionData = {
 /** Reference rows: "name · company" (whichever is set), then the role. Named by the same text. Email and phone stay in the form. */
 export const referenceRows = (items: readonly ReferenceItem[]): EntryRow[] =>
   items.map(({ id, name, company, title }) => {
-    const text = [name, company]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" · ");
+    const text = joinParts(name, company);
     return { id, primary: text, secondary: title, name: text };
   });
 
