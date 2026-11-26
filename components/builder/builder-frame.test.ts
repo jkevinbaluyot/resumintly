@@ -1271,6 +1271,43 @@ test("removing a skill takes it out of the Skills card, the category's preview l
   await unmount();
 });
 
+// The texts of the lines in the preview's Skills section, in order.
+const skillsLines = (container: HTMLElement) => {
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  return [...preview.querySelectorAll("section")]
+    .filter((section) => textOf(section.querySelector("h2")) === "Skills")
+    .flatMap((section) => [...section.querySelectorAll("p")].map((line) => textOf(line)));
+};
+
+test("a new category is left out of the preview until it has a skill", async () => {
+  const { container, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const before = skillsLines(container);
+  assert.equal(before.length, 3, "the preview doesn't show the design's three skill lines");
+  const addCategory = [...card.querySelectorAll("button")].find((candidate) => textOf(candidate) === "Add category");
+  assert.ok(addCategory, "the Skills card has no Add category button");
+
+  await act(async () => addCategory.click());
+  await settle();
+  assert.deepEqual(skillsLines(container), before, "the preview shows the new category with no label and no skills");
+
+  const category = card.querySelector('input[aria-label="Category 4 label"]')?.closest("li");
+  assert.ok(category, "the Skills card has no fourth category");
+  const addSkill = category.querySelector('button[aria-label^="Add skill to "]');
+  assert.ok(addSkill instanceof window.HTMLButtonElement, "the new category has no Add skill button");
+  await act(async () => addSkill.click());
+  await settle();
+  assert.deepEqual(skillsLines(container), before, "the preview shows the new category with only a blank skill");
+
+  const input = category.querySelector('input[aria-label$=" skill 1"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the new category has no skill input");
+  await typeInto(input, "Figma");
+  await settle();
+  assert.deepEqual(skillsLines(container), [...before, "Figma"], "the preview doesn't show the new category once it has a skill");
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
