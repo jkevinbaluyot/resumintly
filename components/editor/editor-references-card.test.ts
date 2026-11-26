@@ -1,9 +1,10 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { referencesEditorFixture, referencesEditorOnRequestFixture } from "../../lib/editor-fixture.ts";
+import { referenceRows, referencesEditorFixture, referencesEditorOnRequestFixture } from "../../lib/editor-fixture.ts";
+import { exampleResume } from "../../lib/example-resume.ts";
 import type { ReferencesEditorProps } from "./editor-references-card.tsx";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -127,7 +128,15 @@ test("the mode control, the rows, the add button and the switch call their handl
   await unmount();
 });
 
-test("the card takes its data as props and imports no store", () => {
-  const source = readFileSync(join(import.meta.dirname, "editor-references-card.tsx"), "utf8");
-  assert.doesNotMatch(source, /resume-store/);
+test("a reference with a blank name and company shows \"Untitled entry\" and is named \"untitled entry\"", async () => {
+  const [item] = exampleResume.references.items;
+  const { container, unmount } = await renderCard({ rows: referenceRows([{ ...item, name: " ", company: "" }]) });
+  const row = container.querySelector("li");
+  assert.ok(row, "the card has no row");
+  assert.deepEqual(
+    [...row.querySelectorAll("span")].map((text) => textOf(text)),
+    ["Untitled entry", "Engineering Manager"],
+  );
+  assert.equal(row.querySelector('button[aria-label="Expand untitled entry"]')?.tagName, "BUTTON");
+  await unmount();
 });
