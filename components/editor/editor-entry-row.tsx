@@ -1,15 +1,18 @@
+import type { RefCallback } from "react";
 import { ChevronDown, GripVertical } from "lucide-react";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import type { EntryRow, MoveDirection } from "@/lib/editor-fixture";
 
 export type EntryListRowProps = {
   row: EntryRow;
+  /** Receives the expand chevron, so the list can return focus to it when the row collapses. */
+  chevronRef?: RefCallback<HTMLButtonElement>;
   onExpand: () => void;
   onMove: (direction: MoveDirection) => void;
 };
 
 /** A collapsed entry, in a <ul>: drag handle, its text and dates, then up, down and the expand chevron. */
-export function EntryListRow({ row, onExpand, onMove }: EntryListRowProps) {
+export function EntryListRow({ row, chevronRef, onExpand, onMove }: EntryListRowProps) {
   const name = row.name.trim() || "untitled entry";
   return (
     <li className="flex h-11 items-center gap-2 rounded-2xl border border-subtle/40 bg-surface pr-2 pl-3">
@@ -27,6 +30,7 @@ export function EntryListRow({ row, onExpand, onMove }: EntryListRowProps) {
       <div className="ml-1 flex shrink-0 items-center gap-0.5">
         <MoveButtons itemName={name} onMove={onMove} />
         <button
+          ref={chevronRef}
           type="button"
           aria-label={`Expand ${name}`}
           aria-expanded="false"
