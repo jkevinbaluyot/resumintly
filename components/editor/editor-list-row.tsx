@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { GripVertical, X } from "lucide-react";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
+import type { SortableRowBinding } from "@/lib/editor-fixture";
 
 export type ListRowProps = {
   /** What the buttons call this row, such as "link 1" in "Move link 1 down". */
@@ -14,6 +15,8 @@ export type ListRowProps = {
   moveDownDisabled?: boolean;
   /** Tints the row while its input has focus, as the bullets of an entry do. */
   highlightFocus?: boolean;
+  /** Set by a sortable list: the row's node and drag transform, and props that turn the grip into a drag button. */
+  sortable?: SortableRowBinding;
   children: ReactNode;
 };
 
@@ -29,11 +32,27 @@ export function ListRow({
   moveUpDisabled,
   moveDownDisabled,
   highlightFocus = false,
+  sortable,
   children,
 }: ListRowProps) {
+  const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
+  const grip = <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />;
   return (
-    <li className={`flex items-center gap-2${highlightFocus ? highlightClasses : ""}`}>
-      <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
+    <li ref={setNode} style={style} className={`flex items-center gap-2${highlightFocus ? highlightClasses : ""}`}>
+      {handleProps ? (
+        // No chrome of its own, so the grip looks as in a plain list; touch-none keeps a touch drag from scrolling the page.
+        <button
+          {...handleProps}
+          ref={setHandleNode}
+          type="button"
+          aria-label={`Drag ${itemName}`}
+          className="inline-flex shrink-0 cursor-grab touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {grip}
+        </button>
+      ) : (
+        grip
+      )}
       <div className="min-w-0 flex-1">{children}</div>
       {/* The × sits past the row's edge by its own padding, so its icon lines up with the fields above. */}
       <div className="-mr-1 flex shrink-0 items-center gap-0.5">

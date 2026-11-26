@@ -2,13 +2,14 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, Fragment, type FunctionComponent } from "react";
 import {
   headerEditorFixture,
   headerEditorLongUrlFixture,
   headerEditorNoLinksFixture,
   type HeaderEditorEvents,
   type HeaderEditorProps,
+  type SortableListProps,
 } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
@@ -368,6 +369,80 @@ test("the link buttons and Add link call their handlers with the link's id", asy
   await click("Remove link 1");
   await click("Add link");
   assert.deepEqual(calls, [["move", "link-linkedin", "down"], ["move", "link-github", "up"], ["remove", "link-linkedin"], ["add"]]);
+  await unmount();
+});
+
+test("without a sortable list, the link grips are not buttons", async () => {
+  const { container, unmount } = await renderCard();
+  for (const grip of container.querySelectorAll("li svg.lucide-grip-vertical")) {
+    assert.equal(grip.closest("button"), null, "a grip is a button, a keyboard stop that does nothing");
+  }
+  await unmount();
+});
+
+test("a sortable list gets the link ids and its move handler, and hands each row its binding without changing the row", async () => {
+  const plain = await renderCard(headerEditorLongUrlFixture);
+  const plainRows = [...plain.container.querySelectorAll("li")].map((row) => row.outerHTML);
+  await plain.unmount();
+
+  const received: { ids: readonly string[]; onMove: unknown }[] = [];
+  const rowRefs: (Element | null)[] = [];
+  const handleRefs: (Element | null)[] = [];
+  const onMove = (from: number, to: number) => void [from, to];
+  // Stands in for the dnd-kit list: it renders every row with a binding of its own.
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, renderItem }) => {
+    received.push({ ids, onMove: move });
+    return ids.map((id, index) =>
+      createElement(
+        Fragment,
+        { key: id },
+        renderItem(id, index, {
+          setNode: (node) => {
+            rowRefs[index] = node;
+          },
+          style: { transform: `translate3d(0px, ${index}px, 0)` },
+          setHandleNode: (node) => {
+            handleRefs[index] = node;
+          },
+          handleProps: { "aria-roledescription": "sortable" },
+        }),
+      ),
+    );
+  };
+  const { container, unmount } = await render(
+    createElement(HeaderEditorCard, {
+      header: headerEditorLongUrlFixture,
+      sortableLinks: { List, onMove },
+      onFieldChange: noop,
+      onLinkChange: noop,
+      onAddLink: noop,
+      onRemoveLink: noop,
+      onMoveLink: noop,
+    }),
+  );
+  const last = received.at(-1);
+  assert.deepEqual(last?.ids, ["link-long", "link-linkedin", "link-github"]);
+  assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");
+  const rows = [...container.querySelectorAll("ul > li")];
+  assert.equal(rows.length, 3);
+  rows.forEach((row, index) => {
+    const link = `link ${index + 1}`;
+    assert.ok(rowRefs[index] === row, `${link}'s ref is not its row`);
+    assert.equal(row.getAttribute("style"), `transform: translate3d(0px, ${index}px, 0);`);
+    const handle = row.firstElementChild;
+    assert.ok(handle instanceof window.HTMLButtonElement, `${link}'s grip is not a button`);
+    assert.ok(handleRefs[index] === handle, `${link}'s handle ref is not its drag button`);
+    assert.equal(handle.getAttribute("aria-label"), `Drag ${link}`);
+    assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+    // Unwrapped and without its transform, the row is the plain list's row.
+    const clone = row.cloneNode(true);
+    assert.ok(clone instanceof window.HTMLLIElement);
+    clone.removeAttribute("style");
+    const button = clone.firstElementChild;
+    assert.ok(button, `${link} is empty`);
+    button.replaceWith(...button.childNodes);
+    assert.equal(clone.outerHTML, plainRows[index], `${link}'s content changed`);
+  });
   await unmount();
 });
 

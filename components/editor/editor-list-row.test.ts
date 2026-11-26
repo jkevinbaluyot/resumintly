@@ -84,3 +84,57 @@ test("by default a row has no focus tint", async () => {
   assert.equal(container.querySelector("li")?.className, "flex items-center gap-2");
   await unmount();
 });
+
+// The markup of renderRow() before rows could be dragged, which a row with no sortable binding keeps.
+const plainRowMarkup =
+  '<li class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-grip-vertical size-4 shrink-0 text-subtle" aria-hidden="true"><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg>' +
+  '<div class="min-w-0 flex-1"><input aria-label="Content"></div>' +
+  '<div class="-mr-1 flex shrink-0 items-center gap-0.5">' +
+  '<button type="button" aria-label="Move link 2 up" class="inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-subtle/40 disabled:hover:text-muted"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up size-3.5" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button>' +
+  '<button type="button" aria-label="Move link 2 down" class="inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-subtle/40 disabled:hover:text-muted"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down size-3.5" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>' +
+  '<button type="button" aria-label="Remove link 2" class="inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x size-4" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>' +
+  "</div></li>";
+
+test("a row with no sortable binding keeps the markup it had before rows could be dragged", async () => {
+  const { container, unmount } = await renderRow();
+  assert.equal(container.querySelector("ul")?.innerHTML, plainRowMarkup);
+  await unmount();
+});
+
+test("a sortable row puts its grip in a named drag button and takes the list's ref, style and handle props", async () => {
+  const refs: { row: Element | null; handle: Element | null } = { row: null, handle: null };
+  const clicks: string[] = [];
+  const { container, unmount } = await renderRow({
+    sortable: {
+      setNode: (node) => {
+        refs.row = node;
+      },
+      style: { transform: "translate3d(0px, 12px, 0)" },
+      setHandleNode: (node) => {
+        refs.handle = node;
+      },
+      handleProps: { "aria-roledescription": "sortable", onClick: () => clicks.push("handle") },
+    },
+  });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  assert.ok(refs.row === row, "the row's ref is not its list item");
+  assert.equal(row.style.transform, "translate3d(0px, 12px, 0)");
+  assert.equal(row.className, "flex items-center gap-2");
+  const handle = row.querySelector("button");
+  assert.ok(handle, "the row has no buttons");
+  assert.ok(row.firstElementChild === handle, "the drag button is not the row's first child");
+  assert.ok(refs.handle === handle, "the handle's ref is not the drag button");
+  assert.equal(handle.type, "button");
+  assert.equal(handle.getAttribute("aria-label"), "Drag link 2");
+  assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+  assert.ok(handle.classList.contains("touch-none"), `the drag button lets touch scroll: ${handle.className}`);
+  assert.ok(handle.classList.contains("focus-visible:outline-2"), `the drag button has no focus ring: ${handle.className}`);
+  // The grip looks as it did: the same svg, with the same classes.
+  assert.equal(handle.children.length, 1);
+  const grip = plainRowMarkup.slice(plainRowMarkup.indexOf("<svg"), plainRowMarkup.indexOf("</svg>") + "</svg>".length);
+  assert.equal(handle.innerHTML, grip);
+  await act(async () => handle.click());
+  assert.deepEqual(clicks, ["handle"]);
+  await unmount();
+});

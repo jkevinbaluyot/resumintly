@@ -5,7 +5,7 @@ import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
 import { SectionCard } from "@/components/editor/editor-section-card";
 import { TextField } from "@/components/editor/editor-text-field";
-import type { HeaderEditorProps } from "@/lib/editor-fixture";
+import type { HeaderEditorProps, SortableRowBinding } from "@/lib/editor-fixture";
 
 /** The Header card of the editor: the contact fields and the links shown at the top of the resume. */
 export function HeaderEditorCard({
@@ -16,8 +16,55 @@ export function HeaderEditorCard({
   onAddLink,
   onRemoveLink,
   onMoveLink,
+  sortableLinks,
 }: HeaderEditorProps) {
   const linksHeadingId = useId();
+  // A link's row; a sortable list passes the binding that lets it drag.
+  const renderLink = (id: string, index: number, binding?: SortableRowBinding) => {
+    const link = header.links.find((candidate) => candidate.id === id);
+    if (!link) return null;
+    const warning = linkWarnings[link.id];
+    const warningId = `${linksHeadingId}-${link.id}-warning`;
+    return (
+      <ListRow
+        key={link.id}
+        itemName={`link ${index + 1}`}
+        onMoveUp={() => onMoveLink(link.id, "up")}
+        onMoveDown={() => onMoveLink(link.id, "down")}
+        onRemove={() => onRemoveLink(link.id)}
+        moveUpDisabled={index === 0}
+        moveDownDisabled={index === header.links.length - 1}
+        sortable={binding}
+      >
+        {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
+        <EditorInput
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label={`Link ${index + 1} URL`}
+          value={link.url}
+          aria-describedby={warning ? warningId : undefined}
+          onChange={(event) => onLinkChange(link.id, { url: event.target.value })}
+        />
+        {warning && (
+          <p id={warningId} className="text-xs text-danger">
+            {warning}
+          </p>
+        )}
+        <div className="mt-1.5">
+          <EditorInput
+            type="text"
+            aria-label={`Link ${index + 1} label`}
+            placeholder="Label (optional)"
+            value={link.label ?? ""}
+            onChange={(event) => onLinkChange(link.id, { label: event.target.value })}
+          />
+        </div>
+      </ListRow>
+    );
+  };
   return (
     <SectionCard
       title="Header"
@@ -40,48 +87,15 @@ export function HeaderEditorCard({
         <div className="flex flex-col gap-2">
           {header.links.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {header.links.map((link, index) => {
-                const warning = linkWarnings[link.id];
-                const warningId = `${linksHeadingId}-${link.id}-warning`;
-                return (
-                  <ListRow
-                    key={link.id}
-                    itemName={`link ${index + 1}`}
-                    onMoveUp={() => onMoveLink(link.id, "up")}
-                    onMoveDown={() => onMoveLink(link.id, "down")}
-                    onRemove={() => onRemoveLink(link.id)}
-                    moveUpDisabled={index === 0}
-                    moveDownDisabled={index === header.links.length - 1}
-                  >
-                    {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
-                    <EditorInput
-                      type="text"
-                      inputMode="url"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      aria-label={`Link ${index + 1} URL`}
-                      value={link.url}
-                      aria-describedby={warning ? warningId : undefined}
-                      onChange={(event) => onLinkChange(link.id, { url: event.target.value })}
-                    />
-                    {warning && (
-                      <p id={warningId} className="text-xs text-danger">
-                        {warning}
-                      </p>
-                    )}
-                    <div className="mt-1.5">
-                      <EditorInput
-                        type="text"
-                        aria-label={`Link ${index + 1} label`}
-                        placeholder="Label (optional)"
-                        value={link.label ?? ""}
-                        onChange={(event) => onLinkChange(link.id, { label: event.target.value })}
-                      />
-                    </div>
-                  </ListRow>
-                );
-              })}
+              {sortableLinks ? (
+                <sortableLinks.List
+                  ids={header.links.map((link) => link.id)}
+                  onMove={sortableLinks.onMove}
+                  renderItem={renderLink}
+                />
+              ) : (
+                header.links.map((link, index) => renderLink(link.id, index))
+              )}
             </ul>
           )}
           <AddButton label="Add link" onClick={onAddLink} />
