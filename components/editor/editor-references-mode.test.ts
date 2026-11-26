@@ -16,9 +16,9 @@ const renderControl = (props: Partial<ReferencesModeControlProps> = {}) =>
 
 const radiosOf = (container: HTMLElement) => [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
 
-const pressKey = (target: HTMLElement, key: string) =>
+const pressKey = (target: HTMLElement, key: string, modifiers: KeyboardEventInit = {}) =>
   act(async () => {
-    target.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }));
   });
 
 test("the control is a named radio group with \"Show entries\" and \"\\\"Available upon request\\\"\", in order", async () => {
@@ -84,5 +84,21 @@ test("the arrow keys pick the next or previous option, wrapping, and move focus 
   assert.equal(document.activeElement, full);
   await pressKey(full, "Tab");
   assert.deepEqual(calls, ["onRequest", "full", "onRequest", "full"]);
+  await unmount();
+});
+
+test("arrow keys with Alt, Ctrl, Meta or Shift held leave the mode, the focus and the default action alone", async () => {
+  const calls: ReferencesMode[] = [];
+  const { container, unmount } = await renderControl({ onModeChange: (mode) => calls.push(mode) });
+  const [full] = radiosOf(container);
+  full.focus();
+  for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+    let prevented = false;
+    full.addEventListener("keydown", (event) => (prevented = event.defaultPrevented), { once: true });
+    await pressKey(full, "ArrowLeft", { [modifier]: true });
+    assert.equal(prevented, false, `${modifier}+ArrowLeft was prevented`);
+  }
+  assert.equal(document.activeElement, full);
+  assert.deepEqual(calls, []);
   await unmount();
 });

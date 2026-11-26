@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef, type KeyboardEvent } from "react";
 import { REFERENCES_MODES, type ReferencesMode } from "@/lib/editor-fixture";
 
@@ -22,7 +24,8 @@ export function ReferencesModeControl({ mode, onModeChange }: ReferencesModeCont
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = nextKeys[event.key];
-    if (!step) return;
+    // Alt+Arrow is the browser's back and forward, and other modified arrows aren't the group's.
+    if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     const next = (index + step + REFERENCES_MODES.length) % REFERENCES_MODES.length;
     radios.current[next]?.focus();
