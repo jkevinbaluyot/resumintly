@@ -12,6 +12,8 @@ import {
   experienceRows,
   categoryCount,
   skillsEditorFixtures,
+  referenceEntryFixtures,
+  referenceName,
   referenceRows,
   joinParts,
   referencesEditorFixture,
@@ -191,6 +193,28 @@ test("a reference row with a blank name or company shows and is named by only wh
       ["Ana Cruz", "Ana Cruz"],
     ],
   );
+});
+
+test("a reference's name uses whichever of name and company is set, trimmed, as its row does", () => {
+  assert.equal(referenceName({ name: " Maria Santos ", company: " Northwind Labs" }), "Maria Santos · Northwind Labs");
+  assert.equal(referenceName({ name: " ", company: " Acme " }), "Acme");
+  assert.equal(referenceName({ name: "", company: " " }), "");
+  const [item] = exampleResume.references.items;
+  assert.equal(referenceRows([item])[0].name, referenceName(item));
+});
+
+test("the expanded reference's fixtures cover the design's Maria Santos and an empty one", () => {
+  const { design, empty } = referenceEntryFixtures;
+  assert.deepEqual(design, {
+    id: "reference-maria",
+    name: "Maria Santos",
+    title: "Engineering Manager",
+    company: "Northwind Labs",
+    email: "maria.santos@northwind.io",
+    phone: "+63 917 555 0142",
+  });
+  assert.ok(empty.id, "the empty entry has no id");
+  assert.deepEqual({ ...empty, id: "" }, { id: "", name: "", title: "", company: "", email: "", phone: "" });
 });
 
 test("the References card's fixtures are the design's two rows, in full mode and on request", () => {
