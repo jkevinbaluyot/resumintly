@@ -626,6 +626,42 @@ test("an Education row's chevron opens its form with focus in School, and collap
   await unmount();
 });
 
+test('clicking "Add education" adds an empty entry to the store and opens its form, with focus in School, leaving the preview as it was', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.education.items ?? [];
+  assert.ok(before.length === 1, "the store doesn't start with one education entry");
+  assert.ok(textOf(educationCard(container)).includes("1 entry"), 'the card doesn\'t count "1 entry"');
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  const preview = previewText(container);
+
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+
+  const items = resume()?.education.items ?? [];
+  assert.equal(items.length, before.length + 1, "no education entry was added to the store");
+  const added = items.at(-1);
+  assert.ok(added && !before.some((item) => item.id === added.id), "the added entry has no new id");
+  assert.deepEqual({ ...added, id: "" }, { id: "", school: "", degree: "", location: "", dates: "" });
+  assert.deepEqual(
+    [...educationCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.equal(educationButton(container, "Collapse untitled entry").getAttribute("aria-expanded"), "true");
+  assert.equal(
+    educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").getAttribute("aria-expanded"),
+    "false",
+  );
+  assert.deepEqual(
+    ["School", "Degree", "Location", "Dates"].map((label) => educationInput(container, label).value),
+    ["", "", "", ""],
+  );
+  assert.ok(document.activeElement === educationInput(container, "School"), "focus isn't in the new entry's School field");
+  assert.ok(textOf(educationCard(container)).includes("2 entries"), 'the card doesn\'t count "2 entries"');
+  assert.equal(previewText(container), preview, "the blank entry changed the preview");
+  await unmount();
+});
+
 test("editing an open education entry's fields changes that entry in the store, the preview and its collapsed row", async () => {
   const { container, resume, unmount } = await renderFrame();
   const [diliman, ...others] = resume()?.education.items ?? [];
