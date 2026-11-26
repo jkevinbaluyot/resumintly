@@ -7,7 +7,13 @@ import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, StrictMode, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
-import { educationRows } from "../../lib/editor-fixture.ts";
+import {
+  educationRows,
+  referenceRows,
+  type ReferenceEntryProps,
+  type ReferencesEditorEvents,
+  type ReferencesSectionData,
+} from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -775,6 +781,37 @@ test("the Editor pane's Education card has the same markup as the Education card
     withoutIds(educationCard(container).outerHTML) === withoutIds(expanded.container.innerHTML),
     "the expanded Education card differs from the card drawn alone with its form",
   );
+  await expanded.unmount();
+  await unmount();
+});
+
+test("the Editor pane's References card and open reference form have the same markup as the ones drawn alone", async () => {
+  const ReferencesEditorCard = modules["editor-references-card"].ReferencesEditorCard as FunctionComponent<
+    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode }
+  >;
+  const ReferenceEntryForm = modules["editor-reference-form"].ReferenceEntryForm as FunctionComponent<ReferenceEntryProps>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const references = resume()?.references;
+  assert.ok(references && references.items.length > 0, "the store has no reference entries");
+  const noop = () => {};
+  const events = { onToggleVisible: noop, onModeChange: noop, onExpand: noop, onMove: noop, onAdd: noop };
+  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), ...events };
+  // Compared with ok, not equal: a failed equal prints both whole cards.
+  const sameMarkup = (wired: Element, alone: HTMLElement) => withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
+
+  const collapsed = await render(createElement(ReferencesEditorCard, cardProps));
+  assert.ok(sameMarkup(referencesCard(container), collapsed.container), "the collapsed References card's markup differs");
+  await collapsed.unmount();
+
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  const item = references.items[0];
+  assert.ok(item, "the store has no first reference");
+  const form = createElement(ReferenceEntryForm, { item, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop });
+  const expanded = await render(createElement(ReferencesEditorCard, { ...cardProps, expandedId: item.id, expandedSlot: form }));
+  assert.ok(sameMarkup(referencesCard(container), expanded.container), "the References card's markup with an open form differs");
   await expanded.unmount();
   await unmount();
 });
