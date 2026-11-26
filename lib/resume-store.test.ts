@@ -188,6 +188,63 @@ test("removeLink with an unknown id changes nothing", () => {
   assert.deepEqual(store.getState().resume.header.links, [{ id, url: "" }]);
 });
 
+function storeWithLinks(count: number) {
+  const store = createResumeStore();
+  const ids = Array.from({ length: count }, () => store.getState().addLink());
+  return { store, ids };
+}
+
+function linkIds(resume: Resume): string[] {
+  return resume.header.links.map((link) => link.id);
+}
+
+test("moveLink moves a link forward by index", () => {
+  const { store, ids } = storeWithLinks(4);
+  store.getState().moveLink(0, 2);
+  assert.deepEqual(linkIds(store.getState().resume), [ids[1], ids[2], ids[0], ids[3]]);
+});
+
+test("moveLink moves a link backward by index", () => {
+  const { store, ids } = storeWithLinks(4);
+  store.getState().moveLink(3, 1);
+  assert.deepEqual(linkIds(store.getState().resume), [ids[0], ids[3], ids[1], ids[2]]);
+});
+
+test("moveLink with out-of-range or equal indexes leaves the state unchanged", () => {
+  const { store } = storeWithLinks(3);
+  const before = store.getState();
+  let notified = 0;
+  store.subscribe(() => {
+    notified += 1;
+  });
+  for (const [from, to] of [
+    [1, 1],
+    [-1, 0],
+    [0, -1],
+    [3, 0],
+    [0, 3],
+    [0.5, 1],
+  ]) {
+    store.getState().moveLink(from, to);
+  }
+  assert.equal(store.getState(), before);
+  assert.equal(notified, 0);
+});
+
+test("moveLink builds new arrays and leaves the previous state untouched", () => {
+  const { store, ids } = storeWithLinks(3);
+  const before = store.getState().resume;
+  const beforeLinks = before.header.links;
+  store.getState().moveLink(2, 0);
+  const after = store.getState().resume;
+  assert.notEqual(after, before);
+  assert.notEqual(after.header, before.header);
+  assert.notEqual(after.header.links, beforeLinks);
+  assert.deepEqual(linkIds(before), ids);
+  assert.equal(after.header.links[0], beforeLinks[2]);
+  assert.equal(after.education, before.education);
+});
+
 test("updateItem merges fields into the item with the given id", () => {
   const store = createResumeStore();
   const id = store.getState().addItem("experience");

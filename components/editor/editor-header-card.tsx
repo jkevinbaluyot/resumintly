@@ -50,6 +50,8 @@ export function HeaderEditorCard({
                     onMoveUp={() => onMoveLink(link.id, "up")}
                     onMoveDown={() => onMoveLink(link.id, "down")}
                     onRemove={() => onRemoveLink(link.id)}
+                    moveUpDisabled={index === 0}
+                    moveDownDisabled={index === header.links.length - 1}
                   >
                     {/* Text, not url: stored URLs have no scheme, which a url input treats as invalid. */}
                     <EditorInput

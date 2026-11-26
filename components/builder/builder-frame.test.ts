@@ -401,6 +401,39 @@ test("removing a link takes it out of the Editor, the preview and the autosaved 
   await unmount();
 });
 
+test("moving a link down swaps it with the next one in the Editor, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+
+  const button = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the first link has no move down button");
+  await act(async () => button.click());
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the moved link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the move wasn't autosaved",
+  );
+  await unmount();
+});
+
 test("typing a name in the Header card shows it in the preview and autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   const preview = container.querySelector('section[aria-label="Preview"]');

@@ -182,12 +182,13 @@ test("each link row has a drag handle and buttons named after the link's positio
   await unmount();
 });
 
-test("up and down stay enabled on the first and last rows", async () => {
-  const { container, unmount } = await renderCard();
-  for (const button of container.querySelectorAll("li button")) {
-    assert.ok(button instanceof window.HTMLButtonElement);
-    assert.equal(button.disabled, false, `${button.getAttribute("aria-label")} is disabled`);
-  }
+test("up is disabled on the first link and down on the last; the rest stay enabled", async () => {
+  // Three links, so the middle row shows both buttons enabled.
+  const { container, unmount } = await renderCard(headerEditorLongUrlFixture);
+  const disabled = [...container.querySelectorAll("li button")]
+    .filter((button) => button instanceof window.HTMLButtonElement && button.disabled)
+    .map((button) => button.getAttribute("aria-label"));
+  assert.deepEqual(disabled, ["Move link 1 up", "Move link 3 down"]);
   await unmount();
 });
 

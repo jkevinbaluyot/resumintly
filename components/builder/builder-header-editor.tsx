@@ -4,7 +4,6 @@ import { useState } from "react";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 import { LINK_UNSAVABLE, linkUrlWarning } from "@/lib/link-warning";
-import { noop } from "@/lib/noop";
 
 // Shown while the saved resume is read back, so an edit can't be lost to it.
 const placeholder = <div role="status" aria-busy="true" aria-label="Loading resume editor" />;
@@ -13,7 +12,8 @@ const placeholder = <div role="status" aria-busy="true" aria-label="Loading resu
  * The Header editor card, drawn from the store's resume header. Each field edit updates the
  * store, so the preview and the autosave follow. Until the saved resume is read back it shows
  * a placeholder, which is also the prerendered HTML. "Add link" appends a blank link and a typed
- * URL or label is stored as typed and the remove button drops its link; moving links is not wired yet.
+ * URL or label is stored as typed, the remove button drops its link and the up and down buttons
+ * move it one place.
  * A URL that looks wrong gets a warning under it but is still stored; one the store refuses
  * stays in its input, as a draft, with a warning that it can't be saved.
  */
@@ -23,6 +23,7 @@ export function BuilderHeaderEditor() {
   const addLink = useResumeStore((state) => state.addLink);
   const updateLink = useResumeStore((state) => state.updateLink);
   const removeLink = useResumeStore((state) => state.removeLink);
+  const moveLink = useResumeStore((state) => state.moveLink);
   const hydrated = useResumeStoreHydrated();
   // The text typed into a link's URL input that the store refused, by link id.
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
@@ -54,7 +55,10 @@ export function BuilderHeaderEditor() {
         setDraft(id, undefined);
         removeLink(id);
       }}
-      onMoveLink={noop}
+      onMoveLink={(id, direction) => {
+        const from = header.links.findIndex((link) => link.id === id);
+        if (from !== -1) moveLink(from, direction === "up" ? from - 1 : from + 1);
+      }}
     />
   );
 }

@@ -34,6 +34,8 @@ export type ResumeState = {
    */
   updateLink: (id: string, patch: Partial<Omit<HeaderLink, "id">>) => void;
   removeLink: (id: string) => void;
+  /** Moves the header link at index `from` to index `to`. Invalid or equal indexes do nothing. */
+  moveLink: (from: number, to: number) => void;
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
@@ -177,6 +179,18 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) => {
             const links = state.resume.header.links.filter((link) => link.id !== id);
             return { resume: { ...state.resume, header: { ...state.resume.header, links } } };
+          }),
+
+        moveLink: (from, to) =>
+          set((state) => {
+            const links = state.resume.header.links;
+            if (from === to || !isIndexOf(links, from) || !isIndexOf(links, to)) {
+              return state;
+            }
+            const next = [...links];
+            const [moved] = next.splice(from, 1);
+            next.splice(to, 0, moved);
+            return { resume: { ...state.resume, header: { ...state.resume.header, links: next } } };
           }),
 
         updateSummary: (patch) =>
