@@ -35,7 +35,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -504,6 +504,36 @@ test("the Education, Experience and References cards show the design's entries, 
       ['"Available upon request"', "false"],
     ],
   );
+  await unmount();
+});
+
+test('picking "Available upon request" shows only that line in the preview and keeps the reference entries', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const items = resume()?.references.items;
+  assert.ok(items && items.length > 0, "the store has no reference entries");
+  const onRequest = [...editor.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+
+  await act(async () => onRequest.click());
+  await settle();
+
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  assert.ok(resume()?.references.items === items, "the reference entries changed");
+  assert.equal(onRequest.getAttribute("aria-checked"), "true", "the option didn't show as picked");
+  const sections = [...preview.querySelectorAll("section")].filter((section) => textOf(section.querySelector("h2")) === "References");
+  assert.ok(sections.length > 0, "the preview has no References section");
+  for (const section of sections) {
+    assert.deepEqual(
+      [...section.querySelectorAll("p")].map((line) => textOf(line)),
+      ["References available upon request."],
+    );
+  }
   await unmount();
 });
 
