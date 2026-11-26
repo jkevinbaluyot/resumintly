@@ -1193,6 +1193,24 @@ test("adding a skill and typing it stores it, shows it on the category's preview
   await unmount();
 });
 
+test("clicking a category's \"+ Add\" shows a new empty chip and focuses it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const languages = resume()?.skills.items[0];
+  assert.ok(languages, "the design has no skill categories");
+  const button = card.querySelector(`button[aria-label="Add skill to ${languages.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the first category has no Add skill button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const input = card.querySelector(`input[aria-label="${languages.label} skill ${languages.items.length + 1}"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the new skill");
+  assert.equal(input.value, "", "the new chip isn't empty");
+  assert.ok(document.activeElement === input, "focus isn't on the new chip");
+  await unmount();
+});
+
 test("editing a skill stores it on that skill only, updates the category's preview line and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const card = skillsCard(container);

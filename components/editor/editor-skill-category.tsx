@@ -1,3 +1,6 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
 import { GripVertical, Plus, X } from "lucide-react";
 import { EditorInput } from "@/components/editor/editor-input";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
@@ -19,7 +22,13 @@ export type SkillCategoryBlockProps = {
   onMove: (direction: MoveDirection) => void;
 };
 
-/** A category of the Skills card, in its <ul>: a drag handle, the label input with its buttons, then the skill chips and "+ Add". */
+/**
+ * A category of the Skills card, in its <ul>: a drag handle, the label input with its buttons, then the skill chips and "+ Add".
+ *
+ * "+ Add" only reports the click, so the new chip appears on a later render. The click is remembered
+ * with the skill count until the category's skills next change; if that change adds a skill, focus
+ * moves into the last chip before it is painted. A skill added any other way leaves focus alone.
+ */
 export function SkillCategoryBlock({
   category,
   position,
@@ -35,6 +44,19 @@ export function SkillCategoryBlock({
     category.items.map(({ text }) => text),
     "skill",
   );
+  // The number of skills when "+ Add" was clicked, until the skills next change.
+  const addedFromRef = useRef<number | null>(null);
+  const chipsRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const addedFrom = addedFromRef.current;
+    addedFromRef.current = null;
+    if (addedFrom === null || category.items.length <= addedFrom) return;
+    // The last chip's input: "+ Add" follows the chips in its own <li>, with no input.
+    const inputs = chipsRef.current?.querySelectorAll("input");
+    inputs?.[inputs.length - 1]?.focus();
+  }, [category.items]);
+
   return (
     <li className="flex items-start gap-2">
       {/* Decorative until categories can be dragged: up and down move them for now. */}
@@ -61,7 +83,7 @@ export function SkillCategoryBlock({
           </div>
         </div>
         {/* Chips that don't fit wrap onto the next line. */}
-        <ul className="flex flex-wrap gap-1.5">
+        <ul ref={chipsRef} className="flex flex-wrap gap-1.5">
           {category.items.map((skill, index) => (
             <SkillChip
               key={skill.id}
@@ -76,7 +98,10 @@ export function SkillCategoryBlock({
             <button
               type="button"
               aria-label={`Add skill to ${name}`}
-              onClick={onAddSkill}
+              onClick={() => {
+                addedFromRef.current = category.items.length;
+                onAddSkill();
+              }}
               className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2 text-sm text-accent hover:border-subtle"
             >
               <Plus aria-hidden="true" className="size-3" />

@@ -317,6 +317,61 @@ test("removing a skill keeps focus on the skill that had it, not the one that mo
   await unmount();
 });
 
+// The card over its own copy of the design's skills, where "+ Add" appends an empty skill, as the store
+// does, and a button outside the card appends "Go" to Languages, as an update from elsewhere would.
+function CardAddingSkills() {
+  const [skills, setSkills] = useState(skillsEditorFixtures.design);
+  const append = (id: string, skill: { id: string; text: string }) =>
+    setSkills((current) => ({
+      ...current,
+      items: current.items.map((category) => (category.id === id ? { ...category, items: [...category.items, skill] } : category)),
+    }));
+  return createElement(
+    "div",
+    null,
+    createElement(SkillsEditorCard, {
+      skills,
+      onToggleVisible: noop,
+      onMoveSection: noop,
+      onLabelChange: noop,
+      onSkillChange: noop,
+      onAddSkill: (id) => append(id, { id: `${id}-added`, text: "" }),
+      onRemoveSkill: noop,
+      onAddCategory: noop,
+      onRemoveCategory: noop,
+      onMoveCategory: noop,
+    }),
+    createElement("button", { type: "button", onClick: () => append("skills-languages", { id: "skills-languages-go", text: "Go" }) }, "Add Go elsewhere"),
+  );
+}
+
+test("clicking \"+ Add\" focuses the new empty chip once it appears", async () => {
+  const { container, unmount } = await render(createElement(CardAddingSkills));
+  const tools = categories(container)[2];
+  const add = tools.querySelector('button[aria-label="Add skill to Tools"]');
+  assert.ok(add instanceof window.HTMLButtonElement, "Tools has no \"+ Add\" button");
+  await act(async () => add.click());
+  const inputs = tools.querySelectorAll(":scope ul input");
+  const added = inputs[inputs.length - 1];
+  assert.ok(added instanceof window.HTMLInputElement, "Tools has no chip inputs");
+  assert.equal(added.value, "", "the last chip isn't the new empty one");
+  assert.ok(document.activeElement === added, "focus isn't on the new chip");
+  await unmount();
+});
+
+test("a skill added without \"+ Add\" doesn't take the focus", async () => {
+  const { container, unmount } = await render(createElement(CardAddingSkills));
+  const label = container.querySelector('input[aria-label="Category 1 label"]');
+  assert.ok(label instanceof window.HTMLInputElement, "no label input for Languages");
+  label.focus();
+  const elsewhere = [...container.querySelectorAll("button")].find((button) => textOf(button) === "Add Go elsewhere");
+  assert.ok(elsewhere, "no outside add button");
+  await act(async () => elsewhere.click());
+  assert.equal(inputValues(categories(container)[0]).at(-1), "Go", "Go wasn't added to Languages");
+  assert.ok(document.activeElement === label, "focus left the Languages label");
+  await unmount();
+});
+
 test("the Skills card and its pieces import no store or storage", () => {
   // Only the presentational pieces: React, the icons, the other editor components, types and the naming helper.
   const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/(editor-fixture|unique-names))$/;
