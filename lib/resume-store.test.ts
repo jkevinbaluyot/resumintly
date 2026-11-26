@@ -166,6 +166,14 @@ test("updateItem merges fields into the item with the given id", () => {
   assert.deepEqual(item.bullets, [{ id: "bullet-1", text: "Built it" }]);
 });
 
+test("updateItem on education patches only the entry with the given id", () => {
+  const initial = resumeWithEducation(["a", "b", "c"]);
+  const store = createResumeStore({ initialResume: initial });
+  store.getState().updateItem("education", "b", { school: "Ateneo", dates: "2012 – 2016" });
+  const [a, b, c] = initial.education.items;
+  assert.deepEqual(store.getState().resume.education.items, [a, { ...b, school: "Ateneo", dates: "2012 – 2016" }, c]);
+});
+
 test("removeItem removes the item with the given id", () => {
   const store = createResumeStore({ initialResume: resumeWithEducation(["a", "b", "c"]) });
   store.getState().removeItem("education", "b");

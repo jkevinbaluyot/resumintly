@@ -10,13 +10,15 @@ import { noop } from "@/lib/noop";
 /**
  * The Education card, drawn from the store's education entries. A row's chevron expands its form,
  * one entry at a time; which one is UI state only, so a reload starts with every entry collapsed.
- * The entry list moves focus as entries open and close. Until the saved resume is read back it
- * renders nothing: the Header card above shows the Editor pane's one loading status. Editing,
- * adding, removing and moving entries, and showing or hiding the section, are not wired yet.
+ * The entry list moves focus as entries open and close. Editing a field updates the store, so the
+ * preview, the row and the autosave follow. Until the saved resume is read back it renders nothing:
+ * the Header card above shows the Editor pane's one loading status. Adding, removing and moving
+ * entries, and showing or hiding the section, are not wired yet.
  */
 export function BuilderEducationEditor() {
   const visible = useResumeStore((state) => state.resume.education.visible);
   const items = useResumeStore((state) => state.resume.education.items);
+  const updateItem = useResumeStore((state) => state.updateItem);
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
@@ -33,7 +35,7 @@ export function BuilderEducationEditor() {
         expandedItem && (
           <EducationEntryForm
             item={expandedItem}
-            onFieldChange={noop}
+            onFieldChange={(field, value) => updateItem("education", expandedItem.id, { [field]: value })}
             onCollapse={() => setExpandedId(undefined)}
             onRemove={noop}
             onMove={noop}

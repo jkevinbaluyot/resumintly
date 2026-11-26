@@ -626,6 +626,39 @@ test("an Education row's chevron opens its form with focus in School, and collap
   await unmount();
 });
 
+test("editing an open education entry's fields changes that entry in the store, the preview and its collapsed row", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman, ...others] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+
+  const edits = { school: "Ateneo de Manila University", degree: "B.S. Mathematics", location: "Loyola Heights", dates: "Jun 2012 – Apr 2016" };
+  await typeInto(educationInput(container, "School"), edits.school);
+  await typeInto(educationInput(container, "Degree"), edits.degree);
+  await typeInto(educationInput(container, "Location"), edits.location);
+  await typeInto(educationInput(container, "Dates"), edits.dates);
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [{ ...diliman, ...edits }, ...others]);
+  assert.equal(educationInput(container, "School").value, edits.school);
+  const preview = previewText(container);
+  for (const value of Object.values(edits)) {
+    assert.ok(preview.includes(value), `the preview doesn't show "${value}"`);
+  }
+  assert.ok(!preview.includes(diliman.school), "the preview still shows the old school");
+
+  await act(async () => educationButton(container, "Collapse Ateneo de Manila University · B.S. Mathematics").click());
+  await settle();
+  const chevron = educationButton(container, "Expand Ateneo de Manila University · B.S. Mathematics");
+  assert.ok(document.activeElement === chevron, "focus isn't on the edited row's chevron");
+  const card = textOf(educationCard(container));
+  assert.ok(card.includes(edits.school), "the collapsed row doesn't show the new school");
+  assert.ok(card.includes(edits.dates), "the collapsed row doesn't show the new dates");
+  assert.ok(!card.includes(diliman.school), "the collapsed row still shows the old school");
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
