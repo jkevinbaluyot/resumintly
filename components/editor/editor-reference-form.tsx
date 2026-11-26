@@ -16,8 +16,8 @@ export function ReferenceEntryForm({ item, onFieldChange, onCollapse, onRemove, 
       <TextField label="Name" value={item.name} onChange={(value) => onFieldChange("name", value)} />
       <TextField label="Title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
       <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
-      <TextField label="Email" value={item.email} onChange={(value) => onFieldChange("email", value)} />
-      <TextField label="Phone" value={item.phone} onChange={(value) => onFieldChange("phone", value)} />
+      <TextField label="Email" type="email" value={item.email} onChange={(value) => onFieldChange("email", value)} />
+      <TextField label="Phone" type="tel" value={item.phone} onChange={(value) => onFieldChange("phone", value)} />
     </div>
   );
 }

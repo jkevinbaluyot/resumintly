@@ -73,6 +73,29 @@ test("the five fields show the fixture's labels and values, in order", async () 
   await unmount();
 });
 
+test("Email and Phone use type email and tel; the other fields are plain text", async () => {
+  const { container, unmount } = await renderForm();
+  assert.equal(fieldInput(container, "Email").type, "email");
+  assert.equal(fieldInput(container, "Phone").type, "tel");
+  for (const label of ["Name", "Title", "Company"]) {
+    assert.equal(fieldInput(container, label).type, "text", `${label} isn't a text input`);
+  }
+  await unmount();
+});
+
+test("every input has a visible label tied to it", async () => {
+  const { container, unmount } = await renderForm();
+  const inputs = [...container.querySelectorAll("input")];
+  assert.equal(inputs.length, 5, "the form doesn't have exactly five inputs");
+  for (const input of inputs) {
+    const [label] = input.labels ?? [];
+    assert.ok(label, `an input (${input.value}) has no label`);
+    assert.ok(textOf(label).trim(), "a label has no visible text");
+    assert.ok(!label.classList.contains("sr-only") && !label.hidden, `the "${textOf(label)}" label is hidden`);
+  }
+  await unmount();
+});
+
 test("an empty new reference shows empty fields under an \"Untitled entry\" heading", async () => {
   const { container, unmount } = await renderForm({ item: referenceEntryFixtures.empty });
   const heading = container.querySelector("h3");
