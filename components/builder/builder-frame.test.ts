@@ -41,7 +41,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -430,6 +430,54 @@ test("moving a link down swaps it with the next one in the Editor, the preview a
     saved.header.links.map((link) => link.id),
     [second, first, ...rest].map((link) => link.id),
     "the move wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+  // jsdom lays nothing out, so each link row gets a box, stacked 40px apart.
+  const rows = [...editor.querySelectorAll('button[aria-label^="Drag link "]')].map((handle) => handle.closest("li"));
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  const handle = editor.querySelector('button[aria-label="Drag link 1"]');
+  assert.ok(handle, "the first link has no drag handle");
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 20 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 40 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 60 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 60 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the dragged link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the drag wasn't autosaved",
   );
   await unmount();
 });
