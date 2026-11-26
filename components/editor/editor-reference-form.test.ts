@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { referenceEntryFixtures, type ReferenceEntryProps } from "../../lib/editor-fixture.ts";
+import { referenceEntryFixtures, referenceRows, type ReferenceEntryProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
@@ -115,6 +115,49 @@ const click = async (container: HTMLElement, label: string) => {
   assert.ok(button, `no "${label}" button`);
   await act(async () => button.click());
 };
+
+test("the title row's up, down, collapse and remove buttons are named after the reference's name and company", async () => {
+  const { container, unmount } = await renderForm();
+  const row = container.querySelector("h3")?.parentElement;
+  assert.ok(row, "the entry has no title row");
+  const buttons = [...row.querySelectorAll("button")];
+  assert.deepEqual(
+    buttons.map((button) => button.getAttribute("aria-label")),
+    [`Move ${name} up`, `Move ${name} down`, `Collapse ${name}`, `Remove ${name}`],
+  );
+  const [, , collapse, remove] = buttons;
+  assert.equal(collapse.getAttribute("aria-expanded"), "true");
+  assert.ok(collapse.querySelector("svg.lucide-chevron-up"), "Collapse has no up chevron");
+  assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
+  for (const button of buttons) assert.equal(button.type, "button");
+  assert.equal(container.querySelectorAll("button").length, 4, "the form has buttons outside its title row");
+  await unmount();
+});
+
+test("the form names its reference as the collapsed row does, so Expand and Collapse name the same entry", async () => {
+  const { design } = referenceEntryFixtures;
+  const [row] = referenceRows([design]);
+  const { container, unmount } = await renderForm();
+  const labels = [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+  assert.ok(labels.includes(`Collapse ${row.name}`), `no "Collapse ${row.name}" button: ${labels.join(", ")}`);
+  await unmount();
+});
+
+test("a reference with no name or company is named \"untitled entry\" by its buttons", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({
+    item: referenceEntryFixtures.empty,
+    onMove: (direction) => calls.push(["move", direction]),
+    onCollapse: () => calls.push(["collapse"]),
+    onRemove: () => calls.push(["remove"]),
+  });
+  await click(container, "Move untitled entry up");
+  await click(container, "Move untitled entry down");
+  await click(container, "Collapse untitled entry");
+  await click(container, "Remove untitled entry");
+  assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
+  await unmount();
+});
 
 test("typing in a field calls onFieldChange with its field and the typed value", async () => {
   const calls: unknown[][] = [];
