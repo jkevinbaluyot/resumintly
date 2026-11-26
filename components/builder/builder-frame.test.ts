@@ -41,7 +41,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -441,7 +441,7 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   const CheckWhileLoading = () => {
     useLayoutEffect(() => {
       const editor = document.querySelector('section[aria-label="Editor"]');
-      // Only the Header card's: the Skills card shows dummy data, not the store's.
+      // Only the Header card's: it is the one that shows the loading status.
       inputsWhileLoading = [...(editor?.querySelectorAll("input") ?? [])].filter(
         (input) => input.closest("section")?.querySelector("h2")?.textContent === "Header",
       ).length;
@@ -1020,6 +1020,45 @@ test('an education entry\'s Dates input is described by the hint "e.g. Mon YYYY 
   await act(async () => educationButton(container, "Add education").click());
   await settle();
   assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
+  await unmount();
+});
+
+test("the Editor pane's Skills card has the same markup as the Skills card drawn alone with the stored skills", async () => {
+  const SkillsEditorCard = modules["editor-skills-card"].SkillsEditorCard as FunctionComponent<
+    { skills: ResumeState["resume"]["skills"] } & Record<string, unknown>
+  >;
+  const saved = createExampleResume();
+  saved.skills.items = [
+    { id: "skills-saved-languages", label: "Languages", items: [{ id: "skills-saved-go", text: "Go" }] },
+    { id: "skills-saved-blank", label: "", items: [] },
+  ];
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const wired = [...(editor?.querySelectorAll("section") ?? [])].find((card) => textOf(card.querySelector("h2")) === "Skills");
+  assert.ok(wired, "the Editor pane has no Skills card");
+  const skills = resume()?.skills;
+  assert.ok(skills, "the store has no skills");
+  assert.deepEqual(skills.items, saved.skills.items, "the store didn't read back the saved skills");
+  const noop = () => {};
+  const alone = await render(
+    createElement(SkillsEditorCard, {
+      skills,
+      onToggleVisible: noop,
+      onMoveSection: noop,
+      onLabelChange: noop,
+      onSkillChange: noop,
+      onAddSkill: noop,
+      onRemoveSkill: noop,
+      onAddCategory: noop,
+      onRemoveCategory: noop,
+      onMoveCategory: noop,
+    }),
+  );
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  await alone.unmount();
   await unmount();
 });
 
