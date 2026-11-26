@@ -42,6 +42,48 @@ const fieldInput = (container: HTMLElement, name: string) => {
 // What the buttons call the design's reference: name · company, as its collapsed row does.
 const name = "Maria Santos · Northwind Labs";
 
+test("the title row shows the name in bold, in an accent-bordered card like the experience form", async () => {
+  const { container, unmount } = await renderForm();
+  const card = container.firstElementChild;
+  assert.ok(card, "the form rendered nothing");
+  for (const token of ["flex", "flex-col", "gap-3", "rounded-2xl", "border-accent/60", "bg-surface", "p-4"]) {
+    assert.ok(card.classList.contains(token), `the card isn't styled like the experience form (${token}): ${card.className}`);
+  }
+  const heading = card.querySelector("h3");
+  assert.ok(heading, "the entry has no heading");
+  assert.equal(textOf(heading), "Maria Santos");
+  assert.ok(heading.classList.contains("font-semibold"), "the name isn't bold");
+  const handle = heading.parentElement?.querySelector("svg.lucide-grip-vertical");
+  assert.ok(handle, "the title row has no drag handle");
+  assert.equal(handle.getAttribute("aria-hidden"), "true");
+  await unmount();
+});
+
+test("the five fields show the fixture's labels and values, in order", async () => {
+  const { container, unmount } = await renderForm();
+  assert.deepEqual(
+    [...container.querySelectorAll("label")].map((label) => textOf(label)),
+    ["Name", "Title", "Company", "Email", "Phone"],
+  );
+  assert.equal(fieldInput(container, "Name").value, "Maria Santos");
+  assert.equal(fieldInput(container, "Title").value, "Engineering Manager");
+  assert.equal(fieldInput(container, "Company").value, "Northwind Labs");
+  assert.equal(fieldInput(container, "Email").value, "maria.santos@northwind.io");
+  assert.equal(fieldInput(container, "Phone").value, "+63 917 555 0142");
+  await unmount();
+});
+
+test("an empty new reference shows empty fields under an \"Untitled entry\" heading", async () => {
+  const { container, unmount } = await renderForm({ item: referenceEntryFixtures.empty });
+  const heading = container.querySelector("h3");
+  assert.equal(textOf(heading), "Untitled entry");
+  assert.ok(heading?.classList.contains("italic"), "the placeholder heading looks like a typed name");
+  for (const label of ["Name", "Title", "Company", "Email", "Phone"]) {
+    assert.equal(fieldInput(container, label).value, "", `${label} isn't empty`);
+  }
+  await unmount();
+});
+
 // Clicks the button whose accessible name (or text) is `label`.
 const click = async (container: HTMLElement, label: string) => {
   const button = [...container.querySelectorAll("button")].find(

@@ -5,7 +5,7 @@ import { referenceName, type ReferenceEntryProps } from "@/lib/editor-fixture";
 /** An expanded reference, in the References card's entry list: its title row and its fields. */
 export function ReferenceEntryForm({ item, onFieldChange, onCollapse, onRemove, onMove }: ReferenceEntryProps) {
   return (
-    <div>
+    <div className="flex flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4">
       <EntryTitleRow
         heading={item.name}
         name={referenceName(item)}
