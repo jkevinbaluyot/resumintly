@@ -695,6 +695,46 @@ test("editing an open education entry's fields changes that entry in the store, 
   await unmount();
 });
 
+test('removing an open education entry drops it from the store, the list and the preview, and moves focus to "Add education"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  const previewHeadings = () =>
+    [...(container.querySelector('section[aria-label="Preview"]')?.querySelectorAll("h2") ?? [])].map((heading) => textOf(heading));
+  const rowNames = () =>
+    [...educationCard(container).querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label"));
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+  await typeInto(educationInput(container, "School"), "Ateneo de Manila University");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  const [, ateneo] = resume()?.education.items ?? [];
+  assert.ok(ateneo, "the second education entry wasn't added");
+
+  await act(async () => educationButton(container, "Remove University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo]);
+  assert.deepEqual(rowNames(), ["Expand Ateneo de Manila University"]);
+  assert.equal(educationCard(container).querySelectorAll("h3").length, 0, "an education form is still open");
+  assert.ok(textOf(educationCard(container)).includes("1 entry"), 'the card doesn\'t count "1 entry"');
+  assert.ok(document.activeElement === educationButton(container, "Add education"), 'focus isn\'t on "Add education"');
+  assert.ok(!previewText(container).includes(diliman.school), "the preview still shows the removed school");
+  assert.ok(previewText(container).includes(ateneo.school), "the preview doesn't show the kept school");
+
+  await act(async () => educationButton(container, "Expand Ateneo de Manila University").click());
+  await settle();
+  await act(async () => educationButton(container, "Remove Ateneo de Manila University").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, []);
+  assert.deepEqual(rowNames(), []);
+  assert.ok(textOf(educationCard(container)).includes("0 entries"), 'the card doesn\'t count "0 entries"');
+  assert.ok(document.activeElement === educationButton(container, "Add education"), 'focus isn\'t on "Add education"');
+  assert.ok(!previewHeadings().some((heading) => /education/i.test(heading)), "the preview still has an Education section");
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
