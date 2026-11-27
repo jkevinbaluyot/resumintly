@@ -410,7 +410,8 @@ export function BuilderFrame() {
             <BuilderHeaderEditor />
             <BuilderSummaryEditor />
             {/* Remounted when the whole resume is replaced, so no entry from the old one stays open.
-                Each keyed card needs its own key: siblings sharing one aren't remounted reliably. */}
+                Each keyed card needs its own key: siblings with the same key are a React duplicate-key error.
+                Experience still draws fixture data, so it needs a key only once it reads the store. */}
             <BuilderEducationEditor key={`education-${replacements}`} />
             <BuilderExperienceEditor />
             <SkillsEditorCard
