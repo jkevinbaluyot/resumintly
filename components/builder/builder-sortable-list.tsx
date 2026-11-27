@@ -57,20 +57,29 @@ export function SortableList({
       const found = rowId === undefined ? -1 : ids.indexOf(String(rowId));
       return found === -1 ? undefined : found;
     };
-    const from = (active: Active) => index(active.id) ?? 0;
+    // A dragged row that isn't one of the ids announces nothing, rather than a made-up position.
+    const from = (active: Active) => index(active.id);
     return {
       onDragStart: ({ active }) => {
         lastOver.current = active.id;
-        return pickupAnnouncement(itemName, from(active), ids.length);
+        const start = from(active);
+        return start === undefined ? undefined : pickupAnnouncement(itemName, start, ids.length);
       },
       onDragOver: ({ active, over }) => {
         const overId = over?.id ?? null;
         if (overId === lastOver.current) return undefined;
         lastOver.current = overId;
-        return moveAnnouncement(itemName, from(active), index(over?.id), ids.length);
+        const start = from(active);
+        return start === undefined ? undefined : moveAnnouncement(itemName, start, index(over?.id), ids.length);
       },
-      onDragEnd: ({ active, over }) => dropAnnouncement(itemName, from(active), index(over?.id), ids.length),
-      onDragCancel: ({ active }) => cancelAnnouncement(itemName, from(active), ids.length),
+      onDragEnd: ({ active, over }) => {
+        const start = from(active);
+        return start === undefined ? undefined : dropAnnouncement(itemName, start, index(over?.id), ids.length);
+      },
+      onDragCancel: ({ active }) => {
+        const start = from(active);
+        return start === undefined ? undefined : cancelAnnouncement(itemName, start, ids.length);
+      },
     };
   }, [ids, itemName]);
   // The mouse or a finger drags a handle; the keyboard picks it up with Space or Enter and moves it with the arrow keys.
