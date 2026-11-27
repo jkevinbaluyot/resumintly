@@ -13,11 +13,12 @@ export function ReferenceEntryForm({ item, onFieldChange, onCollapse, onRemove, 
         onCollapse={onCollapse}
         onRemove={onRemove}
       />
-      <TextField label="Name" value={item.name} onChange={(value) => onFieldChange("name", value)} />
-      <TextField label="Title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
-      <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
-      <TextField label="Email" type="email" value={item.email} onChange={(value) => onFieldChange("email", value)} />
-      <TextField label="Phone" type="tel" value={item.phone} onChange={(value) => onFieldChange("phone", value)} />
+      {/* Autofill would offer the user's own name, email and phone: these are someone else's. */}
+      <TextField label="Name" autoComplete="off" value={item.name} onChange={(value) => onFieldChange("name", value)} />
+      <TextField label="Title" autoComplete="off" value={item.title} onChange={(value) => onFieldChange("title", value)} />
+      <TextField label="Company" autoComplete="off" value={item.company} onChange={(value) => onFieldChange("company", value)} />
+      <TextField label="Email" autoComplete="off" type="email" value={item.email} onChange={(value) => onFieldChange("email", value)} />
+      <TextField label="Phone" autoComplete="off" type="tel" value={item.phone} onChange={(value) => onFieldChange("phone", value)} />
     </div>
   );
 }

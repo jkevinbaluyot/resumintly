@@ -83,6 +83,14 @@ test("Email and Phone use type email and tel; the other fields are plain text", 
   await unmount();
 });
 
+test("every field turns off autofill, as it holds someone else's details, not the user's", async () => {
+  const { container, unmount } = await renderForm();
+  for (const label of ["Name", "Title", "Company", "Email", "Phone"]) {
+    assert.equal(fieldInput(container, label).getAttribute("autocomplete"), "off", `${label} allows autofill`);
+  }
+  await unmount();
+});
+
 test("every input has a visible label tied to it", async () => {
   const { container, unmount } = await renderForm();
   const inputs = [...container.querySelectorAll("input")];
