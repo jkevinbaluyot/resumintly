@@ -4,8 +4,9 @@ import { useState } from "react";
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { EducationEntryForm } from "@/components/editor/editor-education-form";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { educationRows } from "@/lib/editor-fixture";
+import { educationRows, type EducationEditorField } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
+import type { EducationItem } from "@/lib/resume-schema";
 
 /**
  * The Education card, drawn from the store's education entries. A row's chevron expands its form,
@@ -33,6 +34,11 @@ export function BuilderEducationEditor() {
     return null;
   }
 
+  const changeField = (id: string, field: EducationEditorField, value: string) => {
+    const patch: Partial<Omit<EducationItem, "id">> = { [field]: value };
+    updateItem("education", id, patch);
+  };
+
   return (
     <EducationEditorCard
       visible={visible}
@@ -42,7 +48,7 @@ export function BuilderEducationEditor() {
         expandedItem && (
           <EducationEntryForm
             item={expandedItem}
-            onFieldChange={(field, value) => updateItem("education", expandedItem.id, { [field]: value })}
+            onFieldChange={(field, value) => changeField(expandedItem.id, field, value)}
             onCollapse={() => setExpandedId(undefined)}
             onRemove={() => {
               removeItem("education", expandedItem.id);
