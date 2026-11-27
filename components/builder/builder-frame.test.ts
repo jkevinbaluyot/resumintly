@@ -508,6 +508,23 @@ test("moving a link up with its button, not to the top, keeps focus on that butt
   await unmount();
 });
 
+test("moving a link with its button is announced in a live region", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+
+  await act(async () => down.click());
+  await settle();
+
+  const statuses = [...editor.querySelectorAll('[role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes(`Moved link 1 to position 2 of ${count}.`), `no status in the Editor pane announces the move: ${statuses.join(" | ")}`);
+  await unmount();
+});
+
 test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
