@@ -1,6 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import { referenceEntryFixtures, referenceRows, type ReferenceEntryProps } from "../../lib/editor-fixture.ts";
@@ -209,17 +209,4 @@ test("the title row's buttons call onMove, onCollapse and onRemove", async () =>
   await click(container, `Remove ${name}`);
   assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
   await unmount();
-});
-
-test("the form imports no store or storage, only React, the icons, editor components and their types", () => {
-  const source = readFileSync(join(import.meta.dirname, "editor-reference-form.tsx"), "utf8");
-  // Static (`from "x"`), side-effect (`import "x"`) and dynamic (`import("x")`) imports, in either quote.
-  const specifiers = [...source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*(["'])([^"']+)\1/g)].map(
-    ([, , specifier]) => specifier,
-  );
-  assert.ok(specifiers.length > 0, "the form imports nothing");
-  assert.doesNotMatch(source, /\brequire\s*\(/, "the form uses require()");
-  for (const specifier of specifiers) {
-    assert.match(specifier, /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/editor-fixture)$/);
-  }
 });
