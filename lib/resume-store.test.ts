@@ -259,7 +259,7 @@ test("skill actions with an unknown category or skill id leave the state unchang
   store.subscribe(() => {
     notified += 1;
   });
-  store.getState().addSkill("missing");
+  assert.equal(store.getState().addSkill("missing"), undefined);
   store.getState().updateSkill("missing", "languages-go", "Rust");
   store.getState().updateSkill("languages", "missing", "Rust");
   store.getState().updateSkill("tools", "languages-go", "Rust");
@@ -359,6 +359,7 @@ test("skill actions do not mutate the previous resume", () => {
   const before = store.getState().resume;
   const snapshot = structuredClone(before);
   const added = store.getState().addSkill("languages");
+  assert.ok(added, "addSkill returned no id for an existing category");
   store.getState().updateSkill("languages", added, "Rust");
   store.getState().updateSkill("languages", "languages-go", "Zig");
   store.getState().removeSkill("languages", "languages-ts");

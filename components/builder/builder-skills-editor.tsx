@@ -32,9 +32,7 @@ export function BuilderSkillsEditor() {
       onMoveSection={noop}
       onLabelChange={(id, label) => updateItem("skills", id, { label })}
       onSkillChange={updateSkill}
-      onAddSkill={(id) => {
-        addSkill(id);
-      }}
+      onAddSkill={addSkill}
       onRemoveSkill={removeSkill}
       onAddCategory={() => addItem("skills")}
       onRemoveCategory={(id) => removeItem("skills", id)}
