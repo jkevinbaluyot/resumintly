@@ -409,8 +409,9 @@ export function BuilderFrame() {
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
             <BuilderSummaryEditor />
-            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
-            <BuilderEducationEditor key={replacements} />
+            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open.
+                Each keyed card needs its own key: siblings sharing one aren't remounted reliably. */}
+            <BuilderEducationEditor key={`education-${replacements}`} />
             <BuilderExperienceEditor />
             <SkillsEditorCard
               skills={skillsEditorFixtures.design}
@@ -424,7 +425,7 @@ export function BuilderFrame() {
               onRemoveCategory={noop}
               onMoveCategory={noop}
             />
-            <BuilderReferencesEditor />
+            <BuilderReferencesEditor key={`references-${replacements}`} />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}

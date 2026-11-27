@@ -2105,6 +2105,29 @@ test("importing a resume that reuses the open education entry's id collapses the
   await unmount();
 });
 
+test("importing a resume that reuses the open reference's id collapses the References card and leaves focus alone", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [maria] = resume()?.references.items ?? [];
+  assert.ok(maria, "the store has no reference entries");
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  assert.ok(referencesCard(container).querySelector("h3"), "the reference form didn't open");
+  const imported = createExampleResume();
+  const [first] = imported.references.items;
+  assert.ok(first && first.id === maria.id, "the imported reference doesn't reuse the open reference's id");
+  first.name = "Grace Hopper";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  await clickReplaceImport();
+  const focused = document.activeElement;
+
+  assert.equal(resume()?.references.items[0]?.name, "Grace Hopper", "the import didn't replace the reference");
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open after the import");
+  assert.ok(referencesButton(container, "Expand Grace Hopper · Northwind Labs"), "the imported row isn't drawn");
+  assert.ok(focused !== referencesButton(container, "Add reference"), 'the import moved focus to "Add reference"');
+  await unmount();
+});
+
 test("editing an education entry's field autosaves it", async () => {
   const { container, unmount } = await renderFrame();
   await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
