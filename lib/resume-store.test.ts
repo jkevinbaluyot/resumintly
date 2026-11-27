@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createResumeStore } from "./resume-store.ts";
 import { ResumeSchema, createEmptyResume } from "./resume-schema.ts";
 import type { Resume } from "./resume-schema.ts";
+import { RESUME_STORAGE_KEY, createResumeStorage } from "./resume-storage.ts";
 
 function resumeWithEducation(ids: string[]): Resume {
   const resume = createEmptyResume();
@@ -166,6 +167,14 @@ test("updateItem merges fields into the item with the given id", () => {
   assert.deepEqual(item.bullets, [{ id: "bullet-1", text: "Built it" }]);
 });
 
+test("updateItem on education patches only the entry with the given id", () => {
+  const initial = resumeWithEducation(["a", "b", "c"]);
+  const store = createResumeStore({ initialResume: initial });
+  store.getState().updateItem("education", "b", { school: "Ateneo", dates: "2012 – 2016" });
+  const [a, b, c] = initial.education.items;
+  assert.deepEqual(store.getState().resume.education.items, [a, { ...b, school: "Ateneo", dates: "2012 – 2016" }, c]);
+});
+
 test("removeItem removes the item with the given id", () => {
   const store = createResumeStore({ initialResume: resumeWithEducation(["a", "b", "c"]) });
   store.getState().removeItem("education", "b");
@@ -279,4 +288,40 @@ test("replaceResume replaces the whole resume", () => {
   next.header.fullName = "Imported Person";
   store.getState().replaceResume(next);
   assert.deepEqual(store.getState().resume, next);
+});
+
+test("replacements counts whole-resume swaps and not edits", () => {
+  const store = createResumeStore({ initialResume: resumeWithEducation(["a"]) });
+  assert.equal(store.getState().replacements, 0);
+  store.getState().addItem("education");
+  store.getState().updateItem("education", "a", { school: "Changed" });
+  store.getState().removeItem("education", "a");
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(store.getState().replacements, 0, "an edit counted as a replacement");
+
+  store.getState().replaceResume(resumeWithEducation(["a"]));
+  assert.equal(store.getState().replacements, 1, "replaceResume didn't count");
+  store.getState().startBlank();
+  assert.equal(store.getState().replacements, 2, "startBlank didn't count");
+  store.getState().clearResume();
+  assert.equal(store.getState().replacements, 3, "clearResume didn't count");
+});
+
+test("replacements is not saved with the resume", () => {
+  const saved = new Map<string, string>();
+  const storage = createResumeStorage({
+    get length() {
+      return saved.size;
+    },
+    key: (index) => [...saved.keys()][index] ?? null,
+    getItem: (key) => saved.get(key) ?? null,
+    setItem: (key, value) => void saved.set(key, String(value)),
+    removeItem: (key) => void saved.delete(key),
+    clear: () => saved.clear(),
+  });
+  const store = createResumeStore({ initialResume: resumeWithEducation(["a"]), storage });
+  store.getState().replaceResume(resumeWithEducation(["b"]));
+  const persisted = JSON.parse(saved.get(RESUME_STORAGE_KEY) ?? "null");
+  assert.ok(persisted, "replaceResume saved nothing");
+  assert.ok(!("replacements" in persisted.state), "replacements was saved");
 });

@@ -19,6 +19,12 @@ export type SectionItem<S extends ListSectionKey> = Resume[S]["items"][number];
 
 export type ResumeState = {
   resume: Resume;
+  /**
+   * Counts the times the whole resume was swapped for another (`replaceResume`, `clearResume`,
+   * `startBlank`), so UI state about the old resume, such as which entry is open, can reset. Not
+   * saved: it starts at 0 on every load.
+   */
+  replacements: number;
   updateHeader: (patch: Partial<Omit<Header, "links">>) => void;
   /** Appends a blank header link and returns its id. */
   addLink: () => string;
@@ -109,6 +115,7 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
     persist(
       (set, _get, api) => ({
         resume: options.initialResume ?? createEmptyResume(),
+        replacements: 0,
 
         updateHeader: (patch) =>
           set((state) => ({
@@ -208,7 +215,7 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           }),
 
         replaceResume: (resume) => {
-          set({ resume });
+          set((state) => ({ resume, replacements: state.replacements + 1 }));
           // Save now: an import's undo clears the backup straight after, so the restored resume must
           // not wait for the autosave delay, which a crash could cut short.
           return storage.flush();
@@ -217,7 +224,7 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         clearResume: () => {
           // Before the set: removing cancels a pending autosave of the old resume.
           void api.persist.clearStorage();
-          set({ resume: createEmptyResume() });
+          set((state) => ({ resume: createEmptyResume(), replacements: state.replacements + 1 }));
           // With no `resume` key the next load would open the example, so save the empty one now.
           storage.flush();
         },
@@ -226,7 +233,10 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) => {
             const empty = createEmptyResume();
             const { accentColor } = state.resume.settings;
-            return { resume: { ...empty, settings: { ...empty.settings, accentColor } } };
+            return {
+              resume: { ...empty, settings: { ...empty.settings, accentColor } },
+              replacements: state.replacements + 1,
+            };
           });
           // Save now, replacing any pending autosave of the old resume.
           storage.flush();

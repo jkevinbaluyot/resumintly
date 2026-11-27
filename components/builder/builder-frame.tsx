@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
+import { BuilderEducationEditor } from "@/components/builder/builder-education-editor";
 import { BuilderExperienceEditor } from "@/components/builder/builder-experience-editor";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
@@ -14,7 +15,6 @@ import { BuilderSummaryEditor } from "@/components/builder/builder-summary-edito
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { ReferencesEditorCard } from "@/components/editor/editor-references-card";
 import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import {
@@ -27,7 +27,7 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { educationEditorFixture, referencesEditorFixture, skillsEditorFixtures } from "@/lib/editor-fixture";
+import { referencesEditorFixture, skillsEditorFixtures } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -62,6 +62,7 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   const startBlank = useResumeStore((state) => state.startBlank);
   const replaceResume = useResumeStore((state) => state.replaceResume);
+  const replacements = useResumeStore((state) => state.replacements);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
   const hydrated = useResumeStoreHydrated();
@@ -408,14 +409,8 @@ export function BuilderFrame() {
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
             <BuilderSummaryEditor />
-            <EducationEditorCard
-              {...educationEditorFixture}
-              onToggleVisible={noop}
-              onMoveSection={noop}
-              onExpand={noop}
-              onMove={noop}
-              onAdd={noop}
-            />
+            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
+            <BuilderEducationEditor key={replacements} />
             <BuilderExperienceEditor />
             <SkillsEditorCard
               skills={skillsEditorFixtures.design}

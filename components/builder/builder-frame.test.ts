@@ -7,6 +7,7 @@ import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, StrictMode, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
+import { educationRows } from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -34,7 +35,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -525,6 +526,229 @@ test("the Editor pane's Summary card has the same markup as the Summary card dra
   const alone = await render(createElement(SummaryEditorCard, { summary, onToggleVisible: noop, onMoveSection: noop, onSummaryChange: noop }));
   assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
   await alone.unmount();
+  await unmount();
+});
+
+// The Editor pane's Education card.
+const educationCard = (container: HTMLElement) => {
+  const card = [...container.querySelectorAll('section[aria-label="Editor"] section')].find(
+    (section) => textOf(section.querySelector("h2")) === "Education",
+  );
+  assert.ok(card, "the Editor pane has no Education card");
+  return card;
+};
+
+// The Education card's button named `name`, by its aria-label or its text.
+const educationButton = (container: HTMLElement, name: string) => {
+  const button = [...educationCard(container).querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) => (candidate.getAttribute("aria-label") ?? textOf(candidate)) === name,
+  );
+  assert.ok(button, `the Education card has no "${name}" button`);
+  return button;
+};
+
+// The Education card's input tied to the label with this exact text; the Header card has a Location too.
+const educationInput = (container: HTMLElement, name: string) => {
+  const label = [...educationCard(container).querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
+  assert.ok(label, `the Education card has no "${name}" label`);
+  const input = label.control;
+  assert.ok(input instanceof window.HTMLInputElement, `the "${name}" label isn't tied to an input`);
+  return input;
+};
+
+test("the Editor pane's Education card has the same markup as the Education card drawn alone with the stored entries, collapsed and expanded", async () => {
+  type EducationItem = ResumeState["resume"]["education"]["items"][number];
+  const EducationEditorCard = modules["editor-education-card"].EducationEditorCard as FunctionComponent<Record<string, unknown>>;
+  const EducationEntryForm = modules["editor-education-form"].EducationEntryForm as FunctionComponent<Record<string, unknown>>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const noop = () => {};
+  const { container, unmount, resume } = await renderFrame();
+  const education = resume()?.education;
+  assert.ok(education, "the store has no education");
+  const drawAlone = (expanded?: EducationItem) =>
+    render(
+      createElement(EducationEditorCard, {
+        visible: education.visible,
+        rows: educationRows(education.items),
+        expandedId: expanded?.id,
+        expandedSlot:
+          expanded && createElement(EducationEntryForm, { item: expanded, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop }),
+        onToggleVisible: noop,
+        onMoveSection: noop,
+        onExpand: noop,
+        onMove: noop,
+        onAdd: noop,
+      }),
+    );
+
+  const collapsed = await drawAlone();
+  assert.ok(
+    withoutIds(educationCard(container).outerHTML) === withoutIds(collapsed.container.innerHTML),
+    "the collapsed Education card differs from the card drawn alone",
+  );
+  await collapsed.unmount();
+
+  const [diliman] = education.items;
+  assert.ok(diliman, "the store has no education entries");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  const expanded = await drawAlone(diliman);
+  assert.ok(
+    withoutIds(educationCard(container).outerHTML) === withoutIds(expanded.container.innerHTML),
+    "the expanded Education card differs from the card drawn alone with its form",
+  );
+  await expanded.unmount();
+  await unmount();
+});
+
+test("an Education row's chevron opens its form with focus in School, and collapsing it focuses the row's chevron", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  assert.equal(educationCard(container).querySelectorAll("input").length, 0, "an education entry starts open");
+
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.deepEqual(
+    [...educationCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["University of the Philippines Diliman"],
+  );
+  assert.equal(educationInput(container, "School").value, diliman.school);
+  assert.equal(educationInput(container, "Location").value, diliman.location);
+  assert.ok(document.activeElement === educationInput(container, "School"), "focus isn't in the School field");
+
+  await act(async () => educationButton(container, "Collapse University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.equal(educationCard(container).querySelectorAll("input").length, 0, "the education form is still open");
+  const chevron = educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science");
+  assert.ok(document.activeElement === chevron, "focus isn't on the row's chevron");
+  await unmount();
+});
+
+test('clicking "Add education" adds an empty entry to the store and opens its form, with focus in School, leaving the preview as it was', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.education.items ?? [];
+  assert.ok(before.length === 1, "the store doesn't start with one education entry");
+  assert.ok(textOf(educationCard(container)).includes("1 entry"), 'the card doesn\'t count "1 entry"');
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  const preview = previewText(container);
+
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+
+  const items = resume()?.education.items ?? [];
+  assert.equal(items.length, before.length + 1, "no education entry was added to the store");
+  const added = items.at(-1);
+  assert.ok(added && !before.some((item) => item.id === added.id), "the added entry has no new id");
+  assert.deepEqual({ ...added, id: "" }, { id: "", school: "", degree: "", location: "", dates: "" });
+  assert.deepEqual(
+    [...educationCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.equal(educationButton(container, "Collapse untitled entry").getAttribute("aria-expanded"), "true");
+  assert.equal(
+    educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").getAttribute("aria-expanded"),
+    "false",
+  );
+  assert.deepEqual(
+    ["School", "Degree", "Location", "Dates"].map((label) => educationInput(container, label).value),
+    ["", "", "", ""],
+  );
+  assert.ok(document.activeElement === educationInput(container, "School"), "focus isn't in the new entry's School field");
+  assert.ok(textOf(educationCard(container)).includes("2 entries"), 'the card doesn\'t count "2 entries"');
+  assert.equal(previewText(container), preview, "the blank entry changed the preview");
+  await unmount();
+});
+
+test("editing an open education entry's fields changes that entry in the store, the preview and its collapsed row", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman, ...others] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+
+  const edits = { school: "Ateneo de Manila University", degree: "B.S. Mathematics", location: "Loyola Heights", dates: "Jun 2012 – Apr 2016" };
+  await typeInto(educationInput(container, "School"), edits.school);
+  await typeInto(educationInput(container, "Degree"), edits.degree);
+  await typeInto(educationInput(container, "Location"), edits.location);
+  await typeInto(educationInput(container, "Dates"), edits.dates);
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [{ ...diliman, ...edits }, ...others]);
+  assert.equal(educationInput(container, "School").value, edits.school);
+  const preview = previewText(container);
+  for (const value of Object.values(edits)) {
+    assert.ok(preview.includes(value), `the preview doesn't show "${value}"`);
+  }
+  assert.ok(!preview.includes(diliman.school), "the preview still shows the old school");
+
+  await act(async () => educationButton(container, "Collapse Ateneo de Manila University · B.S. Mathematics").click());
+  await settle();
+  const chevron = educationButton(container, "Expand Ateneo de Manila University · B.S. Mathematics");
+  assert.ok(document.activeElement === chevron, "focus isn't on the edited row's chevron");
+  const card = textOf(educationCard(container));
+  assert.ok(card.includes(edits.school), "the collapsed row doesn't show the new school");
+  assert.ok(card.includes(edits.dates), "the collapsed row doesn't show the new dates");
+  assert.ok(!card.includes(diliman.school), "the collapsed row still shows the old school");
+  await unmount();
+});
+
+test('removing an open education entry drops it from the store, the list and the preview, and moves focus to "Add education"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  const previewHeadings = () =>
+    [...(container.querySelector('section[aria-label="Preview"]')?.querySelectorAll("h2") ?? [])].map((heading) => textOf(heading));
+  const rowNames = () =>
+    [...educationCard(container).querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label"));
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+  await typeInto(educationInput(container, "School"), "Ateneo de Manila University");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  const [, ateneo] = resume()?.education.items ?? [];
+  assert.ok(ateneo, "the second education entry wasn't added");
+
+  await act(async () => educationButton(container, "Remove University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo]);
+  assert.deepEqual(rowNames(), ["Expand Ateneo de Manila University"]);
+  assert.equal(educationCard(container).querySelectorAll("h3").length, 0, "an education form is still open");
+  assert.ok(textOf(educationCard(container)).includes("1 entry"), 'the card doesn\'t count "1 entry"');
+  assert.ok(document.activeElement === educationButton(container, "Add education"), 'focus isn\'t on "Add education"');
+  assert.ok(!previewText(container).includes(diliman.school), "the preview still shows the removed school");
+  assert.ok(previewText(container).includes(ateneo.school), "the preview doesn't show the kept school");
+
+  await act(async () => educationButton(container, "Expand Ateneo de Manila University").click());
+  await settle();
+  await act(async () => educationButton(container, "Remove Ateneo de Manila University").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, []);
+  assert.deepEqual(rowNames(), []);
+  assert.ok(textOf(educationCard(container)).includes("0 entries"), 'the card doesn\'t count "0 entries"');
+  assert.ok(document.activeElement === educationButton(container, "Add education"), 'focus isn\'t on "Add education"');
+  assert.ok(!previewHeadings().some((heading) => /education/i.test(heading)), "the preview still has an Education section");
+  await unmount();
+});
+
+test('an education entry\'s Dates input is described by the hint "e.g. Mon YYYY – Mon YYYY", on a stored and a new entry', async () => {
+  const { container, unmount } = await renderFrame();
+  const datesHint = () => {
+    const describedBy = educationInput(container, "Dates").getAttribute("aria-describedby");
+    assert.ok(describedBy, "the Dates input has no aria-describedby");
+    return textOf(document.getElementById(describedBy));
+  };
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
+
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+  assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
   await unmount();
 });
 
@@ -1643,6 +1867,42 @@ const clickReplaceImport = async () => {
 
 const alertText = (container: HTMLElement) => container.querySelector('[role="alert"]')?.textContent ?? null;
 const previewText = (container: HTMLElement) => textOf(container.querySelector('section[aria-label="Preview"]'));
+
+test("importing a resume that reuses the open education entry's id collapses the Education card and leaves focus alone", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.ok(educationCard(container).querySelector("h3"), "the education form didn't open");
+  const imported = createExampleResume();
+  const [first] = imported.education.items;
+  assert.ok(first && first.id === diliman.id, "the imported entry doesn't reuse the open entry's id");
+  first.school = "Ateneo de Manila University";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  await clickReplaceImport();
+  const focused = document.activeElement;
+
+  assert.equal(resume()?.education.items[0]?.school, "Ateneo de Manila University", "the import didn't replace the entry");
+  assert.equal(educationCard(container).querySelectorAll("h3").length, 0, "an education form is still open after the import");
+  assert.ok(educationButton(container, "Expand Ateneo de Manila University · B.S. Computer Science"), "the imported row isn't drawn");
+  assert.ok(focused !== educationButton(container, "Add education"), 'the import moved focus to "Add education"');
+  await unmount();
+});
+
+test("editing an education entry's field autosaves it", async () => {
+  const { container, unmount } = await renderFrame();
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  await typeInto(educationInput(container, "Dates"), "Jun 2012 – Apr 2016");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { education: { items: { dates: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.education.items[0]?.dates, "Jun 2012 – Apr 2016", "the new dates weren't autosaved");
+  await unmount();
+});
 
 test("a valid file opens the import dialog before anything changes", async () => {
   const { container, type, resume, unmount } = await renderFrame();
