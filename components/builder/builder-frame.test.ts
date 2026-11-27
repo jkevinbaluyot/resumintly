@@ -735,6 +735,23 @@ test('removing an open education entry drops it from the store, the list and the
   await unmount();
 });
 
+test('an education entry\'s Dates input is described by the hint "e.g. Mon YYYY – Mon YYYY", on a stored and a new entry', async () => {
+  const { container, unmount } = await renderFrame();
+  const datesHint = () => {
+    const describedBy = educationInput(container, "Dates").getAttribute("aria-describedby");
+    assert.ok(describedBy, "the Dates input has no aria-describedby");
+    return textOf(document.getElementById(describedBy));
+  };
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
+
+  await act(async () => educationButton(container, "Add education").click());
+  await settle();
+  assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
+  await unmount();
+});
+
 test("typing Markdown in the Summary field stores it, shows it formatted in the preview and autosaves it", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
