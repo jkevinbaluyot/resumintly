@@ -75,6 +75,21 @@ test("setReferencesMode changes the references mode", () => {
   assert.equal(store.getState().resume.references.mode, "onRequest");
 });
 
+test("switching the references mode to onRequest and back to full keeps the entries unchanged", () => {
+  const initial = createEmptyResume();
+  initial.references.items = [
+    { id: "a", name: "Ada Lovelace", title: "Mathematician", company: "Analytical Engines", email: "ada@example.com", phone: "555-0100" },
+    { id: "b", name: "Charles Babbage", title: "Engineer", company: "Difference Engines", email: "", phone: "" },
+  ];
+  const store = createResumeStore({ initialResume: initial });
+  const before = structuredClone(store.getState().resume.references.items);
+  store.getState().setReferencesMode("onRequest");
+  store.getState().setReferencesMode("full");
+  const { references } = store.getState().resume;
+  assert.equal(references.mode, "full");
+  assert.deepEqual(references.items, before);
+});
+
 test("addItem appends a blank item with a fresh id to each list section", () => {
   const store = createResumeStore();
   for (const section of ["education", "experience", "skills", "references"] as const) {

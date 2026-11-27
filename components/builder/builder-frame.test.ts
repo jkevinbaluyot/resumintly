@@ -7,7 +7,13 @@ import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, StrictMode, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
-import { educationRows } from "../../lib/editor-fixture.ts";
+import {
+  educationRows,
+  referenceRows,
+  type ReferenceEntryProps,
+  type ReferencesEditorEvents,
+  type ReferencesSectionData,
+} from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
 import type { ResumeState } from "../../lib/resume-store.ts";
@@ -35,7 +41,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -507,6 +513,240 @@ test("the Education, Experience and References cards show the design's entries, 
   await unmount();
 });
 
+test('picking "Available upon request" shows only that line in the preview and keeps the reference entries', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const items = resume()?.references.items;
+  assert.ok(items && items.length > 0, "the store has no reference entries");
+  const onRequest = [...editor.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+
+  await act(async () => onRequest.click());
+  await settle();
+
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  assert.ok(resume()?.references.items === items, "the reference entries changed");
+  assert.equal(onRequest.getAttribute("aria-checked"), "true", "the option didn't show as picked");
+  const sections = [...preview.querySelectorAll("section")].filter((section) => textOf(section.querySelector("h2")) === "References");
+  assert.ok(sections.length > 0, "the preview has no References section");
+  for (const section of sections) {
+    assert.deepEqual(
+      [...section.querySelectorAll("p")].map((line) => textOf(line)),
+      ["References available upon request."],
+    );
+  }
+  await unmount();
+});
+
+test('switching back from "Available upon request" to "Show entries" shows the same reference entries, in the editor and the preview', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const radios = [...editor.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const full = radios.find((radio) => textOf(radio) === "Show entries");
+  assert.ok(full, 'the References card has no "Show entries" option');
+  const onRequest = radios.find((radio) => textOf(radio) === '"Available upon request"');
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  const items = resume()?.references.items;
+  assert.ok(items && items.length > 0, "the store has no reference entries");
+  const editorEntries = () =>
+    [...editor.querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label"));
+  const previewReferences = () =>
+    [...preview.querySelectorAll("section")]
+      .filter((section) => textOf(section.querySelector("h2")) === "References")
+      .map((section) => textOf(section));
+  const entriesBefore = editorEntries();
+  const previewBefore = previewReferences();
+  assert.ok(previewBefore.length > 0, "the preview has no References section");
+
+  await act(async () => onRequest.click());
+  await settle();
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  await act(async () => full.click());
+  await settle();
+
+  assert.equal(resume()?.references.mode, "full", "switching back wasn't stored");
+  assert.ok(resume()?.references.items === items, "the reference entries changed");
+  assert.equal(full.getAttribute("aria-checked"), "true", '"Show entries" did not show as picked');
+  assert.deepEqual(editorEntries(), entriesBefore);
+  assert.deepEqual(previewReferences(), previewBefore);
+  await unmount();
+});
+
+// The Editor pane's References card.
+const referencesCard = (container: HTMLElement) => {
+  const card = [...container.querySelectorAll('section[aria-label="Editor"] section')].find(
+    (section) => textOf(section.querySelector("h2")) === "References",
+  );
+  assert.ok(card, "the Editor pane has no References card");
+  return card;
+};
+
+// The References card's input tied to the label with this exact text.
+const referenceInput = (container: HTMLElement, name: string) => {
+  const label = [...referencesCard(container).querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
+  assert.ok(label, `the References card has no "${name}" label`);
+  const input = label.control;
+  assert.ok(input instanceof window.HTMLInputElement, `the "${name}" label isn't tied to an input`);
+  return input;
+};
+
+// The References card's button named `name`, by its aria-label or its text.
+const referencesButton = (container: HTMLElement, name: string) => {
+  const button = [...referencesCard(container).querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) => (candidate.getAttribute("aria-label") ?? textOf(candidate)) === name,
+  );
+  assert.ok(button, `the References card has no "${name}" button`);
+  return button;
+};
+
+const referenceLabels = ["Name", "Title", "Company", "Email", "Phone"];
+
+test('clicking "Add reference" adds an empty reference to the store and opens its form, with focus in Name', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.references.items ?? [];
+
+  await act(async () => referencesButton(container, "Add reference").click());
+  await settle();
+
+  const items = resume()?.references.items ?? [];
+  assert.equal(items.length, before.length + 1, "no reference was added to the store");
+  const added = items.at(-1);
+  assert.ok(added && !before.some((item) => item.id === added.id), "the added reference has no new id");
+  assert.deepEqual({ ...added, id: "" }, { id: "", name: "", title: "", company: "", email: "", phone: "" });
+  assert.deepEqual(
+    [...referencesCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.equal(referencesButton(container, "Collapse untitled entry").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(
+    referenceLabels.map((label) => referenceInput(container, label).value),
+    ["", "", "", "", ""],
+  );
+  assert.ok(document.activeElement === referenceInput(container, "Name"), "focus isn't in the new reference's Name field");
+  await unmount();
+});
+
+test("editing an open reference's fields changes that reference in the store and the preview", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const first = resume()?.references.items[0];
+  assert.ok(first, "the store has no reference entries");
+  const { id } = first;
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  assert.deepEqual(
+    referenceLabels.map((label) => referenceInput(container, label).value),
+    [first.name, first.title, first.company, first.email, first.phone],
+  );
+
+  const edits = { name: "Grace Hopper", title: "Rear Admiral", company: "US Navy", email: "grace@example.com", phone: "+1 555 0199" };
+  await typeInto(referenceInput(container, "Name"), edits.name);
+  await typeInto(referenceInput(container, "Title"), edits.title);
+  await typeInto(referenceInput(container, "Company"), edits.company);
+  await typeInto(referenceInput(container, "Email"), edits.email);
+  await typeInto(referenceInput(container, "Phone"), edits.phone);
+  await settle();
+
+  assert.deepEqual(resume()?.references.items[0], { id, ...edits });
+  assert.equal(referenceInput(container, "Name").value, "Grace Hopper");
+  const preview = previewText(container);
+  for (const value of Object.values(edits)) {
+    assert.ok(preview.includes(value), `the preview doesn't show "${value}"`);
+  }
+  assert.ok(!preview.includes("Maria Santos"), "the preview still shows the old name");
+  await unmount();
+});
+
+test('removing the open reference drops it from the store and the list, and moves focus to "Add reference"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.references.items ?? [];
+  assert.ok(before.length > 1, "the store has too few reference entries");
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+
+  await act(async () => referencesButton(container, "Remove Maria Santos · Northwind Labs").click());
+  await settle();
+
+  assert.deepEqual(resume()?.references.items, before.slice(1));
+  assert.deepEqual(
+    [...referencesCard(container).querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
+    ["Expand David Chen · Brightline Studio"],
+  );
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open");
+  assert.ok(document.activeElement === referencesButton(container, "Add reference"), 'focus isn\'t on "Add reference"');
+  assert.ok(!previewText(container).includes("Maria Santos"), "the preview still shows the removed reference");
+  await unmount();
+});
+
+test("removing the only reference leaves an empty list and moves focus to \"Add reference\"", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  for (const name of ["Maria Santos · Northwind Labs", "David Chen · Brightline Studio"]) {
+    await act(async () => referencesButton(container, `Expand ${name}`).click());
+    await settle();
+    await act(async () => referencesButton(container, `Remove ${name}`).click());
+    await settle();
+  }
+
+  assert.deepEqual(resume()?.references.items, []);
+  assert.equal(referencesCard(container).querySelectorAll('button[aria-label^="Expand "]').length, 0, "a reference row is still drawn");
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open");
+  assert.ok(document.activeElement === referencesButton(container, "Add reference"), 'focus isn\'t on "Add reference"');
+  await unmount();
+});
+
+test('clicking "Add reference" while a reference is open collapses it, opens the new one and focuses its Name', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.references.items ?? [];
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+
+  await act(async () => referencesButton(container, "Add reference").click());
+  await settle();
+
+  assert.equal(resume()?.references.items.length, before.length + 1, "no reference was added to the store");
+  assert.deepEqual(
+    [...referencesCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.ok(referencesButton(container, "Expand Maria Santos · Northwind Labs"), "the first reference didn't collapse");
+  assert.ok(document.activeElement === referenceInput(container, "Name"), "focus isn't in the new reference's Name field");
+  assert.equal(referenceInput(container, "Name").value, "", "focus is in the old reference's form");
+  await unmount();
+});
+
+test('switching to "Available upon request" with a reference open and back reopens its form without moving focus', async () => {
+  const { container, unmount } = await renderFrame();
+  const radio = (name: string) => {
+    const found = [...referencesCard(container).querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+      (candidate) => textOf(candidate) === name,
+    );
+    assert.ok(found, `the References card has no "${name}" option`);
+    return found;
+  };
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  assert.equal(referenceInput(container, "Name").value, "Maria Santos");
+
+  await act(async () => radio('"Available upon request"').click());
+  await settle();
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "the reference form is still shown");
+  const full = radio("Show entries");
+  full.focus();
+  await act(async () => full.click());
+  await settle();
+
+  assert.equal(referenceInput(container, "Name").value, "Maria Santos", "the open reference's form didn't reopen");
+  assert.ok(document.activeElement === full, 'switching back moved focus off "Show entries"');
+  await unmount();
+});
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
@@ -598,6 +838,37 @@ test("the Editor pane's Education card has the same markup as the Education card
     withoutIds(educationCard(container).outerHTML) === withoutIds(expanded.container.innerHTML),
     "the expanded Education card differs from the card drawn alone with its form",
   );
+  await expanded.unmount();
+  await unmount();
+});
+
+test("the Editor pane's References card and open reference form have the same markup as the ones drawn alone", async () => {
+  const ReferencesEditorCard = modules["editor-references-card"].ReferencesEditorCard as FunctionComponent<
+    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode }
+  >;
+  const ReferenceEntryForm = modules["editor-reference-form"].ReferenceEntryForm as FunctionComponent<ReferenceEntryProps>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const references = resume()?.references;
+  assert.ok(references && references.items.length > 0, "the store has no reference entries");
+  const noop = () => {};
+  const events = { onToggleVisible: noop, onModeChange: noop, onExpand: noop, onMove: noop, onAdd: noop };
+  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), ...events };
+  // Compared with ok, not equal: a failed equal prints both whole cards.
+  const sameMarkup = (wired: Element, alone: HTMLElement) => withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
+
+  const collapsed = await render(createElement(ReferencesEditorCard, cardProps));
+  assert.ok(sameMarkup(referencesCard(container), collapsed.container), "the collapsed References card's markup differs");
+  await collapsed.unmount();
+
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  const item = references.items[0];
+  assert.ok(item, "the store has no first reference");
+  const form = createElement(ReferenceEntryForm, { item, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop });
+  const expanded = await render(createElement(ReferencesEditorCard, { ...cardProps, expandedId: item.id, expandedSlot: form }));
+  assert.ok(sameMarkup(referencesCard(container), expanded.container), "the References card's markup with an open form differs");
   await expanded.unmount();
   await unmount();
 });
@@ -1888,6 +2159,29 @@ test("importing a resume that reuses the open education entry's id collapses the
   assert.equal(educationCard(container).querySelectorAll("h3").length, 0, "an education form is still open after the import");
   assert.ok(educationButton(container, "Expand Ateneo de Manila University · B.S. Computer Science"), "the imported row isn't drawn");
   assert.ok(focused !== educationButton(container, "Add education"), 'the import moved focus to "Add education"');
+  await unmount();
+});
+
+test("importing a resume that reuses the open reference's id collapses the References card and leaves focus alone", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [maria] = resume()?.references.items ?? [];
+  assert.ok(maria, "the store has no reference entries");
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  assert.ok(referencesCard(container).querySelector("h3"), "the reference form didn't open");
+  const imported = createExampleResume();
+  const [first] = imported.references.items;
+  assert.ok(first && first.id === maria.id, "the imported reference doesn't reuse the open reference's id");
+  first.name = "Grace Hopper";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  await clickReplaceImport();
+  const focused = document.activeElement;
+
+  assert.equal(resume()?.references.items[0]?.name, "Grace Hopper", "the import didn't replace the reference");
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open after the import");
+  assert.ok(referencesButton(container, "Expand Grace Hopper · Northwind Labs"), "the imported row isn't drawn");
+  assert.ok(focused !== referencesButton(container, "Add reference"), 'the import moved focus to "Add reference"');
   await unmount();
 });
 
