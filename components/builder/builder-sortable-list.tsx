@@ -25,6 +25,9 @@ import {
   SORTABLE_INSTRUCTIONS,
 } from "@/lib/sortable-announcements";
 
+// How far, in pixels, the mouse moves with its button down before the handle's row starts to drag.
+const MOUSE_DRAG_DISTANCE = 4;
+
 /**
  * A list whose rows can be dragged into a new order by their handle, with the mouse, touch or the keyboard,
  * built on dnd-kit. It draws the rows in a <ul> of class `listClassName`
@@ -72,8 +75,9 @@ export function SortableList({
   // The mouse or a finger drags a handle; the keyboard picks it up with Space or Enter and moves it with the arrow keys.
   // Mouse and touch sensors rather than one pointer sensor, so a touch doesn't start two drags. A touch drag starts at
   // once: the handle is touch-none, so a finger on it never scrolls the page and needs no delay to tell the two apart.
+  // A mouse drag starts once the pointer has moved a few pixels, so a plain click on the handle isn't announced as one.
   const sensors = useSensors(
-    useSensor(MouseSensor),
+    useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DRAG_DISTANCE } }),
     useSensor(TouchSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );

@@ -248,6 +248,18 @@ test("cancelling a keyboard drag with Escape is announced in the live region", a
   assert.equal(liveRegionText(), "Cancelled. Link 1 stays at position 1 of 3.");
 });
 
+test("clicking a row's handle without moving it announces nothing and reports no move", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await renderList(["a", "b"], (from, to) => void moves.push([from, to]));
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle, "the first row has no handle");
+
+  await mouseDrag(handle, ROW_HEIGHT / 2, ROW_HEIGHT / 2);
+
+  assert.deepEqual(moves, [], "a click reported a move");
+  assert.equal(liveRegionText(), "", "a click on the handle was announced as a drag");
+});
+
 test("without an item name the rows are announced as items", async () => {
   const { container } = await renderList(["a", "b"], () => {});
   const handle = container.querySelector('button[aria-label="Drag row 1"]');
