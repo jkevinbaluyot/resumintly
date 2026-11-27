@@ -35,6 +35,15 @@ test("the input is a text input unless a type is given", async () => {
   }
 });
 
+test("the input leaves autofill to the browser unless an autoComplete is given", async () => {
+  const plain = await renderField();
+  assert.equal(plain.container.querySelector("input")?.getAttribute("autocomplete"), null);
+  await plain.unmount();
+  const off = await renderField({ autoComplete: "off" });
+  assert.equal(off.container.querySelector("input")?.getAttribute("autocomplete"), "off");
+  await off.unmount();
+});
+
 test("a hint shows next to the label, outside it, and describes the input", async () => {
   const { container, unmount } = await renderField({ label: "Location", hint: "City-level" });
   const label = container.querySelector("label");

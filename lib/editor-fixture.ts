@@ -177,11 +177,17 @@ export const experienceEditorFixture: EntrySectionData = {
   rows: entryListFixtures.fourRows,
 };
 
-/** Reference rows: "name · company" (whichever is set), then the role, trimmed. Named by the same text. Email and phone stay in the form. */
+/**
+ * What a reference's buttons call it, collapsed or expanded: "name · company" (whichever is set).
+ * Blank when both are; the buttons then say "untitled entry".
+ */
+export const referenceName = ({ name, company }: Pick<ReferenceItem, "name" | "company">) => joinParts(name, company);
+
+/** Reference rows: "name · company" (whichever is set), then the role, trimmed. Named by `referenceName`, as the expanded form is. Email and phone stay in the form. */
 export const referenceRows = (items: readonly ReferenceItem[]): EntryRow[] =>
-  items.map(({ id, name, company, title }) => {
-    const text = joinParts(name, company);
-    return { id, primary: text, secondary: title.trim(), name: text };
+  items.map((item) => {
+    const text = referenceName(item);
+    return { id: item.id, primary: text, secondary: item.title.trim(), name: text };
   });
 
 /** What the References card reports: its entry list's events, and the mode picked in its segmented control. */
@@ -325,3 +331,30 @@ export const educationEntryFixtures = {
   /** A new entry, not typed yet. */
   empty: { id: "education-new", school: "", degree: "", location: "", dates: "" },
 } satisfies Record<string, EducationItem>;
+
+/** An expanded reference's field: every one holds plain text. */
+export type ReferenceEditorField = Exclude<keyof ReferenceItem, "id">;
+
+/** What an expanded reference reports. */
+export type ReferenceEntryEvents = {
+  onFieldChange: (field: ReferenceEditorField, value: string) => void;
+  onCollapse: () => void;
+  onRemove: () => void;
+};
+
+/** The data an expanded reference shows, and what it reports. */
+export type ReferenceEntryProps = ReferenceEntryEvents & {
+  item: ReferenceItem;
+  /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
+  onMove: (direction: MoveDirection) => void;
+};
+
+const [maria] = exampleResume.references.items;
+
+/** Dummy entries for the expanded reference form until it is wired to the resume store: one per variant. */
+export const referenceEntryFixtures = {
+  /** The design's Maria Santos reference, from sheet 2 of the preview. */
+  design: { ...maria },
+  /** A new reference, not typed yet. */
+  empty: { id: "reference-new", name: "", title: "", company: "", email: "", phone: "" },
+} satisfies Record<string, ReferenceItem>;
