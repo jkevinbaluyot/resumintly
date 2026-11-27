@@ -34,7 +34,8 @@ const focusableControl = `${focusableField}, select:not(:disabled), button:not(:
  * Expanding or collapsing swaps a row for its form or back, so the control that had focus is gone.
  * When the expanded row changes after the first render, focus moves before the change is painted:
  * into the opened form's first text field (or its first control), or, when a row collapses with
- * none opened in its place, to that row's expand chevron.
+ * none opened in its place, to that row's expand chevron. When the open row is removed, so it has no
+ * chevron to return to, focus moves to the add button.
  */
 export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, onMove, onAdd }: EntryListProps) {
   // The row actually drawn expanded: an id with no row, or with no slot, leaves every row collapsed.
@@ -42,6 +43,7 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, 
   const previousOpenIdRef = useRef(openId);
   const openEntryRef = useRef<HTMLLIElement>(null);
   const chevronsRef = useRef(new Map<string, HTMLButtonElement>());
+  const addButtonRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     const previousOpenId = previousOpenIdRef.current;
@@ -52,7 +54,7 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, 
       (entry?.querySelector<HTMLElement>(focusableField) ?? entry?.querySelector<HTMLElement>(focusableControl))?.focus();
     } else if (previousOpenId !== undefined) {
       // Absent when the collapsed entry was removed: there is no row to return to.
-      chevronsRef.current.get(previousOpenId)?.focus();
+      (chevronsRef.current.get(previousOpenId) ?? addButtonRef.current)?.focus();
     }
   }, [openId]);
 
@@ -83,7 +85,7 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, onExpand, 
           )}
         </ul>
       )}
-      <AddButton label={addLabel} onClick={onAdd} />
+      <AddButton ref={addButtonRef} label={addLabel} onClick={onAdd} />
     </div>
   );
 }

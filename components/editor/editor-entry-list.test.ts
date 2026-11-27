@@ -203,3 +203,33 @@ test("an expandedId with no row takes no focus and leaves every row collapsed", 
   assert.ok(document.activeElement === document.body, "focus moved for a row that doesn't exist");
   await unmount();
 });
+
+test("removing the open row focuses its own list's add button, not another list's with the same label", async () => {
+  let removeOpenRow = noop;
+  const RemovableList = () => {
+    const [rows, setRows] = useState(entryListFixtures.fourRows);
+    const [expandedId, setId] = useState<string | undefined>("experience-kalye");
+    removeOpenRow = () => {
+      setRows((current) => current.filter((row) => row.id !== expandedId));
+      setId(undefined);
+    };
+    return createElement(EntryList, {
+      rows,
+      addLabel: "Add experience",
+      expandedId,
+      expandedSlot: expandedId && formWithField(expandedId),
+      onExpand: setId,
+      onMove: noop,
+      onAdd: noop,
+    });
+  };
+  // Drawn first, so a search of the whole document for the label would find this one.
+  const other = await renderList();
+  const { container, unmount } = await render(createElement(RemovableList));
+  await act(async () => removeOpenRow());
+  const add = [...container.querySelectorAll("button")].at(-1);
+  assert.ok(add && textOf(add) === "Add experience", "the list has no add button");
+  assert.ok(document.activeElement === add, "focus isn't on the list's own add button");
+  await unmount();
+  await other.unmount();
+});
