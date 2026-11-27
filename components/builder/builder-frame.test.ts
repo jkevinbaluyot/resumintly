@@ -1390,6 +1390,34 @@ test("editing and removing a bullet of the open entry changes it in the store an
   await unmount();
 });
 
+test("removing a bullet of the open entry drops it from the preview and keeps the others", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const [first, , third] = northwind.bullets;
+  assert.ok(first && third, "the first entry doesn't have three bullets");
+  // The preview's Experience section, so text the References section shares can't match.
+  const previewBullets = () => {
+    const section = [...container.querySelectorAll('section[aria-label="Preview"] section')].find(
+      (candidate) => textOf(candidate.querySelector("h2")) === "Experience",
+    );
+    assert.ok(section, "the preview has no Experience section");
+    return [...section.querySelectorAll("li")].map((item) => textOf(item));
+  };
+  assert.ok(previewBullets().includes(first.text), "the preview doesn't show the first bullet before its removal");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Remove bullet 1").click());
+  await settle();
+
+  const bullets = previewBullets();
+  assert.ok(!bullets.includes(first.text), "the preview still shows the removed bullet");
+  assert.ok(bullets.includes("Cut dashboard load time by 38% through code-splitting and image optimisation"), "the preview lost the second bullet");
+  assert.ok(bullets.includes(third.text), "the preview lost the third bullet");
+  await unmount();
+});
+
 test('an education entry\'s Dates input is described by the hint "e.g. Mon YYYY – Mon YYYY", on a stored and a new entry', async () => {
   const { container, unmount } = await renderFrame();
   const datesHint = () => {
