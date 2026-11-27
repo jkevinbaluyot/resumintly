@@ -13,7 +13,7 @@ The References card in `/builder` now reads and writes the store. "Add reference
 ## Why it's built this way
 
 - `BuilderReferencesEditor` follows `builder-summary-editor.tsx` and `builder-header-editor.tsx`. It uses narrow selectors, renders nothing until the store is hydrated, and changes data only through store actions.
-- Its open-entry state copies `builder-experience-editor.tsx`. It is UI state only (`useState`), and `EntryList` moves focus when the open row changes.
+- Its open-entry state copies `builder-education-editor.tsx`, including the field patch typed as `Partial<Omit<ReferenceItem, "id">>`. It is UI state only (`useState`), and `EntryList` moves focus when the open row changes.
 - The store already had `addItem`, `updateItem`, `removeItem` and `setReferencesMode`, and the preview already handled `"onRequest"`. So no store or preview code changed, and `components/editor/` is untouched.
 - Removing the open entry leaves no chevron to return focus to. `EntryList` already falls back to its own add button, so the container only removes the entry and clears the open id, as `builder-education-editor.tsx` does.
 - The frame keys the editor on the store's `replacements`, as it does Education. Replacing the whole resume (import, its undo, Start blank, delete) remounts it with every entry collapsed, even when the new resume reuses the open entry's id.
