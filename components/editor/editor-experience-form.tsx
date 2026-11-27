@@ -55,7 +55,7 @@ export function ExperienceEntryForm({
               ))}
             </ul>
           )}
-          <AddButton label="Add bullet" onClick={onAddBullet} />
+          <AddButton label="Add bullet" onClick={() => onAddBullet()} />
         </div>
       </div>
     </div>

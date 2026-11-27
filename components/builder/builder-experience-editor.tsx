@@ -3,40 +3,64 @@
 import { useState } from "react";
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
-import { experienceRows } from "@/lib/editor-fixture";
-import { exampleResume } from "@/lib/example-resume";
+import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
+import { experienceRows, type ExperienceEditorField } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
-
-const { visible, items } = exampleResume.experience;
-// Drawn from the same items the forms show, so every row has an entry behind it.
-const rows = experienceRows(items);
+import type { ExperienceItem } from "@/lib/resume-schema";
 
 /**
- * The Experience editor card, drawn from dummy data until it is wired to the store. A row's chevron
- * expands its form, one entry at a time; which one is UI state only, so a reload starts with every
- * entry collapsed. The entry list moves focus as entries open and close. Editing, moving and adding
- * entries are not wired yet.
+ * The Experience card, drawn from the store's experience entries. A row's chevron expands its form,
+ * one entry at a time; which one is UI state only, so a reload starts with every entry collapsed.
+ * The entry list moves focus as entries open and close, and to "Add experience" when the open entry
+ * is removed. Editing a field or a bullet updates the store, so the preview, the row and the autosave
+ * follow; "Add experience" appends a blank entry with one empty bullet and opens it. The frame keys
+ * it on the store's `replacements`, so when the whole resume is replaced (an import, its undo,
+ * "Start blank" or a delete) it starts over with every entry collapsed, even if the new resume
+ * reuses the open entry's id. Until the saved resume is read back it renders nothing: the Header
+ * card above shows the Editor pane's one loading status. Moving entries and bullets and showing or
+ * hiding the section are not wired yet.
  */
 export function BuilderExperienceEditor() {
+  const visible = useResumeStore((state) => state.resume.experience.visible);
+  const items = useResumeStore((state) => state.resume.experience.items);
+  const addItem = useResumeStore((state) => state.addItem);
+  const updateItem = useResumeStore((state) => state.updateItem);
+  const removeItem = useResumeStore((state) => state.removeItem);
+  const addBullet = useResumeStore((state) => state.addBullet);
+  const updateBullet = useResumeStore((state) => state.updateBullet);
+  const removeBullet = useResumeStore((state) => state.removeBullet);
+  const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
+
+  if (!hydrated) {
+    return null;
+  }
+
+  const changeField = (id: string, field: ExperienceEditorField, value: string) => {
+    const patch: Partial<Omit<ExperienceItem, "id">> = { [field]: value };
+    updateItem("experience", id, patch);
+  };
 
   return (
     <ExperienceEditorCard
       visible={visible}
-      rows={rows}
+      rows={experienceRows(items)}
       expandedId={expandedId}
       expandedSlot={
         expandedItem && (
           <ExperienceEntryForm
             item={expandedItem}
-            onFieldChange={noop}
-            onBulletChange={noop}
-            onAddBullet={noop}
-            onRemoveBullet={noop}
+            onFieldChange={(field, value) => changeField(expandedItem.id, field, value)}
+            onBulletChange={(bulletId, text) => updateBullet(expandedItem.id, bulletId, text)}
+            onAddBullet={(afterBulletId) => addBullet(expandedItem.id, afterBulletId)}
+            onRemoveBullet={(bulletId) => removeBullet(expandedItem.id, bulletId)}
             onMoveBullet={noop}
             onCollapse={() => setExpandedId(undefined)}
-            onRemove={noop}
+            onRemove={() => {
+              removeItem("experience", expandedItem.id);
+              setExpandedId(undefined);
+            }}
             onMove={noop}
           />
         )
@@ -45,7 +69,7 @@ export function BuilderExperienceEditor() {
       onMoveSection={noop}
       onExpand={setExpandedId}
       onMove={noop}
-      onAdd={noop}
+      onAdd={() => setExpandedId(addItem("experience"))}
     />
   );
 }

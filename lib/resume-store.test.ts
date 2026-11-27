@@ -37,6 +37,26 @@ function resumeWithSkills(): Resume {
   return resume;
 }
 
+function resumeWithExperience(): Resume {
+  const resume = createEmptyResume();
+  resume.experience.items = [
+    {
+      id: "acme",
+      company: "Acme",
+      title: "Engineer",
+      location: "",
+      dates: "",
+      bullets: [
+        { id: "acme-1", text: "Shipped" },
+        { id: "acme-2", text: "Led" },
+        { id: "acme-3", text: "Mentored" },
+      ],
+    },
+    { id: "globex", company: "Globex", title: "", location: "", dates: "", bullets: [{ id: "globex-1", text: "Built" }] },
+  ];
+  return resume;
+}
+
 test("a new store holds the empty resume", () => {
   const store = createResumeStore();
   assert.deepEqual(store.getState().resume, createEmptyResume());
@@ -325,6 +345,101 @@ test("skill actions with an unknown category or skill id leave the state unchang
   store.getState().removeSkill("tools", "languages-go");
   assert.equal(store.getState(), before);
   assert.equal(notified, 0);
+});
+
+test("addItem gives each new experience entry one empty bullet with its own id", () => {
+  const store = createResumeStore();
+  store.getState().addItem("experience");
+  store.getState().addItem("experience");
+  const [first, second] = store.getState().resume.experience.items;
+  assert.equal(first.bullets.length, 1);
+  assert.equal(second.bullets.length, 1);
+  assert.equal(first.bullets[0].text, "");
+  assert.equal(second.bullets[0].text, "");
+  assert.notEqual(first.bullets[0].id, second.bullets[0].id);
+  assert.notEqual(first.bullets[0].id, first.id);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("addBullet inserts a blank bullet right after the given bullet and returns its id", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  const id = store.getState().addBullet("acme", "acme-2");
+  const [acme, globex] = store.getState().resume.experience.items;
+  assert.deepEqual(acme.bullets, [
+    { id: "acme-1", text: "Shipped" },
+    { id: "acme-2", text: "Led" },
+    { id, text: "" },
+    { id: "acme-3", text: "Mentored" },
+  ]);
+  assert.deepEqual(globex, resumeWithExperience().experience.items[1]);
+  assert.equal(ResumeSchema.safeParse(store.getState().resume).success, true);
+});
+
+test("addBullet appends a blank bullet with a fresh id when no bullet or an unknown one is given", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  const first = store.getState().addBullet("globex");
+  const second = store.getState().addBullet("globex", "missing");
+  assert.deepEqual(store.getState().resume.experience.items[1].bullets, [
+    { id: "globex-1", text: "Built" },
+    { id: first, text: "" },
+    { id: second, text: "" },
+  ]);
+  assert.notEqual(first, second);
+});
+
+test("updateBullet sets the text of the bullet with the given id in the given entry only", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  store.getState().updateBullet("acme", "acme-2", "Managed");
+  const [acme, globex] = store.getState().resume.experience.items;
+  assert.deepEqual(acme.bullets, [
+    { id: "acme-1", text: "Shipped" },
+    { id: "acme-2", text: "Managed" },
+    { id: "acme-3", text: "Mentored" },
+  ]);
+  assert.deepEqual(globex, resumeWithExperience().experience.items[1]);
+});
+
+test("removeBullet removes only the bullet with the given id from the given entry", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  store.getState().removeBullet("acme", "acme-1");
+  const [acme, globex] = store.getState().resume.experience.items;
+  assert.deepEqual(acme.bullets, [
+    { id: "acme-2", text: "Led" },
+    { id: "acme-3", text: "Mentored" },
+  ]);
+  assert.deepEqual(globex, resumeWithExperience().experience.items[1]);
+});
+
+test("bullet actions with an unknown entry or bullet id leave the state unchanged", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  const before = store.getState();
+  let notified = 0;
+  store.subscribe(() => {
+    notified += 1;
+  });
+  assert.equal(store.getState().addBullet("missing"), undefined);
+  assert.equal(store.getState().addBullet("missing", "acme-1"), undefined);
+  store.getState().updateBullet("missing", "acme-1", "Changed");
+  store.getState().updateBullet("acme", "missing", "Changed");
+  store.getState().updateBullet("globex", "acme-1", "Changed");
+  store.getState().removeBullet("missing", "acme-1");
+  store.getState().removeBullet("acme", "missing");
+  store.getState().removeBullet("globex", "acme-1");
+  assert.equal(store.getState(), before);
+  assert.equal(notified, 0);
+});
+
+test("bullet actions do not mutate the previous resume", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  const before = store.getState().resume;
+  const snapshot = structuredClone(before);
+  const added = store.getState().addBullet("acme", "acme-1");
+  assert.ok(added, "addBullet returned no id for an existing entry");
+  store.getState().updateBullet("acme", added, "New");
+  store.getState().updateBullet("acme", "acme-2", "Changed");
+  store.getState().removeBullet("acme", "acme-3");
+  assert.deepEqual(before, snapshot);
+  assert.equal(store.getState().resume.experience.items[1], before.experience.items[1], "an untouched entry was copied");
 });
 
 test("moveItem moves an item forward by index", () => {

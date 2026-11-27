@@ -1,8 +1,8 @@
-import { after, test } from "node:test";
+import { after, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, type FunctionComponent, type ReactNode } from "react";
 import { experienceEditorFixture, type ExperienceEntryProps } from "../../lib/editor-fixture.ts";
 import { exampleResume } from "../../lib/example-resume.ts";
 import type { EntrySectionEditorProps } from "../editor/editor-entry-list.tsx";
@@ -10,9 +10,10 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const editorDir = join(import.meta.dirname, "..", "editor");
 
-// The container and the editor cards and forms it renders.
+// The container, the store provider it reads from, and the editor cards and forms it renders.
 const modules = await loadComponents([
   join(import.meta.dirname, "builder-experience-editor.tsx"),
+  join(import.meta.dirname, "..", "resume-store-provider.tsx"),
   ...readdirSync(editorDir)
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(editorDir, file)),
@@ -21,9 +22,17 @@ const BuilderExperienceEditor = modules["builder-experience-editor"].BuilderExpe
 const ExperienceEditorCard = modules["editor-experience-card"].ExperienceEditorCard as FunctionComponent<EntrySectionEditorProps>;
 const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
 
+const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
+  children: ReactNode;
+}>;
+
 const noop = () => {};
 
 after(closeDom);
+afterEach(() => localStorage.clear());
+
+// The container, reading the example resume from a fresh store.
+const renderEditor = () => render(createElement(ResumeStoreProvider, null, createElement(BuilderExperienceEditor)));
 
 // The button with this exact accessible name.
 const buttonNamed = (container: HTMLElement, name: string) => {
@@ -80,14 +89,14 @@ const inputLabelled = (container: HTMLElement, name: string) => {
 };
 
 test("every experience entry starts collapsed", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   assert.equal(container.querySelectorAll("input").length, 0, "an entry's form is open");
   assert.equal(container.querySelectorAll('button[aria-label^="Expand "]').length, 4);
   await unmount();
 });
 
 test("clicking a collapsed row's chevron opens its form and focuses its Company field", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   const chevron = buttonNamed(container, "Expand Brightline Studio · Software Engineer");
   await act(async () => chevron.click());
 
@@ -103,7 +112,7 @@ test("clicking a collapsed row's chevron opens its form and focuses its Company 
 });
 
 test("opening another entry collapses the open one and focuses the new form's Company field", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   const first = buttonNamed(container, "Expand Brightline Studio · Software Engineer");
   await act(async () => first.click());
   const second = buttonNamed(container, "Expand Kalye Digital · Junior Web Developer");
@@ -125,7 +134,7 @@ test("opening another entry collapses the open one and focuses the new form's Co
 });
 
 test("clicking an open entry's collapse chevron closes its form and focuses its row's chevron", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   await act(async () => buttonNamed(container, "Expand Brightline Studio · Software Engineer").click());
   await act(async () => buttonNamed(container, "Collapse Brightline Studio").click());
 
@@ -136,7 +145,7 @@ test("clicking an open entry's collapse chevron closes its form and focuses its 
 });
 
 test("collapsing an entry opened from another one focuses its own row's chevron", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   await act(async () => buttonNamed(container, "Expand Brightline Studio · Software Engineer").click());
   await act(async () => buttonNamed(container, "Expand Kalye Digital · Junior Web Developer").click());
   await act(async () => buttonNamed(container, "Collapse Kalye Digital").click());
@@ -148,7 +157,7 @@ test("collapsing an entry opened from another one focuses its own row's chevron"
 });
 
 test("collapsing the last entry focuses the last row's chevron", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   await act(async () => buttonNamed(container, "Expand Freelance · Web Developer").click());
   await act(async () => buttonNamed(container, "Collapse Freelance").click());
 
@@ -158,7 +167,7 @@ test("collapsing the last entry focuses the last row's chevron", async () => {
 });
 
 test("every chevron's aria-expanded matches whether its entry is open", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   assert.deepEqual(chevronStates(container), [
     "Expand Northwind Labs · Senior Frontend Engineer: false",
     "Expand Brightline Studio · Software Engineer: false",
@@ -185,7 +194,7 @@ test("every chevron's aria-expanded matches whether its entry is open", async ()
 });
 
 test("the collapsed rows are drawn exactly as the Experience card draws them on its own", async () => {
-  const { container, unmount } = await render(createElement(BuilderExperienceEditor));
+  const { container, unmount } = await renderEditor();
   const standalone = await renderStandaloneCard();
   // The whole container, so a wrapper box around the card would fail this too.
   // `ok` rather than `equal`: a failed `equal` prints a diff of both pages of markup.
