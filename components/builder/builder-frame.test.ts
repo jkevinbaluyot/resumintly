@@ -9,10 +9,16 @@ import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
   educationRows,
+  experienceEditorFixture,
+  experienceEntryFixtures,
   referenceRows,
+  type EntryListEvents,
+  type EntrySectionData,
+  type ExperienceEntryProps,
   type ReferenceEntryProps,
   type ReferencesEditorEvents,
   type ReferencesSectionData,
+  type SectionTitleRowEvents,
 } from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -1249,6 +1255,50 @@ const previewExperience = (container: HTMLElement) => {
   assert.ok(section, "the preview has no Experience section");
   return section;
 };
+
+// Whether a card in the Editor pane has the markup of the same card drawn alone in `alone`. useId hands
+// each root its own ids, so the ids and the attributes pointing at them are left out. Compared with
+// ok, not equal: a failed equal prints both whole cards.
+const sameCardMarkup = (wired: Element, alone: HTMLElement) => {
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  return withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
+};
+
+test("the Editor pane's Experience card and open Northwind Labs form have the same markup as the design's dummy-data card and form", async () => {
+  const ExperienceEditorCard = modules["editor-experience-card"].ExperienceEditorCard as FunctionComponent<
+    EntrySectionData & SectionTitleRowEvents & EntryListEvents & { expandedId?: string; expandedSlot?: ReactNode }
+  >;
+  const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
+  const noop = () => {};
+  const events = { onToggleVisible: noop, onMoveSection: noop, onExpand: noop, onMove: noop, onAdd: noop };
+  const { container, unmount } = await renderFrame();
+
+  const collapsed = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events }));
+  assert.ok(sameCardMarkup(experienceCard(container), collapsed.container), "the collapsed Experience card differs from the design's");
+  await collapsed.unmount();
+
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+  const item = experienceEntryFixtures.threeBullets;
+  const form = createElement(ExperienceEntryForm, {
+    item,
+    onFieldChange: noop,
+    onBulletChange: noop,
+    onAddBullet: noop,
+    onRemoveBullet: noop,
+    onMoveBullet: noop,
+    onCollapse: noop,
+    onRemove: noop,
+    onMove: noop,
+  });
+  const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
+  assert.ok(
+    sameCardMarkup(experienceCard(container), expanded.container),
+    "the Experience card with the Northwind Labs form open differs from the design's",
+  );
+  await expanded.unmount();
+  await unmount();
+});
 
 test('clicking "Add experience" adds an entry with one empty bullet and opens its form, with focus in Company', async () => {
   const { container, resume, unmount } = await renderFrame();
