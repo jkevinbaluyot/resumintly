@@ -6,7 +6,7 @@ import type { SortableListProps, SortableRowBinding } from "../../lib/editor-fix
 import { closeDom, loadComponents, render } from "../test-dom.ts";
 
 const modules = await loadComponents(["builder-sortable-list", "builder-sortable-row"].map((name) => join(import.meta.dirname, `${name}.tsx`)));
-const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<SortableListProps>;
+const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<SortableListProps & { itemName?: string }>;
 
 after(closeDom);
 
@@ -179,4 +179,71 @@ test("dragging the third row's handle with a finger onto the second row moves it
   await touchDrag(handle, 2 * ROW_HEIGHT + ROW_HEIGHT / 2, ROW_HEIGHT + ROW_HEIGHT / 2);
 
   assert.deepEqual(moves, [[2, 1]], "the touch drop didn't report the move");
+});
+
+// The text of the live region dnd-kit renders for the list, which a screen reader reads out as it changes.
+const liveRegionText = () => {
+  const region = document.querySelector('[id^="DndLiveRegion"][aria-live]');
+  assert.ok(region, "the list has no live region");
+  return region.textContent;
+};
+
+const renderLinkList = async (ids: readonly string[]) => {
+  const rendered = await render(createElement("ul", null, createElement(SortableList, { ids, onMove: () => {}, renderItem: renderRow, itemName: "link" })));
+  rendered.container.querySelectorAll("li").forEach((row, index) => {
+    const top = index * ROW_HEIGHT;
+    row.getBoundingClientRect = () => new window.DOMRect(0, top, 200, ROW_HEIGHT);
+  });
+  return rendered;
+};
+
+test("a keyboard pickup, each move and the drop are announced in the live region", async () => {
+  const { container } = await renderLinkList(["a", "b", "c"]);
+  const handle = container.querySelector('button[aria-label="Drag row 2"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the second row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  assert.equal(liveRegionText(), "Picked up link 2 of 3.");
+  await press(handle, "ArrowUp");
+  assert.equal(liveRegionText(), "Moved link 2 to position 1 of 3.");
+  await press(handle, "ArrowDown");
+  assert.equal(liveRegionText(), "Link 2 is back at position 2 of 3.");
+  await press(handle, "ArrowDown");
+  assert.equal(liveRegionText(), "Moved link 2 to position 3 of 3.");
+  await press(handle, "Space");
+  assert.equal(liveRegionText(), "Dropped link 2 at position 3 of 3.");
+});
+
+test("cancelling a keyboard drag with Escape is announced in the live region", async () => {
+  const { container } = await renderLinkList(["a", "b", "c"]);
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowDown");
+  await press(handle, "Escape");
+
+  assert.equal(liveRegionText(), "Cancelled. Link 1 stays at position 1 of 3.");
+});
+
+test("without an item name the rows are announced as items", async () => {
+  const { container } = await renderList(["a", "b"], () => {});
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+
+  assert.equal(liveRegionText(), "Picked up item 1 of 2.");
+});
+
+test("the handle is described by instructions for the keyboard", async () => {
+  const { container } = await renderList(["a", "b"], () => {});
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle, "the first row has no handle");
+  const description = document.getElementById(handle.getAttribute("aria-describedby") ?? "");
+  assert.ok(description, "the handle has no description");
+  assert.match(description.textContent ?? "", /Space or Enter.*arrow keys.*Escape/);
 });

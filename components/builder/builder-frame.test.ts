@@ -520,6 +520,8 @@ test("picking up a link's handle with Space and moving it down with the arrow ke
   assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
   const moved = editor.querySelector('button[aria-label="Drag link 2"]');
   assert.ok(document.activeElement === handle && moved === handle, "focus didn't stay on the moved link's handle");
+  const liveRegion = document.querySelector('[id^="DndLiveRegion"][aria-live]');
+  assert.equal(liveRegion?.textContent, `Dropped link 1 at position 2 of ${rest.length + 2}.`, "the drop wasn't announced as a link");
 
   await wait(AUTOSAVE_DELAY_MS);
   const saved = savedResume() as { header: { links: { id: string }[] } } | null;

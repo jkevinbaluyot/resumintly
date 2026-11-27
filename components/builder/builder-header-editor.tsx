@@ -4,10 +4,14 @@ import { useState } from "react";
 import { SortableList } from "@/components/builder/builder-sortable-list";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
+import type { SortableListProps } from "@/lib/editor-fixture";
 import { LINK_UNSAVABLE, linkUrlWarning } from "@/lib/link-warning";
 
 // Shown while the saved resume is read back, so an edit can't be lost to it.
 const placeholder = <div role="status" aria-busy="true" aria-label="Loading resume editor" />;
+
+// The sortable list for the links, so a drag is announced as moving a link.
+const SortableLinkList = (props: SortableListProps) => <SortableList {...props} itemName="link" />;
 
 /**
  * The Header editor card, drawn from the store's resume header. Each field edit updates the
@@ -60,7 +64,7 @@ export function BuilderHeaderEditor() {
         const from = header.links.findIndex((link) => link.id === id);
         if (from !== -1) moveLink(from, direction === "up" ? from - 1 : from + 1);
       }}
-      sortableLinks={{ List: SortableList, onMove: (from, to) => moveLink(from, to) }}
+      sortableLinks={{ List: SortableLinkList, onMove: (from, to) => moveLink(from, to) }}
     />
   );
 }
