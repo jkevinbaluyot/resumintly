@@ -260,6 +260,17 @@ test("clicking a row's handle without moving it announces nothing and reports no
   assert.equal(liveRegionText(), "", "a click on the handle was announced as a drag");
 });
 
+test("a row with an empty id is still drawn", async () => {
+  const { container } = await renderList([""], () => {});
+  assert.equal(container.querySelectorAll("li").length, 1, "the row with an empty id was dropped");
+});
+
+test("ids holding the null character are kept as they are", async () => {
+  const { container } = await renderList(["a\u0000b", "c"], () => {});
+  const rows = [...container.querySelectorAll("li")].map((row) => row.getAttribute("data-id"));
+  assert.deepEqual(rows, ["a\u0000b", "c"]);
+});
+
 test("without an item name the rows are announced as items", async () => {
   const { container } = await renderList(["a", "b"], () => {});
   const handle = container.querySelector('button[aria-label="Drag row 1"]');

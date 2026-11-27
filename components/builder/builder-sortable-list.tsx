@@ -43,8 +43,9 @@ export function SortableList({
 }: SortableListProps & { itemName?: string }) {
   // The card hands a new array on every render; keyed on its contents, the ids, and the announcements built on them,
   // change only when the rows do, so dnd-kit doesn't resubscribe its live region on every keystroke.
-  const idsKey = givenIds.join("\u0000");
-  const ids = useMemo(() => (idsKey === "" ? [] : idsKey.split("\u0000")), [idsKey]);
+  // JSON, so any id round-trips, even an empty one or one holding a separator character.
+  const idsKey = JSON.stringify(givenIds);
+  const ids = useMemo(() => JSON.parse(idsKey) as string[], [idsKey]);
   // A stable id, so the ids dnd-kit puts in aria-describedby match between prerender and hydration.
   const id = useId();
   // The row last announced as the one the dragged row is over. dnd-kit reports the dragged row over its own place
