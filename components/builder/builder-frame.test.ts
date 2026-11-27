@@ -434,6 +434,34 @@ test("moving a link down swaps it with the next one in the Editor, the preview a
   await unmount();
 });
 
+test("moving a link to the top or the bottom with its buttons keeps focus on that link's other move button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const moveButton = (label: string) => {
+    const button = editor.querySelector(`button[aria-label="${label}"]`);
+    assert.ok(button instanceof window.HTMLButtonElement, `the Editor pane has no "${label}" button`);
+    return button;
+  };
+
+  const up = moveButton("Move link 2 up");
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+  assert.ok(up.disabled, "the link moved to the top can still move up");
+  assert.ok(document.activeElement === moveButton("Move link 1 down"), "focus didn't move to the top link's move down button");
+
+  const down = moveButton(`Move link ${count - 1} down`);
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+  assert.ok(down.disabled, "the link moved to the bottom can still move down");
+  assert.ok(document.activeElement === moveButton(`Move link ${count} up`), "focus didn't move to the bottom link's move up button");
+  await unmount();
+});
+
 test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
