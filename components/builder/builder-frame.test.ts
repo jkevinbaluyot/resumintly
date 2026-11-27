@@ -685,6 +685,68 @@ test('removing the open reference drops it from the store and the list, and move
   await unmount();
 });
 
+test("removing the only reference leaves an empty list and moves focus to \"Add reference\"", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  for (const name of ["Maria Santos · Northwind Labs", "David Chen · Brightline Studio"]) {
+    await act(async () => referencesButton(container, `Expand ${name}`).click());
+    await settle();
+    await act(async () => referencesButton(container, `Remove ${name}`).click());
+    await settle();
+  }
+
+  assert.deepEqual(resume()?.references.items, []);
+  assert.equal(referencesCard(container).querySelectorAll('button[aria-label^="Expand "]').length, 0, "a reference row is still drawn");
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open");
+  assert.ok(document.activeElement === referencesButton(container, "Add reference"), 'focus isn\'t on "Add reference"');
+  await unmount();
+});
+
+test('clicking "Add reference" while a reference is open collapses it, opens the new one and focuses its Name', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.references.items ?? [];
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+
+  await act(async () => referencesButton(container, "Add reference").click());
+  await settle();
+
+  assert.equal(resume()?.references.items.length, before.length + 1, "no reference was added to the store");
+  assert.deepEqual(
+    [...referencesCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.ok(referencesButton(container, "Expand Maria Santos · Northwind Labs"), "the first reference didn't collapse");
+  assert.ok(document.activeElement === referenceInput(container, "Name"), "focus isn't in the new reference's Name field");
+  assert.equal(referenceInput(container, "Name").value, "", "focus is in the old reference's form");
+  await unmount();
+});
+
+test('switching to "Available upon request" with a reference open and back reopens its form without moving focus', async () => {
+  const { container, unmount } = await renderFrame();
+  const radio = (name: string) => {
+    const found = [...referencesCard(container).querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+      (candidate) => textOf(candidate) === name,
+    );
+    assert.ok(found, `the References card has no "${name}" option`);
+    return found;
+  };
+  await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
+  await settle();
+  assert.equal(referenceInput(container, "Name").value, "Maria Santos");
+
+  await act(async () => radio('"Available upon request"').click());
+  await settle();
+  assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "the reference form is still shown");
+  const full = radio("Show entries");
+  full.focus();
+  await act(async () => full.click());
+  await settle();
+
+  assert.equal(referenceInput(container, "Name").value, "Maria Santos", "the open reference's form didn't reopen");
+  assert.ok(document.activeElement === full, 'switching back moved focus off "Show entries"');
+  await unmount();
+});
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
