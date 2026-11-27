@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ReferenceEntryForm } from "@/components/editor/editor-reference-form";
 import { ReferencesEditorCard } from "@/components/editor/editor-references-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { referenceRows } from "@/lib/editor-fixture";
+import { referenceRows, type ReferenceEditorField } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
+import type { ReferenceItem } from "@/lib/resume-schema";
 
 /**
  * The References card, drawn from the store's references. Picking a mode updates the store, so the
@@ -33,6 +34,12 @@ export function BuilderReferencesEditor() {
   if (!hydrated) {
     return null;
   }
+
+  const changeField = (id: string, field: ReferenceEditorField, value: string) => {
+    const patch: Partial<Omit<ReferenceItem, "id">> = { [field]: value };
+    updateItem("references", id, patch);
+  };
+
   return (
     <ReferencesEditorCard
       visible={visible}
@@ -43,7 +50,7 @@ export function BuilderReferencesEditor() {
         expandedItem && (
           <ReferenceEntryForm
             item={expandedItem}
-            onFieldChange={(field, value) => updateItem("references", expandedItem.id, { [field]: value })}
+            onFieldChange={(field, value) => changeField(expandedItem.id, field, value)}
             onCollapse={() => setExpandedId(undefined)}
             onRemove={() => {
               removeItem("references", expandedItem.id);
