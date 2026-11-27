@@ -1363,6 +1363,52 @@ test('clicking "Add bullet" adds an empty bullet to the open entry, and typing i
   await unmount();
 });
 
+test('clicking "Add bullet" focuses the bullet it appends', async () => {
+  const { container, unmount } = await renderFrame();
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Add bullet").click());
+  await settle();
+
+  const inputs = bulletInputs(container);
+  assert.equal(inputs.length, 4, "no bullet input was appended");
+  assert.ok(document.activeElement === inputs[3], "focus isn't on the appended bullet");
+  await unmount();
+});
+
+test("pressing Enter in a bullet adds an empty bullet below it and focuses it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const [first, second, third] = northwind.bullets;
+  assert.ok(first && second && third, "the first entry doesn't have three bullets");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  const firstInput = bulletInputs(container)[0];
+  assert.ok(firstInput, "there is no first bullet input");
+  firstInput.focus();
+  await act(async () => {
+    firstInput.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  await settle();
+
+  const bullets = resume()?.experience.items[0]?.bullets ?? [];
+  assert.deepEqual(
+    bullets.map((bullet) => bullet.text),
+    [first.text, "", second.text, third.text],
+  );
+  assert.ok(![first, second, third].some((bullet) => bullet.id === bullets[1]?.id), "the added bullet has no new id");
+  const inputs = bulletInputs(container);
+  assert.deepEqual(
+    inputs.map((input) => input.value),
+    [first.text, "", second.text, third.text],
+  );
+  assert.ok(document.activeElement === inputs[1], "focus isn't on the bullet added below bullet 1");
+  await unmount();
+});
+
 test("editing and removing a bullet of the open entry changes it in the store and the form", async () => {
   const { container, resume, unmount } = await renderFrame();
   const [northwind] = resume()?.experience.items ?? [];
