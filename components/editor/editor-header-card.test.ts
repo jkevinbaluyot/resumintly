@@ -374,7 +374,9 @@ test("the link buttons and Add link call their handlers with the link's id", asy
 
 test("without a sortable list, the link grips are not buttons", async () => {
   const { container, unmount } = await renderCard();
-  for (const grip of container.querySelectorAll("li svg.lucide-grip-vertical")) {
+  const grips = container.querySelectorAll("li svg.lucide-grip-vertical");
+  assert.equal(grips.length, headerEditorFixture.links.length, "not every link row has a grip");
+  for (const grip of grips) {
     assert.equal(grip.closest("button"), null, "a grip is a button, a keyboard stop that does nothing");
   }
   await unmount();
