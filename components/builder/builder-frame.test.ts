@@ -636,19 +636,14 @@ test('clicking "Add reference" adds an empty reference to the store and opens it
 
 test("editing an open reference's fields changes that reference in the store and the preview", async () => {
   const { container, resume, unmount } = await renderFrame();
-  const id = resume()?.references.items[0]?.id;
-  assert.ok(id, "the store has no reference entries");
+  const first = resume()?.references.items[0];
+  assert.ok(first, "the store has no reference entries");
+  const { id } = first;
   await act(async () => referencesButton(container, "Expand Maria Santos · Northwind Labs").click());
   await settle();
   assert.deepEqual(
     referenceLabels.map((label) => referenceInput(container, label).value),
-    [
-      resume()?.references.items[0]?.name,
-      resume()?.references.items[0]?.title,
-      resume()?.references.items[0]?.company,
-      resume()?.references.items[0]?.email,
-      resume()?.references.items[0]?.phone,
-    ],
+    [first.name, first.title, first.company, first.email, first.phone],
   );
 
   const edits = { name: "Grace Hopper", title: "Rear Admiral", company: "US Navy", email: "grace@example.com", phone: "+1 555 0199" };
