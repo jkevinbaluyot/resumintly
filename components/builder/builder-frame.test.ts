@@ -1891,6 +1891,19 @@ test("importing a resume that reuses the open education entry's id collapses the
   await unmount();
 });
 
+test("editing an education entry's field autosaves it", async () => {
+  const { container, unmount } = await renderFrame();
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  await typeInto(educationInput(container, "Dates"), "Jun 2012 – Apr 2016");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { education: { items: { dates: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.education.items[0]?.dates, "Jun 2012 – Apr 2016", "the new dates weren't autosaved");
+  await unmount();
+});
+
 test("a valid file opens the import dialog before anything changes", async () => {
   const { container, type, resume, unmount } = await renderFrame();
   await type("Ada Lovelace");
