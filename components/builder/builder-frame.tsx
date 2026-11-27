@@ -11,12 +11,12 @@ import { BuilderImportDialog } from "@/components/builder/builder-import-dialog"
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { BuilderReferencesEditor } from "@/components/builder/builder-references-editor";
+import { BuilderSkillsEditor } from "@/components/builder/builder-skills-editor";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
 import { BuilderSummaryEditor } from "@/components/builder/builder-summary-editor";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -27,7 +27,6 @@ import {
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
-import { skillsEditorFixtures } from "@/lib/editor-fixture";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
@@ -411,21 +410,11 @@ export function BuilderFrame() {
             <BuilderSummaryEditor />
             {/* Remounted when the whole resume is replaced, so no entry from the old one stays open.
                 Each keyed card needs its own key: siblings with the same key are a React duplicate-key error.
-                Experience still draws fixture data, so it needs a key only once it reads the store. */}
+                Experience still draws fixture data, so it needs a key only once it reads the store.
+                Skills has no key: it keeps no UI state that a new resume should reset. */}
             <BuilderEducationEditor key={`education-${replacements}`} />
             <BuilderExperienceEditor />
-            <SkillsEditorCard
-              skills={skillsEditorFixtures.design}
-              onToggleVisible={noop}
-              onMoveSection={noop}
-              onLabelChange={noop}
-              onSkillChange={noop}
-              onAddSkill={noop}
-              onRemoveSkill={noop}
-              onAddCategory={noop}
-              onRemoveCategory={noop}
-              onMoveCategory={noop}
-            />
+            <BuilderSkillsEditor />
             <BuilderReferencesEditor key={`references-${replacements}`} />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">

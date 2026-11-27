@@ -1,7 +1,7 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 import { createEmptyResume, createId, isSafeLinkUrl, migrateResume } from "./resume-schema.ts";
-import type { Header, HeaderLink, ReferencesMode, Resume, Settings } from "./resume-schema.ts";
+import type { Header, HeaderLink, ReferencesMode, Resume, Settings, Skill } from "./resume-schema.ts";
 import {
   PersistedResumeSchema,
   RESUME_STORAGE_KEY,
@@ -49,6 +49,15 @@ export type ResumeState = {
   /** Moves the item at index `from` to index `to`. Invalid or equal indexes do nothing. */
   moveItem: (section: ListSectionKey, from: number, to: number) => void;
   /**
+   * Appends a blank skill to the skill category with the given id and returns its id. An unknown
+   * category does nothing and returns undefined.
+   */
+  addSkill: (categoryId: string) => string | undefined;
+  /** Sets the text of a skill in a skill category. Unknown ids do nothing. */
+  updateSkill: (categoryId: string, skillId: string, text: string) => void;
+  /** Removes a skill from a skill category. Unknown ids do nothing. */
+  removeSkill: (categoryId: string, skillId: string) => void;
+  /**
    * Resets to the empty resume: deletes the saved resume and its recovery copy, then saves the
    * empty resume right away, so the next load opens it rather than the example.
    */
@@ -84,6 +93,29 @@ function withItems<S extends ListSectionKey>(
   items: SectionItem<S>[],
 ): Resume {
   return { ...resume, [section]: { ...resume[section], items } };
+}
+
+/**
+ * The state with the skills of category `categoryId` replaced by `change(skills)`, or `state` itself
+ * when there is no such category or `change` returns undefined (nothing to change).
+ */
+function withSkills(
+  state: { resume: Resume },
+  categoryId: string,
+  change: (skills: Skill[]) => Skill[] | undefined,
+): { resume: Resume } {
+  const category = state.resume.skills.items.find((item) => item.id === categoryId);
+  const skills = category && change(category.items);
+  if (!skills) {
+    return state;
+  }
+  return {
+    resume: withItems(
+      state.resume,
+      "skills",
+      state.resume.skills.items.map((item) => (item.id === categoryId ? { ...item, items: skills } : item)),
+    ),
+  };
 }
 
 function isIndexOf(items: readonly unknown[], index: number): boolean {
@@ -213,6 +245,34 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
             next.splice(to, 0, moved);
             return { resume: withItems(state.resume, section, next) };
           }),
+
+        addSkill: (categoryId) => {
+          // Set only when the category exists, so an unknown one returns no id.
+          let id: string | undefined;
+          set((state) =>
+            withSkills(state, categoryId, (skills) => {
+              id = createId();
+              return [...skills, { id, text: "" }];
+            }),
+          );
+          return id;
+        },
+
+        updateSkill: (categoryId, skillId, text) =>
+          set((state) =>
+            withSkills(state, categoryId, (skills) =>
+              skills.some((skill) => skill.id === skillId)
+                ? skills.map((skill) => (skill.id === skillId ? { ...skill, text } : skill))
+                : undefined,
+            ),
+          ),
+
+        removeSkill: (categoryId, skillId) =>
+          set((state) =>
+            withSkills(state, categoryId, (skills) =>
+              skills.some((skill) => skill.id === skillId) ? skills.filter((skill) => skill.id !== skillId) : undefined,
+            ),
+          ),
 
         replaceResume: (resume) => {
           set((state) => ({ resume, replacements: state.replacements + 1 }));

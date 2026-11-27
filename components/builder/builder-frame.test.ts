@@ -41,7 +41,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -441,7 +441,7 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   const CheckWhileLoading = () => {
     useLayoutEffect(() => {
       const editor = document.querySelector('section[aria-label="Editor"]');
-      // Only the Header card's: the Skills card shows dummy data, not the store's.
+      // Only the Header card's: it is the one that shows the loading status.
       inputsWhileLoading = [...(editor?.querySelectorAll("input") ?? [])].filter(
         (input) => input.closest("section")?.querySelector("h2")?.textContent === "Header",
       ).length;
@@ -1020,6 +1020,291 @@ test('an education entry\'s Dates input is described by the hint "e.g. Mon YYYY 
   await act(async () => educationButton(container, "Add education").click());
   await settle();
   assert.equal(datesHint(), "e.g. Mon YYYY – Mon YYYY");
+  await unmount();
+});
+
+test("the Editor pane's Skills card has the same markup as the Skills card drawn alone with the stored skills", async () => {
+  const SkillsEditorCard = modules["editor-skills-card"].SkillsEditorCard as FunctionComponent<
+    { skills: ResumeState["resume"]["skills"] } & Record<string, unknown>
+  >;
+  const saved = createExampleResume();
+  saved.skills.items = [
+    { id: "skills-saved-languages", label: "Languages", items: [{ id: "skills-saved-go", text: "Go" }] },
+    { id: "skills-saved-blank", label: "", items: [] },
+  ];
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const wired = [...(editor?.querySelectorAll("section") ?? [])].find((card) => textOf(card.querySelector("h2")) === "Skills");
+  assert.ok(wired, "the Editor pane has no Skills card");
+  const skills = resume()?.skills;
+  assert.ok(skills, "the store has no skills");
+  assert.deepEqual(skills.items, saved.skills.items, "the store didn't read back the saved skills");
+  const noop = () => {};
+  const alone = await render(
+    createElement(SkillsEditorCard, {
+      skills,
+      onToggleVisible: noop,
+      onMoveSection: noop,
+      onLabelChange: noop,
+      onSkillChange: noop,
+      onAddSkill: noop,
+      onRemoveSkill: noop,
+      onAddCategory: noop,
+      onRemoveCategory: noop,
+      onMoveCategory: noop,
+    }),
+  );
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  await alone.unmount();
+  await unmount();
+});
+
+// The Editor pane's Skills card.
+const skillsCard = (container: HTMLElement) => {
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const card = [...editor.querySelectorAll("section")].find((section) => textOf(section.querySelector("h2")) === "Skills");
+  assert.ok(card, "the Editor pane has no Skills card");
+  return card;
+};
+
+// The values of the Skills card's category label inputs, in order.
+const categoryLabels = (card: Element) =>
+  [...card.querySelectorAll('input[aria-label^="Category "][aria-label$=" label"]')].map((input) => (input as HTMLInputElement).value);
+
+test("clicking Add category adds a category with an empty label and no skills, and the count follows", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const before = resume()?.skills.items ?? [];
+  assert.equal(before.length, 3, "the design doesn't have three categories");
+  assert.ok(textOf(card).includes("3 categories"), "the Skills card doesn't count three categories");
+  const button = [...card.querySelectorAll("button")].find((candidate) => textOf(candidate) === "Add category");
+  assert.ok(button, "the Skills card has no Add category button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const items = resume()?.skills.items ?? [];
+  assert.equal(items.length, 4, "the store didn't add a category");
+  assert.deepEqual(items.slice(0, -1), before, "adding a category changed the existing ones");
+  const added = items.at(-1);
+  assert.ok(added, "no category was added");
+  assert.deepEqual(added, { id: added.id, label: "", items: [] });
+  assert.ok(!before.some((category) => category.id === added.id), "the new category reuses an existing id");
+  assert.deepEqual(categoryLabels(card), ["Languages", "Frameworks", "Tools", ""], "the Skills card doesn't show an empty fourth category");
+  assert.ok(textOf(card).includes("4 categories"), "the count didn't follow the new category");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { id: string; label: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.skills.items.map((category) => category.id),
+    items.map((category) => category.id),
+    "the new category wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("typing a category's label stores and autosaves it on that category only", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, renamed, last] = resume()?.skills.items ?? [];
+  assert.ok(first && renamed && last, "the design has fewer than three categories");
+  const input = card.querySelector('input[aria-label="Category 2 label"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no label input for the second category");
+
+  await typeInto(input, "Libraries");
+  assert.deepEqual(resume()?.skills.items, [first, { ...renamed, label: "Libraries" }, last], "the store didn't rename only that category");
+  assert.equal(input.value, "Libraries");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { label: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.skills.items[1]?.label, "Libraries", "the label wasn't autosaved");
+  await unmount();
+});
+
+test("removing a category takes it out of the Skills card and the autosaved resume, and the count follows", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, removed, last] = resume()?.skills.items ?? [];
+  assert.ok(first && removed && last, "the design has fewer than three categories");
+  const button = card.querySelector(`button[aria-label="Remove category ${removed.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the second category has no remove button");
+
+  await act(async () => button.click());
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [first, last], "the store didn't drop only the removed category");
+  assert.deepEqual(categoryLabels(card), [first.label, last.label], "the Skills card still shows the removed category");
+  assert.ok(textOf(card).includes("2 categories"), "the count didn't follow the removal");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.skills.items.map((category) => category.id),
+    [first.id, last.id],
+    "the removal wasn't autosaved",
+  );
+  await unmount();
+});
+
+// The text of the preview's skills line for the category labelled `label`, or undefined when there is none.
+const skillsLine = (container: HTMLElement, label: string) => {
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  return [...preview.querySelectorAll("p")].map((line) => textOf(line)).find((text) => text.startsWith(`${label}:`));
+};
+
+test("adding a skill and typing it stores it, shows it on the category's preview line and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, tools] = [resume()?.skills.items[0], resume()?.skills.items.at(-1)];
+  assert.ok(first && tools, "the design has no skill categories");
+  const before = tools.items.map((skill) => skill.text).join(", ");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}`, "the preview doesn't show the category's line");
+  const button = card.querySelector(`button[aria-label="Add skill to ${tools.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the last category has no Add skill button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const added = resume()?.skills.items.at(-1)?.items.at(-1);
+  assert.ok(added, "no skill was added");
+  assert.deepEqual(resume()?.skills.items.at(-1)?.items, [...tools.items, { id: added.id, text: "" }], "the store didn't append an empty skill");
+  assert.deepEqual(resume()?.skills.items[0], first, "adding a skill changed another category");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}`, "the preview shows the empty skill");
+  const input = card.querySelector(`input[aria-label="${tools.label} skill ${tools.items.length + 1}"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the new skill");
+
+  await typeInto(input, "Docker");
+  await settle();
+  assert.equal(resume()?.skills.items.at(-1)?.items.at(-1)?.text, "Docker", "the store didn't set the new skill's text");
+  assert.equal(skillsLine(container, tools.label), `${tools.label}: ${before}, Docker`, "the preview line didn't follow the new skill");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { text: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.skills.items.at(-1)?.items.at(-1)?.text, "Docker", "the new skill wasn't autosaved");
+  await unmount();
+});
+
+test("clicking a category's \"+ Add\" shows a new empty chip and focuses it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const languages = resume()?.skills.items[0];
+  assert.ok(languages, "the design has no skill categories");
+  const button = card.querySelector(`button[aria-label="Add skill to ${languages.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the first category has no Add skill button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const input = card.querySelector(`input[aria-label="${languages.label} skill ${languages.items.length + 1}"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the new skill");
+  assert.equal(input.value, "", "the new chip isn't empty");
+  assert.ok(document.activeElement === input, "focus isn't on the new chip");
+  await unmount();
+});
+
+test("editing a skill stores it on that skill only, updates the category's preview line and autosaves it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [languages, ...others] = resume()?.skills.items ?? [];
+  assert.ok(languages && languages.items.length >= 2, "the first category has fewer than two skills");
+  const input = card.querySelector(`input[aria-label="${languages.label} skill 2"]`);
+  assert.ok(input instanceof window.HTMLInputElement, "the Skills card has no input for the first category's second skill");
+
+  await typeInto(input, "Rust");
+  await settle();
+  const edited = languages.items.map((skill, index) => (index === 1 ? { ...skill, text: "Rust" } : skill));
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: edited }, ...others], "the store didn't change only that skill");
+  assert.equal(
+    skillsLine(container, languages.label),
+    `${languages.label}: ${edited.map((skill) => skill.text).join(", ")}`,
+    "the preview line didn't follow the edit",
+  );
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { text: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.equal(saved.skills.items[0]?.items[1]?.text, "Rust", "the edit wasn't autosaved");
+  await unmount();
+});
+
+test("removing a skill takes it out of the Skills card, the category's preview line and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [languages, ...others] = resume()?.skills.items ?? [];
+  assert.ok(languages && languages.items.length >= 2, "the first category has fewer than two skills");
+  const removed = languages.items[0];
+  const button = card.querySelector(`button[aria-label="Remove ${removed.text} from ${languages.label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, "the first skill has no remove button");
+
+  await act(async () => button.click());
+  await settle();
+
+  const kept = languages.items.slice(1);
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: kept }, ...others], "the store didn't drop only that skill");
+  assert.ok(
+    card.querySelector(`button[aria-label="Remove ${removed.text} from ${languages.label}"]`) === null,
+    "the Skills card still shows the removed skill",
+  );
+  assert.equal(
+    skillsLine(container, languages.label),
+    `${languages.label}: ${kept.map((skill) => skill.text).join(", ")}`,
+    "the preview line still shows the removed skill",
+  );
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { id: string }[] }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.skills.items[0]?.items.map((skill) => skill.id),
+    kept.map((skill) => skill.id),
+    "the removal wasn't autosaved",
+  );
+  await unmount();
+});
+
+// The texts of the lines in the preview's Skills section, in order.
+const skillsLines = (container: HTMLElement) => {
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  return [...preview.querySelectorAll("section")]
+    .filter((section) => textOf(section.querySelector("h2")) === "Skills")
+    .flatMap((section) => [...section.querySelectorAll("p")].map((line) => textOf(line)));
+};
+
+test("a new category is left out of the preview until it has a skill", async () => {
+  const { container, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const before = skillsLines(container);
+  assert.equal(before.length, 3, "the preview doesn't show the design's three skill lines");
+  const addCategory = [...card.querySelectorAll("button")].find((candidate) => textOf(candidate) === "Add category");
+  assert.ok(addCategory, "the Skills card has no Add category button");
+
+  await act(async () => addCategory.click());
+  await settle();
+  assert.deepEqual(skillsLines(container), before, "the preview shows the new category with no label and no skills");
+
+  const category = card.querySelector('input[aria-label="Category 4 label"]')?.closest("li");
+  assert.ok(category, "the Skills card has no fourth category");
+  const addSkill = category.querySelector('button[aria-label^="Add skill to "]');
+  assert.ok(addSkill instanceof window.HTMLButtonElement, "the new category has no Add skill button");
+  await act(async () => addSkill.click());
+  await settle();
+  assert.deepEqual(skillsLines(container), before, "the preview shows the new category with only a blank skill");
+
+  const input = category.querySelector('input[aria-label$=" skill 1"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the new category has no skill input");
+  await typeInto(input, "Figma");
+  await settle();
+  assert.deepEqual(skillsLines(container), [...before, "Figma"], "the preview doesn't show the new category once it has a skill");
   await unmount();
 });
 
