@@ -12,9 +12,12 @@ import { noop } from "@/lib/noop";
  * one entry at a time; which one is UI state only, so a reload starts with every entry collapsed.
  * The entry list moves focus as entries open and close, and to "Add education" when the open entry
  * is removed. Editing a field updates the store, so the preview, the row and the autosave follow;
- * "Add education" appends a blank entry and opens it. Until the saved
- * resume is read back it renders nothing: the Header card above shows the Editor pane's one
- * loading status. Moving entries and showing or hiding the section are not wired yet.
+ * "Add education" appends a blank entry and opens it. The frame keys it on the store's
+ * `replacements`, so when the whole resume is replaced (an import, its undo, "Start blank" or a
+ * delete) it starts over with every entry collapsed, even if the new resume reuses the open entry's
+ * id. Until the saved resume is read back it renders nothing: the Header card above shows the
+ * Editor pane's one loading status. Moving entries and showing or hiding the section are not wired
+ * yet.
  */
 export function BuilderEducationEditor() {
   const visible = useResumeStore((state) => state.resume.education.visible);
@@ -29,6 +32,7 @@ export function BuilderEducationEditor() {
   if (!hydrated) {
     return null;
   }
+
   return (
     <EducationEditorCard
       visible={visible}

@@ -62,6 +62,7 @@ export function BuilderFrame() {
   const clearResume = useResumeStore((state) => state.clearResume);
   const startBlank = useResumeStore((state) => state.startBlank);
   const replaceResume = useResumeStore((state) => state.replaceResume);
+  const replacements = useResumeStore((state) => state.replacements);
   const fullName = useResumeStore((state) => state.resume.header.fullName);
   const storageStatus = useStorageStatus();
   const hydrated = useResumeStoreHydrated();
@@ -408,7 +409,8 @@ export function BuilderFrame() {
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
             <BuilderSummaryEditor />
-            <BuilderEducationEditor />
+            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
+            <BuilderEducationEditor key={replacements} />
             <BuilderExperienceEditor />
             <SkillsEditorCard
               skills={skillsEditorFixtures.design}

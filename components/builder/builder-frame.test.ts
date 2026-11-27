@@ -1868,6 +1868,29 @@ const clickReplaceImport = async () => {
 const alertText = (container: HTMLElement) => container.querySelector('[role="alert"]')?.textContent ?? null;
 const previewText = (container: HTMLElement) => textOf(container.querySelector('section[aria-label="Preview"]'));
 
+test("importing a resume that reuses the open education entry's id collapses the Education card and leaves focus alone", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [diliman] = resume()?.education.items ?? [];
+  assert.ok(diliman, "the store has no education entries");
+  await act(async () => educationButton(container, "Expand University of the Philippines Diliman · B.S. Computer Science").click());
+  await settle();
+  assert.ok(educationCard(container).querySelector("h3"), "the education form didn't open");
+  const imported = createExampleResume();
+  const [first] = imported.education.items;
+  assert.ok(first && first.id === diliman.id, "the imported entry doesn't reuse the open entry's id");
+  first.school = "Ateneo de Manila University";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  await clickReplaceImport();
+  const focused = document.activeElement;
+
+  assert.equal(resume()?.education.items[0]?.school, "Ateneo de Manila University", "the import didn't replace the entry");
+  assert.equal(educationCard(container).querySelectorAll("h3").length, 0, "an education form is still open after the import");
+  assert.ok(educationButton(container, "Expand Ateneo de Manila University · B.S. Computer Science"), "the imported row isn't drawn");
+  assert.ok(focused !== educationButton(container, "Add education"), 'the import moved focus to "Add education"');
+  await unmount();
+});
+
 test("a valid file opens the import dialog before anything changes", async () => {
   const { container, type, resume, unmount } = await renderFrame();
   await type("Ada Lovelace");
