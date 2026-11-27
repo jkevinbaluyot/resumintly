@@ -354,7 +354,7 @@ const [maria] = exampleResume.references.items;
 /** Dummy entries for the expanded reference form until it is wired to the resume store: one per variant. */
 export const referenceEntryFixtures = {
   /** The design's Maria Santos reference, from sheet 2 of the preview. */
-  design: maria,
+  design: { ...maria },
   /** A new reference, not typed yet. */
   empty: { id: "reference-new", name: "", title: "", company: "", email: "", phone: "" },
 } satisfies Record<string, ReferenceItem>;

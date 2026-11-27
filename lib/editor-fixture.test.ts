@@ -213,6 +213,7 @@ test("the expanded reference's fixtures cover the design's Maria Santos and an e
     email: "maria.santos@northwind.io",
     phone: "+63 917 555 0142",
   });
+  assert.ok(design !== exampleResume.references.items[0], "the fixture shares its object with the example resume");
   assert.ok(empty.id, "the empty entry has no id");
   assert.deepEqual({ ...empty, id: "" }, { id: "", name: "", title: "", company: "", email: "", phone: "" });
 });
