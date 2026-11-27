@@ -20,9 +20,11 @@ const renderRow = (id: string, index: number, { setNode, style, handleProps, set
     createElement("button", { ...handleProps, ref: setHandleNode, type: "button", "aria-label": `Drag row ${index + 1}` }),
   );
 
-// Renders the list in a <ul> and gives each row a box, stacked top to bottom: jsdom lays nothing out.
+const LIST_CLASS = "flex flex-col gap-2";
+
+// Renders the list, which draws its own <ul>, and gives each row a box, stacked top to bottom: jsdom lays nothing out.
 const renderList = async (ids: readonly string[], onMove: SortableListProps["onMove"]) => {
-  const rendered = await render(createElement("ul", null, createElement(SortableList, { ids, onMove, renderItem: renderRow })));
+  const rendered = await render(createElement(SortableList, { ids, onMove, renderItem: renderRow, listClassName: LIST_CLASS }));
   rendered.container.querySelectorAll("li").forEach((row, index) => {
     const top = index * ROW_HEIGHT;
     row.getBoundingClientRect = () => new window.DOMRect(0, top, 200, ROW_HEIGHT);
@@ -49,6 +51,22 @@ test("it renders a row for each id, in order, with a drag handle", async () => {
   const rows = [...container.querySelectorAll("li")].map((row) => row.getAttribute("data-id"));
   assert.deepEqual(rows, ["a", "b", "c"]);
   assert.equal(container.querySelectorAll('button[aria-label^="Drag row"]').length, 3, "not every row has a handle");
+});
+
+test("it draws the rows in a <ul> with the given class, and keeps dnd-kit's live region and instructions out of it", async () => {
+  const { container } = await renderList(["a", "b", "c"], () => {});
+  const list = container.querySelector("ul");
+  assert.ok(list, "the list draws no <ul>");
+  assert.equal(list.className, LIST_CLASS);
+  assert.equal(list.querySelectorAll(":scope > li").length, 3, "the rows are not the <ul>'s items");
+  const strays = [...container.querySelectorAll("ul > :not(li)")].map((child) => child.outerHTML);
+  assert.deepEqual(strays, [], "the <ul> has children that are not <li>");
+  const liveRegion = document.querySelector('[id^="DndLiveRegion"][role="status"]');
+  assert.ok(liveRegion, "the list has no live region");
+  assert.ok(!list.contains(liveRegion), "the live region is inside the <ul>");
+  const instructions = document.getElementById(list.querySelector("button")?.getAttribute("aria-describedby") ?? "");
+  assert.ok(instructions, "the list has no keyboard instructions");
+  assert.ok(!list.contains(instructions), "the keyboard instructions are inside the <ul>");
 });
 
 test("dragging the first row's handle with the mouse onto the third row moves it from 0 to 2", async () => {
@@ -189,7 +207,9 @@ const liveRegionText = () => {
 };
 
 const renderLinkList = async (ids: readonly string[]) => {
-  const rendered = await render(createElement("ul", null, createElement(SortableList, { ids, onMove: () => {}, renderItem: renderRow, itemName: "link" })));
+  const rendered = await render(
+    createElement(SortableList, { ids, onMove: () => {}, renderItem: renderRow, listClassName: LIST_CLASS, itemName: "link" }),
+  );
   rendered.container.querySelectorAll("li").forEach((row, index) => {
     const top = index * ROW_HEIGHT;
     row.getBoundingClientRect = () => new window.DOMRect(0, top, 200, ROW_HEIGHT);

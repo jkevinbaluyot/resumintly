@@ -36,9 +36,14 @@ export type SortableRowBinding = {
   setHandleNode?: (node: HTMLButtonElement | null) => void;
 };
 
-/** A list that lets its rows be dragged into a new order. It renders inside the card's <ul>. */
+/**
+ * A list that lets its rows be dragged into a new order. It draws the <ul> itself, so what the drag library
+ * adds around the rows (a live region, instructions) sits outside it.
+ */
 export type SortableListProps = {
   ids: readonly string[];
+  /** The class of the <ul>, as the card draws its plain list. */
+  listClassName: string;
   /** A row dropped at a new position, by index. */
   onMove: (from: number, to: number) => void;
   renderItem: (id: string, index: number, binding: SortableRowBinding) => ReactNode;

@@ -27,11 +27,17 @@ import {
 
 /**
  * A list whose rows can be dragged into a new order by their handle, with the mouse, touch or the keyboard,
- * built on dnd-kit. It renders
- * inside the card's <ul> and reports a drop at a new place as a move from one index to another.
+ * built on dnd-kit. It draws the rows in a <ul> of class `listClassName`
+ * and reports a drop at a new place as a move from one index to another.
  * A live region announces the pickup, each move and the drop, naming rows by `itemName` ("Moved link 2 to position 1 of 3.").
  */
-export function SortableList({ ids, onMove, renderItem, itemName = "item" }: SortableListProps & { itemName?: string }) {
+export function SortableList({
+  ids,
+  listClassName,
+  onMove,
+  renderItem,
+  itemName = "item",
+}: SortableListProps & { itemName?: string }) {
   // A stable id, so the ids dnd-kit puts in aria-describedby match between prerender and hydration.
   const id = useId();
   // The row last announced as the one the dragged row is over. dnd-kit reports the dragged row over its own place
@@ -82,9 +88,12 @@ export function SortableList({ ids, onMove, renderItem, itemName = "item" }: Sor
       accessibility={{ announcements, screenReaderInstructions: { draggable: SORTABLE_INSTRUCTIONS } }}
     >
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>
-        {ids.map((rowId, index) => (
-          <SortableRow key={rowId} id={rowId} index={index} renderItem={renderItem} />
-        ))}
+        {/* Inside the context, so the live region and instructions dnd-kit adds are the list's siblings, not its items. */}
+        <ul className={listClassName}>
+          {ids.map((rowId, index) => (
+            <SortableRow key={rowId} id={rowId} index={index} renderItem={renderItem} />
+          ))}
+        </ul>
       </SortableContext>
     </DndContext>
   );

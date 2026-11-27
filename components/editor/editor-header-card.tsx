@@ -7,6 +7,9 @@ import { SectionCard } from "@/components/editor/editor-section-card";
 import { TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps, SortableRowBinding } from "@/lib/editor-fixture";
 
+// The links' <ul>, drawn by the card or, when the links are sortable, by the sortable list.
+const linksListClass = "flex flex-col gap-2";
+
 /** The Header card of the editor: the contact fields and the links shown at the top of the resume. */
 export function HeaderEditorCard({
   header,
@@ -85,19 +88,17 @@ export function HeaderEditorCard({
           Links
         </p>
         <div className="flex flex-col gap-2">
-          {header.links.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {sortableLinks ? (
-                <sortableLinks.List
-                  ids={header.links.map((link) => link.id)}
-                  onMove={sortableLinks.onMove}
-                  renderItem={renderLink}
-                />
-              ) : (
-                header.links.map((link, index) => renderLink(link.id, index))
-              )}
-            </ul>
-          )}
+          {header.links.length > 0 &&
+            (sortableLinks ? (
+              <sortableLinks.List
+                ids={header.links.map((link) => link.id)}
+                listClassName={linksListClass}
+                onMove={sortableLinks.onMove}
+                renderItem={renderLink}
+              />
+            ) : (
+              <ul className={linksListClass}>{header.links.map((link, index) => renderLink(link.id, index))}</ul>
+            ))}
           <AddButton label="Add link" onClick={onAddLink} />
         </div>
       </div>

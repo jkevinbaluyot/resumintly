@@ -383,29 +383,34 @@ test("without a sortable list, the link grips are not buttons", async () => {
 test("a sortable list gets the link ids and its move handler, and hands each row its binding without changing the row", async () => {
   const plain = await renderCard(headerEditorLongUrlFixture);
   const plainRows = [...plain.container.querySelectorAll("li")].map((row) => row.outerHTML);
+  const plainListClass = plain.container.querySelector("ul")?.className;
   await plain.unmount();
 
-  const received: { ids: readonly string[]; onMove: unknown }[] = [];
+  const received: { ids: readonly string[]; onMove: unknown; listClassName: string }[] = [];
   const rowRefs: (Element | null)[] = [];
   const handleRefs: (Element | null)[] = [];
   const onMove = (from: number, to: number) => void [from, to];
-  // Stands in for the dnd-kit list: it renders every row with a binding of its own.
-  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, renderItem }) => {
-    received.push({ ids, onMove: move });
-    return ids.map((id, index) =>
-      createElement(
-        Fragment,
-        { key: id },
-        renderItem(id, index, {
-          setNode: (node) => {
-            rowRefs[index] = node;
-          },
-          style: { transform: `translate3d(0px, ${index}px, 0)` },
-          setHandleNode: (node) => {
-            handleRefs[index] = node;
-          },
-          handleProps: { "aria-roledescription": "sortable" },
-        }),
+  // Stands in for the dnd-kit list: it draws its own <ul> and renders every row in it with a binding of its own.
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, renderItem, listClassName }) => {
+    received.push({ ids, onMove: move, listClassName });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) =>
+        createElement(
+          Fragment,
+          { key: id },
+          renderItem(id, index, {
+            setNode: (node) => {
+              rowRefs[index] = node;
+            },
+            style: { transform: `translate3d(0px, ${index}px, 0)` },
+            setHandleNode: (node) => {
+              handleRefs[index] = node;
+            },
+            handleProps: { "aria-roledescription": "sortable" },
+          }),
+        ),
       ),
     );
   };
@@ -423,6 +428,8 @@ test("a sortable list gets the link ids and its move handler, and hands each row
   const last = received.at(-1);
   assert.deepEqual(last?.ids, ["link-long", "link-linkedin", "link-github"]);
   assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");
+  assert.equal(last?.listClassName, plainListClass, "the list doesn't draw its <ul> as the plain list does");
+  assert.equal(container.querySelectorAll("ul").length, 1, "the card wraps the list's <ul> in a list of its own");
   const rows = [...container.querySelectorAll("ul > li")];
   assert.equal(rows.length, 3);
   rows.forEach((row, index) => {
