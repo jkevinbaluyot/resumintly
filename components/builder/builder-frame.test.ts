@@ -462,6 +462,52 @@ test("moving a link to the top or the bottom with its buttons keeps focus on tha
   await unmount();
 });
 
+// Clicks "Add link" until the resume has at least three links, so one has a link on each side.
+const addThirdLink = async (editor: Element, resume: () => { header: { links: unknown[] } } | null | undefined) => {
+  const add = [...editor.querySelectorAll("button")].find((button) => button.textContent?.includes("Add link"));
+  assert.ok(add, 'the Editor pane has no "Add link" button');
+  while ((resume()?.header.links.length ?? 0) < 3) {
+    await act(async () => add.click());
+    await settle();
+  }
+};
+
+// Moves away from the ends, which disable no button: focus stays on the clicked button as its row moves.
+test("moving a link down with its button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+
+  assert.equal(down.getAttribute("aria-label"), "Move link 2 down", "the clicked button isn't the moved link's");
+  assert.ok(document.activeElement === down, "focus left the moved link's move down button");
+  await unmount();
+});
+
+test("moving a link up with its button, not to the top, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const count = resume()?.header.links.length ?? 0;
+  const up = editor.querySelector(`button[aria-label="Move link ${count} up"]`);
+  assert.ok(up instanceof window.HTMLButtonElement, "the last link has no move up button");
+
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+
+  assert.equal(up.getAttribute("aria-label"), `Move link ${count - 1} up`, "the clicked button isn't the moved link's");
+  assert.ok(document.activeElement === up, "focus left the moved link's move up button");
+  await unmount();
+});
+
 test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
