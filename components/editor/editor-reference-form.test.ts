@@ -115,6 +115,17 @@ test("an empty new reference shows empty fields under an \"Untitled entry\" head
   await unmount();
 });
 
+test("a reference with only a company has an \"Untitled entry\" heading, but its buttons name the company", async () => {
+  const item = { ...referenceEntryFixtures.empty, company: "Acme" };
+  const { container, unmount } = await renderForm({ item });
+  const heading = container.querySelector("h3");
+  assert.equal(textOf(heading), "Untitled entry", "the heading isn't the name alone, as in Education");
+  assert.ok(heading?.classList.contains("italic"), "the placeholder heading looks like a typed name");
+  const labels = [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+  assert.ok(labels.includes("Collapse Acme"), `the buttons don't name the company: ${labels.join(", ")}`);
+  await unmount();
+});
+
 // Clicks the button whose accessible name (or text) is `label`.
 const click = async (container: HTMLElement, label: string) => {
   const button = [...container.querySelectorAll("button")].find(
