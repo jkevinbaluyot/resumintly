@@ -1,3 +1,4 @@
+import type { ButtonHTMLAttributes, ComponentType, CSSProperties, ReactNode } from "react";
 import { exampleResume } from "./example-resume.ts";
 import type { EducationItem, ExperienceItem, HeaderLink, ReferenceItem, ReferencesMode, Resume } from "./resume-schema.ts";
 
@@ -21,11 +22,46 @@ export type HeaderEditorEvents = {
   onMoveLink: (id: string, direction: MoveDirection) => void;
 };
 
+/**
+ * What a sortable list hands each row: the row's node and live drag transform, and its drag handle's.
+ * Flat, so the row can take each callback as its own value: the React Compiler's lint reads an object
+ * passed to a `ref` as a ref, and then rejects reading its other fields during render.
+ */
+export type SortableRowBinding = {
+  setNode?: (node: HTMLLIElement | null) => void;
+  /** Set at runtime, as the row follows the pointer. */
+  style?: CSSProperties;
+  /** The attributes and listeners that make the handle drag. Given, they turn the grip into a button. */
+  handleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
+  setHandleNode?: (node: HTMLButtonElement | null) => void;
+};
+
+/**
+ * A list that lets its rows be dragged into a new order. It draws the <ul> itself, so what the drag library
+ * adds around the rows (a live region, instructions) sits outside it.
+ */
+export type SortableListProps = {
+  ids: readonly string[];
+  /** The class of the <ul>, as the card draws its plain list. */
+  listClassName: string;
+  /** A row dropped at a new position, by index. */
+  onMove: (from: number, to: number) => void;
+  renderItem: (id: string, index: number, binding: SortableRowBinding) => ReactNode;
+};
+
+/** A sortable list for the links, and what it reports, injected so editor cards need no drag library. */
+export type SortableLinks = {
+  List: ComponentType<SortableListProps>;
+  onMove: (from: number, to: number) => void;
+};
+
 /** The data the Header editor card shows, and what it reports. */
 export type HeaderEditorProps = HeaderEditorEvents & {
   header: Resume["header"];
   /** A warning to show under a link's URL input, by link id. It never blocks the edit. */
   linkWarnings?: Partial<Record<string, string>>;
+  /** Makes the links draggable. Without it they render as a plain list. */
+  sortableLinks?: SortableLinks;
 };
 
 /** Dummy data for the Header editor card's own tests. As in the design. */

@@ -41,7 +41,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -397,6 +397,230 @@ test("removing a link takes it out of the Editor, the preview and the autosaved 
     saved.header.links.map((link) => link.id),
     [kept.id],
     "the removal wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("moving a link down swaps it with the next one in the Editor, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+
+  const button = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(button instanceof window.HTMLButtonElement, "the first link has no move down button");
+  await act(async () => button.click());
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the moved link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the move wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("moving a link to the top or the bottom with its buttons keeps focus on that link's other move button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const moveButton = (label: string) => {
+    const button = editor.querySelector(`button[aria-label="${label}"]`);
+    assert.ok(button instanceof window.HTMLButtonElement, `the Editor pane has no "${label}" button`);
+    return button;
+  };
+
+  const up = moveButton("Move link 2 up");
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+  assert.ok(up.disabled, "the link moved to the top can still move up");
+  assert.ok(document.activeElement === moveButton("Move link 1 down"), "focus didn't move to the top link's move down button");
+
+  const down = moveButton(`Move link ${count - 1} down`);
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+  assert.ok(down.disabled, "the link moved to the bottom can still move down");
+  assert.ok(document.activeElement === moveButton(`Move link ${count} up`), "focus didn't move to the bottom link's move up button");
+  await unmount();
+});
+
+// Clicks "Add link" until the resume has at least three links, so one has a link on each side.
+const addThirdLink = async (editor: Element, resume: () => { header: { links: unknown[] } } | null | undefined) => {
+  const add = [...editor.querySelectorAll("button")].find((button) => button.textContent?.includes("Add link"));
+  assert.ok(add, 'the Editor pane has no "Add link" button');
+  while ((resume()?.header.links.length ?? 0) < 3) {
+    await act(async () => add.click());
+    await settle();
+  }
+};
+
+// Moves away from the ends, which disable no button: focus stays on the clicked button as its row moves.
+test("moving a link down with its button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+
+  assert.equal(down.getAttribute("aria-label"), "Move link 2 down", "the clicked button isn't the moved link's");
+  assert.ok(document.activeElement === down, "focus left the moved link's move down button");
+  await unmount();
+});
+
+test("moving a link up with its button, not to the top, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const count = resume()?.header.links.length ?? 0;
+  const up = editor.querySelector(`button[aria-label="Move link ${count} up"]`);
+  assert.ok(up instanceof window.HTMLButtonElement, "the last link has no move up button");
+
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+
+  assert.equal(up.getAttribute("aria-label"), `Move link ${count - 1} up`, "the clicked button isn't the moved link's");
+  assert.ok(document.activeElement === up, "focus left the moved link's move up button");
+  await unmount();
+});
+
+test("moving a link with its button is announced in a live region", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+
+  await act(async () => down.click());
+  await settle();
+
+  const statuses = [...editor.querySelectorAll('[role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes(`Moved link 1 to position 2 of ${count}.`), `no status in the Editor pane announces the move: ${statuses.join(" | ")}`);
+  await unmount();
+});
+
+test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+  // jsdom lays nothing out, so each link row gets a box, stacked 40px apart.
+  const rows = [...editor.querySelectorAll('button[aria-label^="Drag link "]')].map((handle) => handle.closest("li"));
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  const handle = editor.querySelector('button[aria-label="Drag link 1"]');
+  assert.ok(handle, "the first link has no drag handle");
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 20 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 40 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 60 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 60 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the dragged link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the drag wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("picking up a link's handle with Space and moving it down with the arrow keys swaps the links everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  assert.ok(preview, "the frame has no Preview pane");
+  const [first, second, ...rest] = resume()?.header.links ?? [];
+  assert.ok(first && second, "the resume has fewer than two links");
+  assert.ok(textOf(preview).indexOf(first.url) < textOf(preview).indexOf(second.url), "the preview doesn't start in order");
+  // jsdom lays nothing out, so each link row gets a box, stacked 40px apart.
+  const rows = [...editor.querySelectorAll('button[aria-label^="Drag link "]')].map((handle) => handle.closest("li"));
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  const handle = editor.querySelector('button[aria-label="Drag link 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first link has no drag handle");
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.header.links, [second, first, ...rest], "the store didn't swap the first two links");
+  const urls = [...editor.querySelectorAll('input[aria-label^="Link "][aria-label$=" URL"]')].map((input) => (input as HTMLInputElement).value);
+  assert.deepEqual(urls, [second, first, ...rest].map((link) => link.url), "the Editor pane didn't swap the rows");
+  const previewText = textOf(preview);
+  assert.ok(previewText.includes(first.url), "the preview lost the moved link");
+  assert.ok(previewText.indexOf(second.url) < previewText.indexOf(first.url), "the preview didn't swap the links");
+  const moved = editor.querySelector('button[aria-label="Drag link 2"]');
+  assert.ok(document.activeElement === handle && moved === handle, "focus didn't stay on the moved link's handle");
+  const liveRegion = document.querySelector('[id^="DndLiveRegion"][aria-live]');
+  assert.equal(liveRegion?.textContent, `Dropped link 1 at position 2 of ${rest.length + 2}.`, "the drop wasn't announced as a link");
+
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { header: { links: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.header.links.map((link) => link.id),
+    [second, first, ...rest].map((link) => link.id),
+    "the keyboard move wasn't autosaved",
   );
   await unmount();
 });
