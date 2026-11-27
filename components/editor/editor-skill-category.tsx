@@ -23,11 +23,43 @@ export type SkillCategoryBlockProps = {
 };
 
 /**
+ * Moves focus after a click that adds or removes an item, once the parent has done it: the list
+ * only reports the click, so the change appears on a later render.
+ *
+ * Call the returned `expect` from the click with "add" or "remove" and the element to focus. The
+ * click is remembered with the item count until `items` next changes. If that change added an item
+ * ("add") or removed one ("remove"), focus moves to the element before the change is painted. After
+ * a removal it moves only when the focused control was removed with its item, so focus is never
+ * taken from a control that is still there. Any other change, or a change made without the click,
+ * leaves focus alone.
+ */
+export function useFocusAfterChange(items: readonly unknown[]) {
+  const pendingRef = useRef<{ from: number; change: "add" | "remove"; target: () => HTMLElement | null | undefined } | null>(
+    null,
+  );
+
+  useLayoutEffect(() => {
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (!pending) return;
+    const changed = pending.change === "add" ? items.length > pending.from : items.length < pending.from;
+    // A focused element that is removed leaves focus on the body.
+    const focusLost = document.activeElement === null || document.activeElement === document.body;
+    if (changed && (pending.change === "add" || focusLost)) {
+      pending.target()?.focus();
+    }
+  }, [items]);
+
+  return (change: "add" | "remove", target: () => HTMLElement | null | undefined) => {
+    pendingRef.current = { from: items.length, change, target };
+  };
+}
+
+/**
  * A category of the Skills card, in its <ul>: a drag handle, the label input with its buttons, then the skill chips and "+ Add".
  *
- * "+ Add" only reports the click, so the new chip appears on a later render. The click is remembered
- * with the skill count until the category's skills next change; if that change adds a skill, focus
- * moves into the last chip before it is painted. A skill added any other way leaves focus alone.
+ * "+ Add" focuses the new chip once it appears (see `useFocusAfterChange`). Removing a chip whose ×
+ * had focus moves focus to "+ Add".
  */
 export function SkillCategoryBlock({
   category,
@@ -44,18 +76,14 @@ export function SkillCategoryBlock({
     category.items.map(({ text }) => text),
     "skill",
   );
-  // The number of skills when "+ Add" was clicked, until the skills next change.
-  const addedFromRef = useRef<number | null>(null);
+  const expectFocus = useFocusAfterChange(category.items);
   const chipsRef = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    const addedFrom = addedFromRef.current;
-    addedFromRef.current = null;
-    if (addedFrom === null || category.items.length <= addedFrom) return;
-    // The last chip's input: "+ Add" follows the chips in its own <li>, with no input.
+  const addSkillRef = useRef<HTMLButtonElement>(null);
+  // The last chip's input: "+ Add" follows the chips in its own <li>, with no input.
+  const lastChip = () => {
     const inputs = chipsRef.current?.querySelectorAll("input");
-    inputs?.[inputs.length - 1]?.focus();
-  }, [category.items]);
+    return inputs?.[inputs.length - 1];
+  };
 
   return (
     <li className="flex items-start gap-2">
@@ -91,15 +119,19 @@ export function SkillCategoryBlock({
               removeName={`Remove ${skillNames[index]} from ${name}`}
               value={skill.text}
               onChange={(text) => onSkillChange(skill.id, text)}
-              onRemove={() => onRemoveSkill(skill.id)}
+              onRemove={() => {
+                expectFocus("remove", () => addSkillRef.current);
+                onRemoveSkill(skill.id);
+              }}
             />
           ))}
           <li>
             <button
+              ref={addSkillRef}
               type="button"
               aria-label={`Add skill to ${name}`}
               onClick={() => {
-                addedFromRef.current = category.items.length;
+                expectFocus("add", lastChip);
                 onAddSkill();
               }}
               className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2 text-sm text-accent hover:border-subtle"

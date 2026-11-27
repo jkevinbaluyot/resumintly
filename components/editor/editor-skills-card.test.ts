@@ -317,6 +317,76 @@ test("removing a skill keeps focus on the skill that had it, not the one that mo
   await unmount();
 });
 
+test("removing a skill whose remove button had focus moves focus to its category's \"+ Add\"", async () => {
+  const { container, unmount } = await render(createElement(CardRemovingSkills));
+  const remove = container.querySelector('button[aria-label="Remove JavaScript from Languages"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "no button removes JavaScript");
+  remove.focus();
+  await act(async () => remove.click());
+  assert.deepEqual(inputValues(categories(container)[0]), ["Languages", "TypeScript", "Python", "SQL"]);
+  assert.equal(document.activeElement?.getAttribute("aria-label"), "Add skill to Languages");
+  await unmount();
+});
+
+// The card over its own copy of the design's skills, where "Add category" appends an empty category
+// and a category's remove button takes it out, as the store does.
+function CardEditingCategories() {
+  const [skills, setSkills] = useState(skillsEditorFixtures.design);
+  return createElement(SkillsEditorCard, {
+    skills,
+    onToggleVisible: noop,
+    onMoveSection: noop,
+    onLabelChange: noop,
+    onSkillChange: noop,
+    onAddSkill: noop,
+    onRemoveSkill: noop,
+    onAddCategory: () =>
+      setSkills((current) => ({ ...current, items: [...current.items, { id: "skills-added", label: "", items: [] }] })),
+    onRemoveCategory: (id) => setSkills((current) => ({ ...current, items: current.items.filter((category) => category.id !== id) })),
+    onMoveCategory: noop,
+  });
+}
+
+const addCategoryButton = (container: HTMLElement) => {
+  const button = [...container.querySelectorAll("button")].find((candidate) => textOf(candidate) === "Add category");
+  assert.ok(button instanceof window.HTMLButtonElement, "the card has no \"Add category\" button");
+  return button;
+};
+
+test("clicking \"Add category\" focuses the new category's label once it appears", async () => {
+  const { container, unmount } = await render(createElement(CardEditingCategories));
+  const add = addCategoryButton(container);
+  add.focus();
+  await act(async () => add.click());
+  const label = container.querySelector('input[aria-label="Category 4 label"]');
+  assert.ok(label instanceof window.HTMLInputElement, "no label input for the new category");
+  assert.ok(document.activeElement === label, "focus isn't on the new category's label");
+  await unmount();
+});
+
+test("removing a category whose remove button had focus moves focus to \"Add category\"", async () => {
+  const { container, unmount } = await render(createElement(CardEditingCategories));
+  const remove = container.querySelector('button[aria-label="Remove category Frameworks"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "no button removes Frameworks");
+  remove.focus();
+  await act(async () => remove.click());
+  assert.deepEqual(categories(container).map((category) => inputValues(category)[0]), ["Languages", "Tools"]);
+  assert.ok(document.activeElement === addCategoryButton(container), "focus isn't on \"Add category\"");
+  await unmount();
+});
+
+test("removing a category leaves focus on a control that is still there", async () => {
+  const { container, unmount } = await render(createElement(CardEditingCategories));
+  const label = container.querySelector('input[aria-label="Category 1 label"]');
+  assert.ok(label instanceof window.HTMLInputElement, "no label input for Languages");
+  label.focus();
+  const remove = container.querySelector('button[aria-label="Remove category Frameworks"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "no button removes Frameworks");
+  await act(async () => remove.click());
+  assert.ok(document.activeElement === label, "focus left the Languages label");
+  await unmount();
+});
+
 // The card over its own copy of the design's skills, where "+ Add" appends an empty skill, as the store
 // does, and a button outside the card appends "Go" to Languages, as an update from elsewhere would.
 function CardAddingSkills() {
