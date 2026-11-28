@@ -302,6 +302,8 @@ export type SkillsEditorEvents = SectionTitleRowEvents & {
 /** The data the Skills card shows, and what it reports. Its visibility is `skills.visible`. */
 export type SkillsEditorProps = SkillsEditorEvents & {
   skills: Resume["skills"];
+  /** Makes the categories draggable. Without it they render as a plain list. */
+  sortable?: SortableItems;
 };
 
 /** The count shown in the Skills title row: "1 category", "3 categories". */
