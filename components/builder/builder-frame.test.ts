@@ -19,6 +19,8 @@ import {
   type ReferencesEditorEvents,
   type ReferencesSectionData,
   type SectionTitleRowEvents,
+  type SortableListProps,
+  type SortableItems,
 } from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -977,6 +979,127 @@ test('switching to "Available upon request" with a reference open and back reope
   await unmount();
 });
 
+// The References card's rows, by the name their chevron gives them.
+const referenceRowNames = (container: HTMLElement) =>
+  [...referencesCard(container).querySelectorAll('button[aria-label^="Expand "], button[aria-label^="Collapse "]')].map((button) =>
+    button.getAttribute("aria-label")?.replace(/^(Expand|Collapse) /, ""),
+  );
+
+type ReferenceOrderItem = { id: string; name: string; company: string };
+
+// Checks the store, the References rows, the preview ("Show entries") and the autosave all hold `order`.
+const assertReferenceOrder = async (
+  container: HTMLElement,
+  resume: () => { references: { items: ReferenceOrderItem[] } } | null | undefined,
+  order: ReferenceOrderItem[],
+  move: string,
+) => {
+  assert.deepEqual(resume()?.references.items, order, `the store didn't take the ${move}`);
+  assert.deepEqual(
+    referenceRowNames(container),
+    order.map((item) => `${item.name} · ${item.company}`),
+    `the References rows didn't follow the ${move}`,
+  );
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const sections = [...preview.querySelectorAll("section")].filter((section) => textOf(section.querySelector("h2")) === "References");
+  assert.ok(sections.length > 0, "the preview has no References section");
+  for (const section of sections) {
+    const positions = order.map((item) => textOf(section).indexOf(item.name));
+    assert.ok(
+      positions.every((position, index) => position !== -1 && (index === 0 || positions[index - 1] < position)),
+      `the preview didn't follow the ${move}`,
+    );
+  }
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { references: { items: { id: string }[] } } | null;
+  assert.ok(saved, "nothing was saved");
+  assert.deepEqual(
+    saved.references.items.map((item) => item.id),
+    order.map((item) => item.id),
+    `the ${move} wasn't autosaved`,
+  );
+};
+
+// Gives each reference row a box, stacked 40px apart, as jsdom lays nothing out; returns the named row's drag handle.
+const stackReferenceRows = (container: HTMLElement, name: string) => {
+  const rows = [...referencesCard(container).querySelectorAll('button[aria-label^="Drag "]')].map((handle) => handle.closest("li"));
+  assert.ok(rows.length > 1, "the reference rows have no drag handles");
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  return referencesButton(container, `Drag ${name}`);
+};
+
+test("dragging a reference's handle onto the next reference swaps them in the store, the Editor, the preview and the autosave", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, ...rest] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const handle = stackReferenceRows(container, `${first.name} · ${first.company}`);
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 20 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 40 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 60 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 60 }));
+  });
+  await settle();
+
+  await assertReferenceOrder(container, resume, [second, first, ...rest], "drag");
+  await unmount();
+});
+
+test("picking up a reference's handle with Space and moving it down with the arrow keys swaps the references everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, ...rest] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const handle = stackReferenceRows(container, `${first.name} · ${first.company}`);
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  // The header links have a live region of their own, so the drop is looked for in every one.
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(
+    announced.includes(`Dropped reference 1 at position 2 of ${rest.length + 2}.`),
+    `the drop wasn't announced as a reference: ${announced.join(" | ")}`,
+  );
+  await assertReferenceOrder(container, resume, [second, first, ...rest], "keyboard move");
+  await unmount();
+});
+
+test("a reference row's down button and the open form's up button move that reference everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, ...rest] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const name = `${first.name} · ${first.company}`;
+
+  await act(async () => referencesButton(container, `Move ${name} down`).click());
+  await settle();
+  await assertReferenceOrder(container, resume, [second, first, ...rest], "move down");
+
+  await act(async () => referencesButton(container, `Expand ${name}`).click());
+  await settle();
+  await act(async () => referencesButton(container, `Move ${name} up`).click());
+  await settle();
+  await assertReferenceOrder(container, resume, [first, second, ...rest], "move up");
+  await unmount();
+});
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
@@ -1090,8 +1213,9 @@ test("the Editor pane's Education card has the same markup as the Education card
 
 test("the Editor pane's References card and open reference form have the same markup as the ones drawn alone", async () => {
   const ReferencesEditorCard = modules["editor-references-card"].ReferencesEditorCard as FunctionComponent<
-    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode }
+    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode; sortableEntries?: SortableItems }
   >;
+  const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<SortableListProps & { itemName?: string }>;
   const ReferenceEntryForm = modules["editor-reference-form"].ReferenceEntryForm as FunctionComponent<ReferenceEntryProps>;
   // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
   const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
@@ -1100,7 +1224,12 @@ test("the Editor pane's References card and open reference form have the same ma
   assert.ok(references && references.items.length > 0, "the store has no reference entries");
   const noop = () => {};
   const events = { onToggleVisible: noop, onModeChange: noop, onExpand: noop, onMove: noop, onAdd: noop };
-  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), ...events };
+  // The card alone gets the same sortable list, so the binding is the only thing the wired card adds to the rows.
+  const sortableEntries: SortableItems = {
+    List: (props) => createElement(SortableList, { ...props, itemName: "reference" }),
+    onMove: noop,
+  };
+  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), sortableEntries, ...events };
   // Compared with ok, not equal: a failed equal prints both whole cards.
   const sameMarkup = (wired: Element, alone: HTMLElement) => withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
 
