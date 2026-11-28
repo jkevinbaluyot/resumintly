@@ -94,6 +94,29 @@ test("the switch is a button with the switch role, named after the section, on w
   await hidden.unmount();
 });
 
+test("a hidden section's content is dimmed, its title row and fields are not; a shown section and the header are not dimmed", async () => {
+  // The card's content: the section's last child, after the title row.
+  const body = (container: HTMLElement) => {
+    const content = container.querySelector("section > div:last-child");
+    assert.ok(content, "the card has no content");
+    return content;
+  };
+  const hidden = await renderCard({ ...sectionTitleRowFixtures.withoutCount, visible: false });
+  assert.ok(body(hidden.container).classList.contains("opacity-60"), "the hidden section's content isn't dimmed");
+  assert.ok(!titleRow(hidden.container).classList.contains("opacity-60"), "the hidden section's title row is dimmed");
+  const input = hidden.container.querySelector("input");
+  assert.ok(input && !input.disabled && !input.closest("[inert], [aria-disabled]"), "the hidden section's field isn't editable");
+  await hidden.unmount();
+
+  const shown = await renderCard(sectionTitleRowFixtures.withoutCount);
+  assert.ok(!body(shown.container).classList.contains("opacity-60"), "the shown section's content is dimmed");
+  await shown.unmount();
+
+  const header = await render(createElement(SectionCard, { title: "Header", icon: null, fixed: "top" }, createElement("input")));
+  assert.ok(!body(header.container).classList.contains("opacity-60"), "the header's content is dimmed");
+  await header.unmount();
+});
+
 test("the switch calls onToggleVisible with the opposite of the section's visibility", async () => {
   const calls: boolean[] = [];
   const shown = await renderCard(sectionTitleRowFixtures.withoutCount, { onToggleVisible: (next) => calls.push(next) });

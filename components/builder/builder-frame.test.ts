@@ -2296,6 +2296,26 @@ for (const [key, title] of [
   });
 }
 
+test("a hidden Summary's field stays editable and its card content is dimmed", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = editorCard(container, "Summary");
+  const toggle = card.querySelector('[role="switch"][aria-label="Show Summary"]');
+  assert.ok(toggle instanceof window.HTMLElement, 'the Summary card has no "Show Summary" switch');
+  const field = card.querySelector("textarea");
+  assert.ok(field, "the Summary card has no textarea");
+  assert.ok(!field.closest(".opacity-60"), "the shown Summary's field is dimmed");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(field.closest(".opacity-60"), "the hidden Summary's field isn't dimmed");
+  assert.ok(!toggle.closest(".opacity-60"), "the hidden Summary's switch is dimmed");
+  assert.ok(!field.disabled && !field.closest("[inert], [aria-disabled]"), "the hidden Summary's field isn't editable");
+  await typeIntoTextArea(field, "Typed while hidden");
+  await settle();
+  assert.equal(resume()?.summary.text, "Typed while hidden", "typing in the hidden Summary didn't update the store");
+  await unmount();
+});
+
 test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
   const summaryField = (container: HTMLElement) => {
     const editor = container.querySelector('section[aria-label="Editor"]');

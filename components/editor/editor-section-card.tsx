@@ -80,7 +80,8 @@ export function SectionCard({
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-2 rounded-3xl border border-border bg-surface p-4">{children}</div>
+      {/* Dimmed, not disabled: a hidden section stays editable. */}
+      <div className={`flex flex-col gap-2 rounded-3xl border border-border bg-surface p-4${visible === false ? " opacity-60" : ""}`}>{children}</div>
     </section>
   );
 }
