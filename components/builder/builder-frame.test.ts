@@ -2274,6 +2274,26 @@ for (const [key, title] of [
     assert.ok(previewHeadings().includes(title), `the preview didn't show the ${title} section again`);
     await unmount();
   });
+
+  test(`the "Show ${title}" switch is a named, focusable button in the tab order whose state follows the store`, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    const toggle = editorCard(container, title).querySelector('[role="switch"]');
+    assert.ok(toggle instanceof window.HTMLButtonElement, `the ${title} card's switch isn't a native button, so Enter and Space don't operate it`);
+    assert.equal(toggle.getAttribute("aria-label"), `Show ${title}`, `the ${title} switch has the wrong accessible name`);
+    assert.equal(toggle.type, "button", `the ${title} switch isn't type="button"`);
+    assert.ok(!toggle.disabled && toggle.tabIndex >= 0, `the ${title} switch is out of the tab order`);
+    toggle.focus();
+    assert.ok(document.activeElement === toggle, `the ${title} switch can't take focus`);
+
+    // jsdom doesn't turn Enter/Space on a focused button into a click, so click stands in for the key press.
+    await act(async () => toggle.click());
+    assert.equal(toggle.getAttribute("aria-checked"), "false", `the ${title} switch didn't show as off`);
+    assert.equal(resume()?.[key].visible, false, `the ${title} switch didn't change the store`);
+    await act(async () => toggle.click());
+    assert.equal(toggle.getAttribute("aria-checked"), "true", `the ${title} switch didn't show as on again`);
+    assert.ok(document.activeElement === toggle, `toggling ${title} moved focus off its switch`);
+    await unmount();
+  });
 }
 
 test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
