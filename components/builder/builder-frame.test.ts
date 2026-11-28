@@ -1825,6 +1825,34 @@ test("moving an experience entry with its row's buttons reorders it, bullets and
   await unmount();
 });
 
+test("moving the last of three bullets to the top with its buttons reorders it in the store, the form, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, third] = resume()?.experience.items[0]?.bullets ?? [];
+  assert.ok(first && second && third, "Northwind Labs doesn't start with three bullets");
+  await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Move bullet 3 up").click());
+  await settle();
+  await act(async () => experienceButton(container, "Move bullet 2 up").click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [third, first, second], "the store didn't move the last bullet to the top");
+  assert.equal(bulletInputs(container)[0]?.value, third.text, "the form's first bullet isn't the moved one");
+  const preview = textOf(previewExperience(container));
+  assert.ok(preview.indexOf(third.text) !== -1 && preview.indexOf(third.text) < preview.indexOf(first.text), "the preview didn't move the last bullet to the top");
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved bullet 2 to position 1 of 3."), `no status announces the move: ${statuses.join(" | ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { experience: { items: { bullets: { id: string }[] }[] } } | null;
+  assert.deepEqual(
+    saved?.experience.items[0]?.bullets.map((bullet) => bullet.id),
+    [third, first, second].map((bullet) => bullet.id),
+    "the move wasn't autosaved",
+  );
+  await unmount();
+});
+
 test("moving the open experience entry with its form's buttons reorders it and keeps its form open", async () => {
   const { container, resume, unmount } = await renderFrame();
   const [northwind, brightline, ...others] = resume()?.experience.items ?? [];

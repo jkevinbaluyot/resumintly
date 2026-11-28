@@ -70,6 +70,11 @@ export type ResumeState = {
   /** Removes a bullet from an experience entry. Unknown ids do nothing. */
   removeBullet: (itemId: string, bulletId: string) => void;
   /**
+   * Moves the bullet at index `from` to index `to` in the experience entry with the given id. An
+   * unknown entry or invalid or equal indexes do nothing.
+   */
+  moveBullet: (itemId: string, from: number, to: number) => void;
+  /**
    * Resets to the empty resume: deletes the saved resume and its recovery copy, then saves the
    * empty resume right away, so the next load opens it rather than the example.
    */
@@ -158,6 +163,17 @@ function isIndexOf(items: readonly unknown[], index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < items.length;
 }
 
+/** A copy of `items` with the one at index `from` moved to `to`, or undefined when the indexes are invalid or equal. */
+function moved<T>(items: readonly T[], from: number, to: number): T[] | undefined {
+  if (from === to || !isIndexOf(items, from) || !isIndexOf(items, to)) {
+    return undefined;
+  }
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 /**
  * Upgrades the saved resume from its own `schemaVersion` (1 when missing) to the current one.
  * Returns the value unchanged when it has no resume, or undefined when an upgrade fails, so
@@ -217,13 +233,10 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
 
         moveLink: (from, to) =>
           set((state) => {
-            const links = state.resume.header.links;
-            if (from === to || !isIndexOf(links, from) || !isIndexOf(links, to)) {
+            const next = moved(state.resume.header.links, from, to);
+            if (!next) {
               return state;
             }
-            const next = [...links];
-            const [moved] = next.splice(from, 1);
-            next.splice(to, 0, moved);
             return { resume: { ...state.resume, header: { ...state.resume.header, links: next } } };
           }),
 
@@ -285,12 +298,10 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
         moveItem: (section, from, to) =>
           set((state) => {
             const items: SectionItem<typeof section>[] = state.resume[section].items;
-            if (from === to || !isIndexOf(items, from) || !isIndexOf(items, to)) {
+            const next = moved(items, from, to);
+            if (!next) {
               return state;
             }
-            const next = [...items];
-            const [moved] = next.splice(from, 1);
-            next.splice(to, 0, moved);
             return { resume: withItems(state.resume, section, next) };
           }),
 
@@ -353,6 +364,8 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
                 : undefined,
             ),
           ),
+
+        moveBullet: (itemId, from, to) => set((state) => withBullets(state, itemId, (bullets) => moved(bullets, from, to))),
 
         replaceResume: (resume) => {
           set((state) => ({ resume, replacements: state.replacements + 1 }));

@@ -85,6 +85,7 @@ const renderStandaloneCard = (expandedId?: string) => {
         onAdd: noop,
       }),
       createElement("p", { role: "status", className: "sr-only" }),
+      createElement("p", { role: "status", className: "sr-only" }),
     ),
   );
 };
