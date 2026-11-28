@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { GripVertical, X } from "lucide-react";
+import { X } from "lucide-react";
+import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import type { SortableRowBinding } from "@/lib/editor-fixture";
 
@@ -36,23 +37,9 @@ export function ListRow({
   children,
 }: ListRowProps) {
   const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
-  const grip = <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />;
   return (
     <li ref={setNode} style={style} className={`flex items-center gap-2${highlightFocus ? highlightClasses : ""}`}>
-      {handleProps ? (
-        // No chrome of its own, so the grip looks as in a plain list; touch-none keeps a touch drag from scrolling the page.
-        <button
-          {...handleProps}
-          ref={setHandleNode}
-          type="button"
-          aria-label={`Drag ${itemName}`}
-          className="inline-flex shrink-0 cursor-grab touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {grip}
-        </button>
-      ) : (
-        grip
-      )}
+      <DragHandle itemName={itemName} handleProps={handleProps} setHandleNode={setHandleNode} />
       <div className="min-w-0 flex-1">{children}</div>
       {/* The × sits past the row's edge by its own padding, so its icon lines up with the fields above. */}
       <div className="-mr-1 flex shrink-0 items-center gap-0.5">

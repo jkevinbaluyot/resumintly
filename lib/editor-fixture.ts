@@ -49,8 +49,8 @@ export type SortableListProps = {
   renderItem: (id: string, index: number, binding: SortableRowBinding) => ReactNode;
 };
 
-/** A sortable list for the links, and what it reports, injected so editor cards need no drag library. */
-export type SortableLinks = {
+/** A sortable list for a card's rows, and what it reports, injected so editor cards need no drag library. */
+export type SortableItems = {
   List: ComponentType<SortableListProps>;
   onMove: (from: number, to: number) => void;
 };
@@ -61,7 +61,7 @@ export type HeaderEditorProps = HeaderEditorEvents & {
   /** A warning to show under a link's URL input, by link id. It never blocks the edit. */
   linkWarnings?: Partial<Record<string, string>>;
   /** Makes the links draggable. Without it they render as a plain list. */
-  sortableLinks?: SortableLinks;
+  sortableLinks?: SortableItems;
 };
 
 /** Dummy data for the Header editor card's own tests. As in the design. */
