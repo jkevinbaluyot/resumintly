@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { SortableList } from "@/components/builder/builder-sortable-list";
+import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-buttons";
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { experienceRows, type ExperienceEditorField } from "@/lib/editor-fixture";
+import { experienceRows, type ExperienceEditorField, type SortableListProps } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
 import type { ExperienceItem } from "@/lib/resume-schema";
+
+// The sortable list for the entries, so a drag is announced as moving an experience entry.
+const SortableExperienceList = (props: SortableListProps) => <SortableList {...props} itemName="experience entry" />;
 
 /**
  * The Experience card, drawn from the store's experience entries. A row's chevron expands its form,
@@ -17,8 +22,10 @@ import type { ExperienceItem } from "@/lib/resume-schema";
  * it on the store's `replacements`, so when the whole resume is replaced (an import, its undo,
  * "Start blank" or a delete) it starts over with every entry collapsed, even if the new resume
  * reuses the open entry's id. Until the saved resume is read back it renders nothing: the Header
- * card above shows the Editor pane's one loading status. Moving entries and bullets and showing or
- * hiding the section are not wired yet.
+ * card above shows the Editor pane's one loading status. An entry's up and down buttons, on its row
+ * or its open form, move it one place, bullets and all, and dragging its handle drops it where it is
+ * let go; a move made with the buttons is read out by a live region, as dnd-kit reads out a drag.
+ * Moving bullets and showing or hiding the section are not wired yet.
  */
 export function BuilderExperienceEditor() {
   const visible = useResumeStore((state) => state.resume.experience.visible);
@@ -29,9 +36,16 @@ export function BuilderExperienceEditor() {
   const addBullet = useResumeStore((state) => state.addBullet);
   const updateBullet = useResumeStore((state) => state.updateBullet);
   const removeBullet = useResumeStore((state) => state.removeBullet);
+  const moveItem = useResumeStore((state) => state.moveItem);
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
+  const moveEntry = (from: number, to: number) => moveItem("experience", from, to);
+  const { moveStatus, onMove } = useBuilderMoveButtons(
+    "experience entry",
+    items.map((item) => item.id),
+    moveEntry,
+  );
 
   if (!hydrated) {
     return null;
@@ -43,33 +57,39 @@ export function BuilderExperienceEditor() {
   };
 
   return (
-    <ExperienceEditorCard
-      visible={visible}
-      rows={experienceRows(items)}
-      expandedId={expandedId}
-      expandedSlot={
-        expandedItem && (
-          <ExperienceEntryForm
-            item={expandedItem}
-            onFieldChange={(field, value) => changeField(expandedItem.id, field, value)}
-            onBulletChange={(bulletId, text) => updateBullet(expandedItem.id, bulletId, text)}
-            onAddBullet={(afterBulletId) => addBullet(expandedItem.id, afterBulletId)}
-            onRemoveBullet={(bulletId) => removeBullet(expandedItem.id, bulletId)}
-            onMoveBullet={noop}
-            onCollapse={() => setExpandedId(undefined)}
-            onRemove={() => {
-              removeItem("experience", expandedItem.id);
-              setExpandedId(undefined);
-            }}
-            onMove={noop}
-          />
-        )
-      }
-      onToggleVisible={noop}
-      onMoveSection={noop}
-      onExpand={setExpandedId}
-      onMove={noop}
-      onAdd={() => setExpandedId(addItem("experience"))}
-    />
+    <>
+      <ExperienceEditorCard
+        visible={visible}
+        rows={experienceRows(items)}
+        expandedId={expandedId}
+        expandedSlot={
+          expandedItem && (
+            <ExperienceEntryForm
+              item={expandedItem}
+              onFieldChange={(field, value) => changeField(expandedItem.id, field, value)}
+              onBulletChange={(bulletId, text) => updateBullet(expandedItem.id, bulletId, text)}
+              onAddBullet={(afterBulletId) => addBullet(expandedItem.id, afterBulletId)}
+              onRemoveBullet={(bulletId) => removeBullet(expandedItem.id, bulletId)}
+              onMoveBullet={noop}
+              onCollapse={() => setExpandedId(undefined)}
+              onRemove={() => {
+                removeItem("experience", expandedItem.id);
+                setExpandedId(undefined);
+              }}
+              onMove={(direction) => onMove(expandedItem.id, direction)}
+            />
+          )
+        }
+        sortable={{ List: SortableExperienceList, onMove: moveEntry }}
+        onToggleVisible={noop}
+        onMoveSection={noop}
+        onExpand={setExpandedId}
+        onMove={onMove}
+        onAdd={() => setExpandedId(addItem("experience"))}
+      />
+      <p role="status" className="sr-only">
+        {moveStatus}
+      </p>
+    </>
   );
 }
