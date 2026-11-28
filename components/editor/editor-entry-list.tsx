@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EntryListRow } from "@/components/editor/editor-entry-row";
-import { EntryTitleRowSortable } from "@/components/editor/editor-entry-title-row";
+import { OpenEntry } from "@/components/editor/editor-open-entry";
 import type {
   EntryListEvents,
   EntryRow,
@@ -58,6 +58,9 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, sortable, 
   const openEntryRef = useRef<HTMLLIElement>(null);
   const chevronsRef = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const setOpenEntry = useCallback((node: HTMLLIElement | null) => {
+    openEntryRef.current = node;
+  }, []);
 
   useLayoutEffect(() => {
     const previousOpenId = previousOpenIdRef.current;
@@ -77,18 +80,10 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, sortable, 
     const row = rows.find((candidate) => candidate.id === id);
     if (!row) return null;
     if (row.id === openId) {
-      const { setNode, style } = binding ?? {};
       return (
-        <li
-          key={row.id}
-          ref={(node) => {
-            openEntryRef.current = node;
-            setNode?.(node);
-          }}
-          style={style}
-        >
-          <EntryTitleRowSortable value={binding}>{expandedSlot}</EntryTitleRowSortable>
-        </li>
+        <OpenEntry key={row.id} onNode={setOpenEntry} sortable={binding}>
+          {expandedSlot}
+        </OpenEntry>
       );
     }
     return (

@@ -8,7 +8,7 @@ import type { EntryListProps } from "./editor-entry-list.tsx";
 import type { EntryTitleRowProps } from "./editor-entry-title-row.tsx";
 
 const modules = await loadComponents(
-  ["editor-entry-list.tsx", "editor-entry-row.tsx", "editor-entry-title-row.tsx", "editor-drag-handle.tsx", "editor-move-buttons.tsx", "editor-add-button.tsx"].map(
+  ["editor-entry-list.tsx", "editor-entry-row.tsx", "editor-open-entry.tsx", "editor-entry-title-row.tsx", "editor-drag-handle.tsx", "editor-move-buttons.tsx", "editor-add-button.tsx"].map(
     (file) => join(import.meta.dirname, file),
   ),
 );
@@ -354,6 +354,43 @@ test("in a sortable list the expanded row takes its binding, and its title row's
   assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
   assert.ok(handle.classList.contains("touch-none"), `the drag button lets touch scroll: ${handle.className}`);
   assert.equal(unwrapped(row), plainRow, "the expanded row's content changed");
+  await unmount();
+});
+
+test("in a sortable list, re-rendering the expanded row, as a keystroke in its form does, doesn't re-attach its node", async () => {
+  // Each row's setNode is the same function on every render, as dnd-kit's is.
+  const calls: (Element | null)[] = [];
+  const setNodes = new Map<string, (node: HTMLLIElement | null) => void>();
+  const List: FunctionComponent<SortableListProps> = ({ ids, renderItem }) =>
+    createElement(
+      "ul",
+      null,
+      ids.map((id, index) => {
+        if (!setNodes.has(id)) setNodes.set(id, (node) => void (id === "experience-kalye" && calls.push(node)));
+        return createElement(Fragment, { key: id }, renderItem(id, index, { setNode: setNodes.get(id) }));
+      }),
+    );
+  let rerender: () => void = noop;
+  const Wrapper = () => {
+    const [count, setCount] = useState(0);
+    rerender = () => setCount((previous) => previous + 1);
+    return createElement(EntryList, {
+      rows: entryListFixtures.fourRows,
+      addLabel: "Add experience",
+      expandedId: "experience-kalye",
+      expandedSlot: createElement("input", { "aria-label": `typed ${count}` }),
+      onExpand: noop,
+      onMove: noop,
+      onAdd: noop,
+      sortable: { List, onMove: noop },
+    });
+  };
+  const { container, unmount } = await render(createElement(Wrapper));
+  await act(async () => rerender());
+  await act(async () => rerender());
+  assert.ok(container.querySelector('input[aria-label="typed 2"]'), "the list didn't re-render");
+  assert.equal(calls.length, 1, `the expanded row's node was set ${calls.length} times`);
+  assert.ok(calls[0] === container.querySelectorAll("ul > li")[2], "the expanded row's ref is not its row");
   await unmount();
 });
 
