@@ -9,6 +9,7 @@ export function ExperienceEditorCard({
   rows,
   expandedId,
   expandedSlot,
+  sortable,
   onToggleVisible,
   onMoveSection,
   onExpand,
@@ -29,6 +30,7 @@ export function ExperienceEditorCard({
         addLabel="Add experience"
         expandedId={expandedId}
         expandedSlot={expandedSlot}
+        sortable={sortable}
         onExpand={onExpand}
         onMove={onMove}
         onAdd={onAdd}

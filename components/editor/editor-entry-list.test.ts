@@ -1,13 +1,13 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, useState, type FunctionComponent, type ReactNode } from "react";
-import { entryListFixtures } from "../../lib/editor-fixture.ts";
+import { act, createElement, Fragment, useState, type FunctionComponent, type ReactNode } from "react";
+import { entryListFixtures, type SortableListProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 import type { EntryListProps } from "./editor-entry-list.tsx";
 
 const modules = await loadComponents(
-  ["editor-entry-list.tsx", "editor-entry-row.tsx", "editor-move-buttons.tsx", "editor-add-button.tsx"].map((file) =>
+  ["editor-entry-list.tsx", "editor-entry-row.tsx", "editor-drag-handle.tsx", "editor-move-buttons.tsx", "editor-add-button.tsx"].map((file) =>
     join(import.meta.dirname, file),
   ),
 );
@@ -232,4 +232,82 @@ test("removing the open row focuses its own list's add button, not another list'
   assert.ok(document.activeElement === add, "focus isn't on the list's own add button");
   await unmount();
   await other.unmount();
+});
+
+test("a sortable list gets the row ids and its move handler, and hands each row its binding without changing the row", async () => {
+  const slot = createElement("form", { "aria-label": "Brightline form" });
+  const plain = await renderList({ expandedId: "experience-brightline", expandedSlot: slot });
+  const plainRows = [...plain.container.querySelectorAll("li")].map((row) => row.outerHTML);
+  const plainListClass = plain.container.querySelector("ul")?.className;
+  await plain.unmount();
+
+  const received: { ids: readonly string[]; onMove: unknown; listClassName: string }[] = [];
+  const rowRefs: (Element | null)[] = [];
+  const handleRefs: (Element | null)[] = [];
+  const onMove = (from: number, to: number) => void [from, to];
+  // Stands in for the dnd-kit list: it draws its own <ul> and renders every row in it with a binding of its own.
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, renderItem, listClassName }) => {
+    received.push({ ids, onMove: move, listClassName });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) =>
+        createElement(
+          Fragment,
+          { key: id },
+          renderItem(id, index, {
+            setNode: (node) => {
+              rowRefs[index] = node;
+            },
+            style: { transform: `translate3d(0px, ${index}px, 0)` },
+            setHandleNode: (node) => {
+              handleRefs[index] = node;
+            },
+            handleProps: { "aria-roledescription": "sortable" },
+          }),
+        ),
+      ),
+    );
+  };
+  const { container, unmount } = await renderList({
+    expandedId: "experience-brightline",
+    expandedSlot: slot,
+    sortable: { List, onMove },
+  });
+  const last = received.at(-1);
+  assert.deepEqual(last?.ids, entryListFixtures.fourRows.map((row) => row.id));
+  assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");
+  assert.equal(last?.listClassName, plainListClass, "the list doesn't draw its <ul> as the plain list does");
+  assert.equal(container.querySelectorAll("ul").length, 1, "the card wraps the list's <ul> in a list of its own");
+  const rows = [...container.querySelectorAll("ul > li")];
+  assert.equal(rows.length, 4);
+  rows.forEach((row, index) => {
+    const name = entryListFixtures.fourRows[index].name;
+    assert.ok(rowRefs[index] === row, `${name}'s ref is not its row`);
+    assert.equal(row.getAttribute("style"), `transform: translate3d(0px, ${index}px, 0);`);
+    const clone = row.cloneNode(true);
+    assert.ok(clone instanceof window.HTMLLIElement);
+    clone.removeAttribute("style");
+    if (index === 1) {
+      // The expanded entry moves by its own title row's buttons, so it has no drag button.
+      assert.equal(row.querySelector('button[aria-label^="Drag "]'), null, "the expanded entry has a drag button");
+    } else {
+      const handle = row.firstElementChild;
+      assert.ok(handle instanceof window.HTMLButtonElement, `${name}'s grip is not a button`);
+      assert.ok(handleRefs[index] === handle, `${name}'s handle ref is not its drag button`);
+      assert.equal(handle.getAttribute("aria-label"), `Drag ${name}`);
+      const button = clone.firstElementChild;
+      assert.ok(button, `${name} is empty`);
+      button.replaceWith(...button.childNodes);
+      // The ends' disabled buttons aside, the row is the plain list's row.
+      for (const disabled of clone.querySelectorAll("button[disabled]")) disabled.removeAttribute("disabled");
+    }
+    assert.equal(clone.outerHTML, plainRows[index], `${name}'s row changed`);
+  });
+  const moveButton = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  assert.ok(moveButton("Move Northwind Labs · Senior Frontend Engineer up")?.disabled, "the first row can move up");
+  assert.ok(!moveButton("Move Northwind Labs · Senior Frontend Engineer down")?.disabled, "the first row can't move down");
+  assert.ok(moveButton("Move Freelance · Web Developer down")?.disabled, "the last row can move down");
+  assert.ok(!moveButton("Move Freelance · Web Developer up")?.disabled, "the last row can't move up");
+  await unmount();
 });
