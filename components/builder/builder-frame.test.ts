@@ -1100,6 +1100,28 @@ test("a reference row's down button and the open form's up button move that refe
   await unmount();
 });
 
+test('a reordering is kept through "Available upon request" and back to "Show entries"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, ...rest] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const order = [second, first, ...rest];
+  await act(async () => referencesButton(container, `Move ${first.name} · ${first.company} down`).click());
+  await settle();
+
+  await act(async () => referencesButton(container, '"Available upon request"').click());
+  await settle();
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  // The rows, and so the reordering, are only offered in "Show entries".
+  assert.deepEqual(referenceRowNames(container), [], 'the reference rows show in "Available upon request"');
+  assert.deepEqual(resume()?.references.items, order, 'the order changed in "Available upon request"');
+
+  await act(async () => referencesButton(container, "Show entries").click());
+  await settle();
+  assert.equal(resume()?.references.mode, "full", "switching back wasn't stored");
+  await assertReferenceOrder(container, resume, order, "move down");
+  await unmount();
+});
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
