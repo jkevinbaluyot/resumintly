@@ -20,6 +20,10 @@ export type SkillCategoryBlockProps = {
   onRemoveSkill: (skillId: string) => void;
   onRemove: () => void;
   onMove: (direction: MoveDirection) => void;
+  /** Disables the up button, as on the first category. */
+  moveUpDisabled?: boolean;
+  /** Disables the down button, as on the last category. */
+  moveDownDisabled?: boolean;
 };
 
 /**
@@ -71,6 +75,8 @@ export function SkillCategoryBlock({
   onRemoveSkill,
   onRemove,
   onMove,
+  moveUpDisabled,
+  moveDownDisabled,
 }: SkillCategoryBlockProps) {
   const skillNames = uniqueNames(
     category.items.map(({ text }) => text),
@@ -99,7 +105,7 @@ export function SkillCategoryBlock({
           />
           {/* The × sits past the row's edge by its own padding, as in a list row. */}
           <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-            <MoveButtons itemName={name} onMove={onMove} />
+            <MoveButtons itemName={name} onMove={onMove} moveUpDisabled={moveUpDisabled} moveDownDisabled={moveDownDisabled} />
             <button
               type="button"
               aria-label={`Remove category ${name}`}

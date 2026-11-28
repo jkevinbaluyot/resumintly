@@ -2030,6 +2030,36 @@ test("removing a category takes it out of the Skills card and the autosaved resu
   await unmount();
 });
 
+test("a category's up and down buttons move it one place in the Skills card and the store, and the move is announced", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, second, last] = resume()?.skills.items ?? [];
+  assert.ok(first && second && last, "the design has fewer than three categories");
+  const moveButton = (label: string) => {
+    const button = card.querySelector(`button[aria-label="${label}"]`);
+    assert.ok(button instanceof window.HTMLButtonElement, `the Skills card has no "${label}" button`);
+    return button;
+  };
+  assert.ok(moveButton(`Move ${first.label} up`).disabled, "the first category can move up");
+  assert.ok(moveButton(`Move ${last.label} down`).disabled, "the last category can move down");
+
+  await act(async () => moveButton(`Move ${first.label} down`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [second, first, last], "the store didn't move the category down");
+  assert.deepEqual(categoryLabels(card), [second.label, first.label, last.label], "the Skills card didn't move the category down");
+  assert.ok(moveButton(`Move ${second.label} up`).disabled, "the category moved to the top can still move up");
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved category 1 to position 2 of 3."), `no status announces the move: ${statuses.join(" | ")}`);
+
+  await act(async () => moveButton(`Move ${first.label} up`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [first, second, last], "the store didn't move the category back up");
+  assert.deepEqual(categoryLabels(card), [first.label, second.label, last.label], "the Skills card didn't move the category back up");
+  await unmount();
+});
+
 // The text of the preview's skills line for the category labelled `label`, or undefined when there is none.
 const skillsLine = (container: HTMLElement, label: string) => {
   const preview = container.querySelector('section[aria-label="Preview"]');

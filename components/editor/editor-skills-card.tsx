@@ -62,6 +62,8 @@ export function SkillsEditorCard({
                 onRemoveCategory(category.id);
               }}
               onMove={(direction) => onMoveCategory(category.id, direction)}
+              moveUpDisabled={index === 0}
+              moveDownDisabled={index === skills.items.length - 1}
             />
           ))}
         </ul>

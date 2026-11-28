@@ -247,15 +247,26 @@ test("every control calls its handler with its category's id and the skill's id"
     ["section", "up"],
     ["section", "down"],
     ["visible", false],
-    ...skillsEditorFixtures.design.items.flatMap(({ id, items }) => [
-      ["move category", id, "up"],
-      ["move category", id, "down"],
+    // The first category can't move up, nor the last down: their buttons are disabled.
+    ...skillsEditorFixtures.design.items.flatMap(({ id, items }, index, categories) => [
+      ...(index === 0 ? [] : [["move category", id, "up"]]),
+      ...(index === categories.length - 1 ? [] : [["move category", id, "down"]]),
       ["remove category", id],
       ...items.map((skill) => ["remove skill", id, skill.id]),
       ["add skill", id],
     ]),
     ["add category"],
   ]);
+  await unmount();
+});
+
+test("up is disabled on the first category and down on the last; the rest stay enabled", async () => {
+  // The design's three categories, so the middle one shows both buttons enabled.
+  const { container, unmount } = await renderCard();
+  const disabled = [...container.querySelectorAll("li button")]
+    .filter((button) => button instanceof window.HTMLButtonElement && button.disabled)
+    .map((button) => button.getAttribute("aria-label"));
+  assert.deepEqual(disabled, ["Move Languages up", "Move Tools down"]);
   await unmount();
 });
 
