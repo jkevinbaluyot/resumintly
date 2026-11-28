@@ -2090,6 +2090,83 @@ test("picking up a bullet's handle with Space and moving it up moves the bullet,
   await unmount();
 });
 
+// Also stacks the closed experience entry rows 44px apart below the first, over the bullet rows, so a bullet dragged
+// down crosses Brightline Studio's row. The open entry has no drag handle.
+const openNorthwindOverEntryRows = async (container: HTMLElement) => {
+  await openNorthwindWithBulletRows(container);
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "])')];
+  assert.equal(handles.length, 3, "the closed entries don't each have a drag handle");
+  handles.forEach((handle, index) => {
+    const row = handle.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, (index + 1) * 44, 200, 44);
+  });
+};
+
+const entryAnnouncements = () =>
+  [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')]
+    .map((region) => region.textContent ?? "")
+    .filter((text) => text.includes("experience entry"));
+
+test("dragging a bullet's handle across another entry's row moves the bullet and leaves the entries in place", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const entries = resume()?.experience.items ?? [];
+  const [northwind, brightline] = entries;
+  const [first, second, third] = northwind?.bullets ?? [];
+  assert.ok(northwind && brightline && first && second && third, "Northwind Labs doesn't start above Brightline Studio with three bullets");
+  await openNorthwindOverEntryRows(container);
+  const handle = experienceButton(container, "Drag bullet 1");
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 22 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 66 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 110 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 110 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [second, third, first], "the store didn't move the bullet to the bottom");
+  assert.deepEqual(resume()?.experience.items.map((item) => item.id), entries.map((item) => item.id), "the bullet drag moved an entry");
+  assert.ok(experienceShowsAbove(container, northwind, brightline), "the preview moved Northwind Labs below Brightline Studio");
+  assert.deepEqual(entryAnnouncements(), [], "an experience entry drag was announced");
+  // Also runs out dnd-kit's 50ms timer that stops blocking clicks after a drag, so later tests can click.
+  await wait(AUTOSAVE_DELAY_MS);
+  await unmount();
+});
+
+test("picking up a bullet's handle with Space and moving it down moves the bullet and leaves the entries in place", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const entries = resume()?.experience.items ?? [];
+  const [northwind, brightline] = entries;
+  const [first, second, third] = northwind?.bullets ?? [];
+  assert.ok(northwind && brightline && first && second && third, "Northwind Labs doesn't start above Brightline Studio with three bullets");
+  await openNorthwindOverEntryRows(container);
+  const handle = experienceButton(container, "Drag bullet 1");
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [second, third, first], "the store didn't move the bullet to the bottom");
+  assert.deepEqual(resume()?.experience.items.map((item) => item.id), entries.map((item) => item.id), "the bullet drag moved an entry");
+  assert.ok(experienceShowsAbove(container, northwind, brightline), "the preview moved Northwind Labs below Brightline Studio");
+  assert.deepEqual(entryAnnouncements(), [], "an experience entry drag was announced");
+  await unmount();
+});
+
 test('clicking "Add bullet" adds an empty bullet to the open entry, and typing in it shows it in the preview', async () => {
   const { container, resume, unmount } = await renderFrame();
   const [northwind] = resume()?.experience.items ?? [];
