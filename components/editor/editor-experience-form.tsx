@@ -1,13 +1,19 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { DatesField } from "@/components/editor/editor-dates-field";
 import { EditorInput } from "@/components/editor/editor-input";
 import { EntryTitleRow } from "@/components/editor/editor-entry-title-row";
 import { ListRow } from "@/components/editor/editor-list-row";
+import { useFocusAfterChange } from "@/components/editor/editor-skill-category";
 import { TextField } from "@/components/editor/editor-text-field";
 import type { ExperienceEntryProps } from "@/lib/editor-fixture";
 
-/** An expanded experience entry, in its entry list's row: its title row, its fields and its bullets. */
+/**
+ * An expanded experience entry, in its entry list's row: its title row, its fields and its bullets.
+ *
+ * Enter in a bullet asks for a new bullet below it, and "+ Add bullet" for one at the end; either
+ * focuses the new bullet once it appears (see `useFocusAfterChange`).
+ */
 export function ExperienceEntryForm({
   item,
   onFieldChange,
@@ -21,6 +27,9 @@ export function ExperienceEntryForm({
 }: ExperienceEntryProps) {
   const bulletsHeadingId = useId();
   const title = item.company.trim() || item.title.trim();
+  const expectFocus = useFocusAfterChange(item.bullets);
+  const bulletsRef = useRef<HTMLUListElement>(null);
+  const bulletInput = (index: number) => bulletsRef.current?.querySelectorAll("input")[index];
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4">
       <EntryTitleRow heading={title} name={title} onMove={onMove} onCollapse={onCollapse} onRemove={onRemove} />
@@ -34,7 +43,7 @@ export function ExperienceEntryForm({
         </p>
         <div className="flex flex-col gap-2">
           {item.bullets.length > 0 && (
-            <ul className="flex flex-col gap-1">
+            <ul ref={bulletsRef} className="flex flex-col gap-1">
               {item.bullets.map((bullet, index) => (
                 <ListRow
                   key={bullet.id}
@@ -50,12 +59,25 @@ export function ExperienceEntryForm({
                     aria-label={`Bullet ${index + 1}`}
                     value={bullet.text}
                     onChange={(event) => onBulletChange(bullet.id, event.target.value)}
+                    onKeyDown={(event) => {
+                      // Enter that ends an IME composition only confirms the text.
+                      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                      event.preventDefault();
+                      expectFocus("add", () => bulletInput(index + 1));
+                      onAddBullet(bullet.id);
+                    }}
                   />
                 </ListRow>
               ))}
             </ul>
           )}
-          <AddButton label="Add bullet" onClick={onAddBullet} />
+          <AddButton
+            label="Add bullet"
+            onClick={() => {
+              expectFocus("add", () => bulletInput(item.bullets.length));
+              onAddBullet();
+            }}
+          />
         </div>
       </div>
     </div>

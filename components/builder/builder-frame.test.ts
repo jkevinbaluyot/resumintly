@@ -9,10 +9,16 @@ import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
   educationRows,
+  experienceEditorFixture,
+  experienceEntryFixtures,
   referenceRows,
+  type EntryListEvents,
+  type EntrySectionData,
+  type ExperienceEntryProps,
   type ReferenceEntryProps,
   type ReferencesEditorEvents,
   type ReferencesSectionData,
+  type SectionTitleRowEvents,
 } from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -993,32 +999,36 @@ test("the Editor pane's Summary card has the same markup as the Summary card dra
   await unmount();
 });
 
-// The Editor pane's Education card.
-const educationCard = (container: HTMLElement) => {
+// The Editor pane's card titled `title`.
+const editorCard = (container: HTMLElement, title: string) => {
   const card = [...container.querySelectorAll('section[aria-label="Editor"] section')].find(
-    (section) => textOf(section.querySelector("h2")) === "Education",
+    (section) => textOf(section.querySelector("h2")) === title,
   );
-  assert.ok(card, "the Editor pane has no Education card");
+  assert.ok(card, `the Editor pane has no ${title} card`);
   return card;
 };
 
-// The Education card's button named `name`, by its aria-label or its text.
-const educationButton = (container: HTMLElement, name: string) => {
-  const button = [...educationCard(container).querySelectorAll<HTMLButtonElement>("button")].find(
+// The button named `name`, by its aria-label or its text, in the Editor pane's card titled `title`.
+const cardButton = (container: HTMLElement, title: string, name: string) => {
+  const button = [...editorCard(container, title).querySelectorAll<HTMLButtonElement>("button")].find(
     (candidate) => (candidate.getAttribute("aria-label") ?? textOf(candidate)) === name,
   );
-  assert.ok(button, `the Education card has no "${name}" button`);
+  assert.ok(button, `the ${title} card has no "${name}" button`);
   return button;
 };
 
-// The Education card's input tied to the label with this exact text; the Header card has a Location too.
-const educationInput = (container: HTMLElement, name: string) => {
-  const label = [...educationCard(container).querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
-  assert.ok(label, `the Education card has no "${name}" label`);
+// The input tied to the label with this exact text in the card titled `title`; the Header card has a Location too.
+const cardInput = (container: HTMLElement, title: string, name: string) => {
+  const label = [...editorCard(container, title).querySelectorAll("label")].find((candidate) => textOf(candidate) === name);
+  assert.ok(label, `the ${title} card has no "${name}" label`);
   const input = label.control;
   assert.ok(input instanceof window.HTMLInputElement, `the "${name}" label isn't tied to an input`);
   return input;
 };
+
+const educationCard = (container: HTMLElement) => editorCard(container, "Education");
+const educationButton = (container: HTMLElement, name: string) => cardButton(container, "Education", name);
+const educationInput = (container: HTMLElement, name: string) => cardInput(container, "Education", name);
 
 test("the Editor pane's Education card has the same markup as the Education card drawn alone with the stored entries, collapsed and expanded", async () => {
   type EducationItem = ResumeState["resume"]["education"]["items"][number];
@@ -1227,6 +1237,310 @@ test('removing an open education entry drops it from the store, the list and the
   assert.ok(textOf(educationCard(container)).includes("0 entries"), 'the card doesn\'t count "0 entries"');
   assert.ok(document.activeElement === educationButton(container, "Add education"), 'focus isn\'t on "Add education"');
   assert.ok(!previewHeadings().some((heading) => /education/i.test(heading)), "the preview still has an Education section");
+  await unmount();
+});
+
+const experienceCard = (container: HTMLElement) => editorCard(container, "Experience");
+const experienceButton = (container: HTMLElement, name: string) => cardButton(container, "Experience", name);
+const experienceInput = (container: HTMLElement, name: string) => cardInput(container, "Experience", name);
+// The open experience entry's bullet inputs, in order.
+const bulletInputs = (container: HTMLElement) => [
+  ...experienceCard(container).querySelectorAll<HTMLInputElement>('input[aria-label^="Bullet "]'),
+];
+// The preview's Experience section, so text the References section shares can't match.
+const previewExperience = (container: HTMLElement) => {
+  const section = [...container.querySelectorAll('section[aria-label="Preview"] section')].find(
+    (candidate) => textOf(candidate.querySelector("h2")) === "Experience",
+  );
+  assert.ok(section, "the preview has no Experience section");
+  return section;
+};
+
+// Whether a card in the Editor pane has the markup of the same card drawn alone in `alone`. useId hands
+// each root its own ids, so the ids and the attributes pointing at them are left out. Compared with
+// ok, not equal: a failed equal prints both whole cards.
+const sameCardMarkup = (wired: Element, alone: HTMLElement) => {
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  return withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
+};
+
+test("the Editor pane's Experience card and open Northwind Labs form have the same markup as the design's dummy-data card and form", async () => {
+  const ExperienceEditorCard = modules["editor-experience-card"].ExperienceEditorCard as FunctionComponent<
+    EntrySectionData & SectionTitleRowEvents & EntryListEvents & { expandedId?: string; expandedSlot?: ReactNode }
+  >;
+  const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
+  const noop = () => {};
+  const events = { onToggleVisible: noop, onMoveSection: noop, onExpand: noop, onMove: noop, onAdd: noop };
+  const { container, unmount } = await renderFrame();
+
+  const collapsed = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events }));
+  assert.ok(sameCardMarkup(experienceCard(container), collapsed.container), "the collapsed Experience card differs from the design's");
+  await collapsed.unmount();
+
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+  const item = experienceEntryFixtures.threeBullets;
+  const form = createElement(ExperienceEntryForm, {
+    item,
+    onFieldChange: noop,
+    onBulletChange: noop,
+    onAddBullet: noop,
+    onRemoveBullet: noop,
+    onMoveBullet: noop,
+    onCollapse: noop,
+    onRemove: noop,
+    onMove: noop,
+  });
+  const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
+  assert.ok(
+    sameCardMarkup(experienceCard(container), expanded.container),
+    "the Experience card with the Northwind Labs form open differs from the design's",
+  );
+  await expanded.unmount();
+  await unmount();
+});
+
+test('clicking "Add experience" adds an entry with one empty bullet and opens its form, with focus in Company', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume()?.experience.items ?? [];
+  assert.ok(before.length === 4, "the store doesn't start with four experience entries");
+  assert.ok(textOf(experienceCard(container)).includes("4 entries"), 'the card doesn\'t count "4 entries"');
+  const preview = previewText(container);
+
+  await act(async () => experienceButton(container, "Add experience").click());
+  await settle();
+
+  const items = resume()?.experience.items ?? [];
+  assert.equal(items.length, before.length + 1, "no experience entry was added to the store");
+  const added = items.at(-1);
+  assert.ok(added && !before.some((item) => item.id === added.id), "the added entry has no new id");
+  assert.deepEqual(
+    { ...added, id: "", bullets: added.bullets.map((bullet) => bullet.text) },
+    { id: "", company: "", title: "", location: "", dates: "", bullets: [""] },
+  );
+  assert.deepEqual(
+    [...experienceCard(container).querySelectorAll("h3")].map((heading) => textOf(heading)),
+    ["Untitled entry"],
+  );
+  assert.equal(experienceButton(container, "Collapse untitled entry").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(
+    ["Company", "Job title", "Location", "Dates"].map((label) => experienceInput(container, label).value),
+    ["", "", "", ""],
+  );
+  assert.deepEqual(
+    bulletInputs(container).map((input) => input.value),
+    [""],
+  );
+  assert.ok(document.activeElement === experienceInput(container, "Company"), "focus isn't in the new entry's Company field");
+  assert.ok(textOf(experienceCard(container)).includes("5 entries"), 'the card doesn\'t count "5 entries"');
+  assert.equal(previewText(container), preview, "the blank entry changed the preview");
+  await unmount();
+});
+
+test("editing an open experience entry's fields changes that entry in the store, the preview and its collapsed row", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  const edits = { company: "Acme Corp", title: "Staff Engineer", location: "Cebu City", dates: "Jan 2023 – Present" };
+  await typeInto(experienceInput(container, "Company"), edits.company);
+  await typeInto(experienceInput(container, "Job title"), edits.title);
+  await typeInto(experienceInput(container, "Location"), edits.location);
+  await typeInto(experienceInput(container, "Dates"), edits.dates);
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [{ ...northwind, ...edits }, ...others]);
+  const preview = previewText(container);
+  for (const value of Object.values(edits)) {
+    assert.ok(preview.includes(value), `the preview doesn't show "${value}"`);
+  }
+  // The title, not the company: a reference in the preview works at Northwind Labs too.
+  assert.ok(!preview.includes(northwind.title), "the preview still shows the old job title");
+
+  await act(async () => experienceButton(container, "Collapse Acme Corp").click());
+  await settle();
+  const chevron = experienceButton(container, "Expand Acme Corp · Staff Engineer");
+  assert.ok(document.activeElement === chevron, "focus isn't on the edited row's chevron");
+  const card = textOf(experienceCard(container));
+  assert.ok(card.includes(edits.dates), "the collapsed row doesn't show the new dates");
+  assert.ok(!card.includes(northwind.company), "the collapsed row still shows the old company");
+  await unmount();
+});
+
+test('removing an open experience entry drops it from the store, the list and the preview, and moves focus to "Add experience"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Remove Northwind Labs").click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, others);
+  assert.deepEqual(
+    [...experienceCard(container).querySelectorAll('button[aria-label^="Expand "]')].map((button) => button.getAttribute("aria-label")),
+    ["Expand Brightline Studio · Software Engineer", "Expand Kalye Digital · Junior Web Developer", "Expand Freelance · Web Developer"],
+  );
+  assert.equal(experienceCard(container).querySelectorAll("h3").length, 0, "an experience form is still open");
+  assert.ok(textOf(experienceCard(container)).includes("3 entries"), 'the card doesn\'t count "3 entries"');
+  assert.ok(document.activeElement === experienceButton(container, "Add experience"), 'focus isn\'t on "Add experience"');
+  // The title, not the company: a reference in the preview works at Northwind Labs too.
+  assert.ok(!previewText(container).includes(northwind.title), "the preview still shows the removed entry");
+  await unmount();
+});
+
+test('clicking "Add bullet" adds an empty bullet to the open entry, and typing in it shows it in the preview', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const texts = northwind.bullets.map((bullet) => bullet.text);
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Add bullet").click());
+  await settle();
+
+  assert.deepEqual(
+    resume()?.experience.items[0]?.bullets.map((bullet) => bullet.text),
+    [...texts, ""],
+  );
+  const inputs = bulletInputs(container);
+  assert.deepEqual(
+    inputs.map((input) => input.value),
+    [...texts, ""],
+  );
+  const added = inputs.at(-1);
+  assert.ok(added, "no bullet input was added");
+  await typeInto(added, "Ran the on-call rotation");
+  await settle();
+  assert.equal(resume()?.experience.items[0]?.bullets.at(-1)?.text, "Ran the on-call rotation");
+  assert.ok(previewText(container).includes("Ran the on-call rotation"), "the preview doesn't show the new bullet");
+  await unmount();
+});
+
+test('clicking "Add bullet" focuses the bullet it appends', async () => {
+  const { container, unmount } = await renderFrame();
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Add bullet").click());
+  await settle();
+
+  const inputs = bulletInputs(container);
+  assert.equal(inputs.length, 4, "no bullet input was appended");
+  assert.ok(document.activeElement === inputs[3], "focus isn't on the appended bullet");
+  await unmount();
+});
+
+test("pressing Enter in a bullet adds an empty bullet below it and focuses it", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const [first, second, third] = northwind.bullets;
+  assert.ok(first && second && third, "the first entry doesn't have three bullets");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  const firstInput = bulletInputs(container)[0];
+  assert.ok(firstInput, "there is no first bullet input");
+  firstInput.focus();
+  await act(async () => {
+    firstInput.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  await settle();
+
+  const bullets = resume()?.experience.items[0]?.bullets ?? [];
+  assert.deepEqual(
+    bullets.map((bullet) => bullet.text),
+    [first.text, "", second.text, third.text],
+  );
+  assert.ok(![first, second, third].some((bullet) => bullet.id === bullets[1]?.id), "the added bullet has no new id");
+  const inputs = bulletInputs(container);
+  assert.deepEqual(
+    inputs.map((input) => input.value),
+    [first.text, "", second.text, third.text],
+  );
+  assert.ok(document.activeElement === inputs[1], "focus isn't on the bullet added below bullet 1");
+  await unmount();
+});
+
+test("editing and removing a bullet of the open entry changes it in the store and the form", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const [first, second, third] = northwind.bullets;
+  assert.ok(first && second && third, "the first entry doesn't have three bullets");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  const secondInput = bulletInputs(container)[1];
+  assert.ok(secondInput, "there is no second bullet input");
+  await typeInto(secondInput, "Halved the bundle size");
+  await settle();
+  const edited = { ...second, text: "Halved the bundle size" };
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [first, edited, third]);
+  assert.ok(previewText(container).includes(edited.text), "the preview doesn't show the edited bullet");
+
+  await act(async () => experienceButton(container, "Remove bullet 1").click());
+  await settle();
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [edited, third]);
+  assert.deepEqual(
+    bulletInputs(container).map((input) => input.value),
+    [edited.text, third.text],
+  );
+  await unmount();
+});
+
+test("removing a bullet of the open entry drops it from the preview and keeps the others", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  const [first, , third] = northwind.bullets;
+  assert.ok(first && third, "the first entry doesn't have three bullets");
+  const previewBullets = () => [...previewExperience(container).querySelectorAll("li")].map((item) => textOf(item));
+  assert.ok(previewBullets().includes(first.text), "the preview doesn't show the first bullet before its removal");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Remove bullet 1").click());
+  await settle();
+
+  const bullets = previewBullets();
+  assert.ok(!bullets.includes(first.text), "the preview still shows the removed bullet");
+  assert.ok(bullets.includes("Cut dashboard load time by 38% through code-splitting and image optimisation"), "the preview lost the second bullet");
+  assert.ok(bullets.includes(third.text), "the preview lost the third bullet");
+  await unmount();
+});
+
+test("a bullet typed with Markdown shows bold, italic and a safe link in the preview's Experience section", async () => {
+  const { container, unmount } = await renderFrame();
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+
+  const [firstInput, secondInput] = bulletInputs(container);
+  assert.ok(firstInput && secondInput, "the open entry doesn't have two bullet inputs");
+  await typeInto(firstInput, "**Led** a *team* and [site](https://a.com)");
+  await typeInto(secondInput, "Shipped [x](javascript:alert(1))");
+  await settle();
+
+  const section = previewExperience(container);
+  assert.ok(
+    [...section.querySelectorAll("li strong")].some((node) => textOf(node) === "Led"),
+    'the preview doesn\'t show "Led" in bold',
+  );
+  assert.ok(
+    [...section.querySelectorAll("li em")].some((node) => textOf(node) === "team"),
+    'the preview doesn\'t show "team" in italics',
+  );
+  const links = [...section.querySelectorAll<HTMLAnchorElement>("li a")];
+  assert.deepEqual(
+    links.map((link) => [link.getAttribute("href"), textOf(link)]),
+    [["https://a.com", "site"]],
+  );
+  assert.ok(!textOf(section).includes("**"), "the preview shows the literal **");
   await unmount();
 });
 
@@ -2691,6 +3005,27 @@ test("importing a resume that reuses the open reference's id collapses the Refer
   assert.equal(referencesCard(container).querySelectorAll("h3").length, 0, "a reference form is still open after the import");
   assert.ok(referencesButton(container, "Expand Grace Hopper · Northwind Labs"), "the imported row isn't drawn");
   assert.ok(focused !== referencesButton(container, "Add reference"), 'the import moved focus to "Add reference"');
+  await unmount();
+});
+
+test("importing a resume that reuses the open experience entry's id collapses the Experience card", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind] = resume()?.experience.items ?? [];
+  assert.ok(northwind, "the store has no experience entries");
+  await act(async () => experienceButton(container, "Expand Northwind Labs · Senior Frontend Engineer").click());
+  await settle();
+  assert.ok(experienceCard(container).querySelector("h3"), "the experience form didn't open");
+  const imported = createExampleResume();
+  const [first] = imported.experience.items;
+  assert.ok(first && first.id === northwind.id, "the imported entry doesn't reuse the open entry's id");
+  first.company = "Acme Corp";
+
+  await chooseFile(container, new File([JSON.stringify(imported)], "resume.json"));
+  await clickReplaceImport();
+
+  assert.equal(resume()?.experience.items[0]?.company, "Acme Corp", "the import didn't replace the entry");
+  assert.equal(experienceCard(container).querySelectorAll("h3").length, 0, "an experience form is still open after the import");
+  assert.ok(experienceButton(container, "Expand Acme Corp · Senior Frontend Engineer"), "the imported row isn't drawn");
   await unmount();
 });
 

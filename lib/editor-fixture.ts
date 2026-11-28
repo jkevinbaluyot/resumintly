@@ -257,7 +257,8 @@ export type ExperienceEditorField = Exclude<keyof ExperienceItem, "id" | "bullet
 export type ExperienceEntryEvents = {
   onFieldChange: (field: ExperienceEditorField, value: string) => void;
   onBulletChange: (bulletId: string, text: string) => void;
-  onAddBullet: () => void;
+  /** Adds a bullet right after `afterBulletId`, or at the end when none is given. */
+  onAddBullet: (afterBulletId?: string) => void;
   onRemoveBullet: (bulletId: string) => void;
   onMoveBullet: (bulletId: string, direction: MoveDirection) => void;
   onCollapse: () => void;

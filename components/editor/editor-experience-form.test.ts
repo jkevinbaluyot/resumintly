@@ -227,6 +227,74 @@ test("removing a bullet keeps focus on the bullet that had it, not the one that 
   await unmount();
 });
 
+// Presses `key` in `target`, as a keydown that bubbles.
+const pressKey = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
+  act(async () => {
+    target.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  });
+
+test("Enter in a bullet calls onAddBullet with that bullet's id, but not while composing", async () => {
+  const calls: unknown[][] = [];
+  const { container, unmount } = await renderForm({ onAddBullet: (afterBulletId) => calls.push([afterBulletId]) });
+  const second = experienceEntryFixtures.threeBullets.bullets[1].id;
+  const input = bulletInputs(container)[1];
+  await pressKey(input, "Enter", { isComposing: true });
+  assert.deepEqual(calls, []);
+  await pressKey(input, "a");
+  assert.deepEqual(calls, []);
+  await pressKey(input, "Enter");
+  assert.deepEqual(calls, [[second]]);
+  await unmount();
+});
+
+// The form over its own copy of the design's entry, where adding a bullet puts an empty one after
+// the given bullet, or at the end.
+let addedBulletIds = 0;
+function FormAddingBullets() {
+  const [item, setItem] = useState(experienceEntryFixtures.threeBullets);
+  return createElement(ExperienceEntryForm, {
+    item,
+    onFieldChange: noop,
+    onBulletChange: noop,
+    onAddBullet: (afterBulletId) =>
+      setItem((current) => {
+        const bullets = [...current.bullets];
+        const index = bullets.findIndex((bullet) => bullet.id === afterBulletId);
+        bullets.splice(index === -1 ? bullets.length : index + 1, 0, { id: `added-${++addedBulletIds}`, text: "" });
+        return { ...current, bullets };
+      }),
+    onRemoveBullet: noop,
+    onMoveBullet: noop,
+    onCollapse: noop,
+    onRemove: noop,
+    onMove: noop,
+  });
+}
+
+test("Enter in a bullet focuses the empty bullet the parent inserts below it", async () => {
+  const { container, unmount } = await render(createElement(FormAddingBullets));
+  const second = bulletInputs(container)[1];
+  second.focus();
+  await pressKey(second, "Enter");
+  const inputs = bulletInputs(container);
+  assert.deepEqual(
+    inputs.map((input) => input.value),
+    [...experienceEntryFixtures.threeBullets.bullets.map(({ text }) => text)].toSpliced(2, 0, ""),
+  );
+  assert.ok(document.activeElement === inputs[2], "focus isn't on the bullet inserted below bullet 2");
+  await unmount();
+});
+
+test('"Add bullet" focuses the empty bullet the parent appends', async () => {
+  const { container, unmount } = await render(createElement(FormAddingBullets));
+  await click(container, "Add bullet");
+  const inputs = bulletInputs(container);
+  assert.equal(inputs.length, 4);
+  assert.equal(inputs[3].value, "");
+  assert.ok(document.activeElement === inputs[3], "focus isn't on the appended bullet");
+  await unmount();
+});
+
 test("the title row's up, down, collapse and remove buttons are named after the entry", async () => {
   const { container, unmount } = await renderForm();
   const row = container.querySelector("h3")?.parentElement;

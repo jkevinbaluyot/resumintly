@@ -1,7 +1,7 @@
 import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 import { createEmptyResume, createId, isSafeLinkUrl, migrateResume } from "./resume-schema.ts";
-import type { Header, HeaderLink, ReferencesMode, Resume, Settings, Skill } from "./resume-schema.ts";
+import type { Bullet, Header, HeaderLink, ReferencesMode, Resume, Settings, Skill } from "./resume-schema.ts";
 import {
   PersistedResumeSchema,
   RESUME_STORAGE_KEY,
@@ -60,6 +60,16 @@ export type ResumeState = {
   /** Removes a skill from a skill category. Unknown ids do nothing. */
   removeSkill: (categoryId: string, skillId: string) => void;
   /**
+   * Adds a blank bullet to the experience entry with the given id, right after the bullet
+   * `afterBulletId` when it is in that entry, else at the end, and returns its id. An unknown entry
+   * does nothing and returns undefined.
+   */
+  addBullet: (itemId: string, afterBulletId?: string) => string | undefined;
+  /** Sets the text of a bullet in an experience entry. Unknown ids do nothing. */
+  updateBullet: (itemId: string, bulletId: string, text: string) => void;
+  /** Removes a bullet from an experience entry. Unknown ids do nothing. */
+  removeBullet: (itemId: string, bulletId: string) => void;
+  /**
    * Resets to the empty resume: deletes the saved resume and its recovery copy, then saves the
    * empty resume right away, so the next load opens it rather than the example.
    */
@@ -84,7 +94,8 @@ export type ResumeStoreOptions = {
 
 const BLANK_ITEMS: { [S in ListSectionKey]: (id: string) => SectionItem<S> } = {
   education: (id) => ({ id, school: "", location: "", degree: "", dates: "" }),
-  experience: (id) => ({ id, company: "", title: "", location: "", dates: "", bullets: [] }),
+  // One empty bullet to type into, with its own id on every add.
+  experience: (id) => ({ id, company: "", title: "", location: "", dates: "", bullets: [{ id: createId(), text: "" }] }),
   skills: (id) => ({ id, label: "", items: [] }),
   references: (id) => ({ id, name: "", title: "", company: "", email: "", phone: "" }),
 };
@@ -116,6 +127,29 @@ function withSkills(
       state.resume,
       "skills",
       state.resume.skills.items.map((item) => (item.id === categoryId ? { ...item, items: skills } : item)),
+    ),
+  };
+}
+
+/**
+ * The state with the bullets of experience entry `itemId` replaced by `change(bullets)`, or `state`
+ * itself when there is no such entry or `change` returns undefined (nothing to change).
+ */
+function withBullets(
+  state: { resume: Resume },
+  itemId: string,
+  change: (bullets: Bullet[]) => Bullet[] | undefined,
+): { resume: Resume } {
+  const entry = state.resume.experience.items.find((item) => item.id === itemId);
+  const bullets = entry && change(entry.bullets);
+  if (!bullets) {
+    return state;
+  }
+  return {
+    resume: withItems(
+      state.resume,
+      "experience",
+      state.resume.experience.items.map((item) => (item.id === itemId ? { ...item, bullets } : item)),
     ),
   };
 }
@@ -285,6 +319,38 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) =>
             withSkills(state, categoryId, (skills) =>
               skills.some((skill) => skill.id === skillId) ? skills.filter((skill) => skill.id !== skillId) : undefined,
+            ),
+          ),
+
+        addBullet: (itemId, afterBulletId) => {
+          // Set only when the entry exists, so an unknown one returns no id.
+          let id: string | undefined;
+          set((state) =>
+            withBullets(state, itemId, (bullets) => {
+              id = createId();
+              const after = bullets.findIndex((bullet) => bullet.id === afterBulletId);
+              const at = after === -1 ? bullets.length : after + 1;
+              return [...bullets.slice(0, at), { id, text: "" }, ...bullets.slice(at)];
+            }),
+          );
+          return id;
+        },
+
+        updateBullet: (itemId, bulletId, text) =>
+          set((state) =>
+            withBullets(state, itemId, (bullets) =>
+              bullets.some((bullet) => bullet.id === bulletId)
+                ? bullets.map((bullet) => (bullet.id === bulletId ? { ...bullet, text } : bullet))
+                : undefined,
+            ),
+          ),
+
+        removeBullet: (itemId, bulletId) =>
+          set((state) =>
+            withBullets(state, itemId, (bullets) =>
+              bullets.some((bullet) => bullet.id === bulletId)
+                ? bullets.filter((bullet) => bullet.id !== bulletId)
+                : undefined,
             ),
           ),
 
