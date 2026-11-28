@@ -2030,7 +2030,7 @@ test("removing a category takes it out of the Skills card and the autosaved resu
   await unmount();
 });
 
-test("a category's up and down buttons move it one place in the Skills card and the store, and the move is announced", async () => {
+test("a category's up and down buttons move it one place in the Skills card, the store, the preview and the autosaved resume, and the move is announced", async () => {
   const { container, resume, unmount } = await renderFrame();
   const card = skillsCard(container);
   const [first, second, last] = resume()?.skills.items ?? [];
@@ -2051,12 +2051,18 @@ test("a category's up and down buttons move it one place in the Skills card and 
   assert.ok(moveButton(`Move ${second.label} up`).disabled, "the category moved to the top can still move up");
   const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
   assert.ok(statuses.includes("Moved category 1 to position 2 of 3."), `no status announces the move: ${statuses.join(" | ")}`);
+  const previewLabels = () => skillsLines(container).map((line) => line.split(":")[0]);
+  assert.deepEqual(previewLabels(), [second.label, first.label, last.label], "the preview didn't move the category down");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { id: string }[] } } | null;
+  assert.deepEqual(saved?.skills.items.map((category) => category.id), [second.id, first.id, last.id], "the move wasn't autosaved");
 
   await act(async () => moveButton(`Move ${first.label} up`).click());
   await settle();
 
   assert.deepEqual(resume()?.skills.items, [first, second, last], "the store didn't move the category back up");
   assert.deepEqual(categoryLabels(card), [first.label, second.label, last.label], "the Skills card didn't move the category back up");
+  assert.deepEqual(previewLabels(), [first.label, second.label, last.label], "the preview didn't move the category back up");
   await unmount();
 });
 
