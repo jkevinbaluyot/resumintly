@@ -12,6 +12,8 @@ import type { ExperienceItem } from "@/lib/resume-schema";
 
 // The sortable list for the entries, so a drag is announced as moving an experience entry.
 const SortableExperienceList = (props: SortableListProps) => <SortableList {...props} itemName="experience entry" />;
+// The open entry's sortable bullets, so a drag is announced as moving a bullet.
+const SortableBulletList = (props: SortableListProps) => <SortableList {...props} itemName="bullet" />;
 
 /**
  * The Experience card, drawn from the store's experience entries. A row's chevron expands its form,
@@ -27,7 +29,8 @@ const SortableExperienceList = (props: SortableListProps) => <SortableList {...p
  * let go; a move made with the buttons is read out by a live region, as dnd-kit reads out a drag.
  * Its show/hide switch updates the store, so the preview and the autosave follow. The open
  * entry's bullets move one place with their up and down buttons, read out by a second live
- * region. Dragging bullets is not wired yet.
+ * region, or drop where they are let go when dragged by their handle, in a sortable list of
+ * their own inside the entry's row.
  */
 export function BuilderExperienceEditor() {
   const visible = useResumeStore((state) => state.resume.experience.visible);
@@ -50,10 +53,13 @@ export function BuilderExperienceEditor() {
     items.map((item) => item.id),
     moveEntry,
   );
+  const moveOpenBullet = (from: number, to: number) => {
+    if (expandedItem) moveBullet(expandedItem.id, from, to);
+  };
   const bulletMove = useBuilderMoveButtons(
     "bullet",
     expandedItem?.bullets.map((bullet) => bullet.id) ?? [],
-    (from, to) => expandedItem && moveBullet(expandedItem.id, from, to),
+    moveOpenBullet,
   );
 
   if (!hydrated) {
@@ -88,6 +94,7 @@ export function BuilderExperienceEditor() {
               onMove={(direction) => onMove(expandedItem.id, direction)}
               moveUpDisabled={expandedItem === items[0]}
               moveDownDisabled={expandedItem === items.at(-1)}
+              sortableBullets={{ List: SortableBulletList, onMove: moveOpenBullet }}
             />
           )
         }

@@ -274,6 +274,8 @@ export type ExperienceEntryProps = ExperienceEntryEvents & {
   moveUpDisabled?: boolean;
   /** Disables the title row's down button, as on the last entry. */
   moveDownDisabled?: boolean;
+  /** Makes the bullets draggable. Without it they render as a plain list. */
+  sortableBullets?: SortableItems;
 };
 
 const [northwind] = exampleResume.experience.items;

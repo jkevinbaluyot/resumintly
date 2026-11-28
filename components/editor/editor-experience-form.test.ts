@@ -2,8 +2,8 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, useState, type FunctionComponent } from "react";
-import { experienceEntryFixtures, type ExperienceEntryProps } from "../../lib/editor-fixture.ts";
+import { act, createElement, Fragment, useState, type FunctionComponent } from "react";
+import { experienceEntryFixtures, type ExperienceEntryProps, type SortableListProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 const modules = await loadComponents(
@@ -343,5 +343,105 @@ test("the title row's buttons call onMove, onCollapse and onRemove", async () =>
   await click(container, "Collapse Northwind Labs");
   await click(container, "Remove Northwind Labs");
   assert.deepEqual(calls, [["move", "up"], ["move", "down"], ["collapse"], ["remove"]]);
+  await unmount();
+});
+
+test("a sortable list gets the bullet ids and its move handler, and hands each row its binding without changing the row", async () => {
+  const plain = await renderForm();
+  const plainRows = [...plain.container.querySelectorAll("li")].map((row) => row.outerHTML);
+  const plainListClass = plain.container.querySelector("ul")?.className;
+  await plain.unmount();
+
+  const received: { ids: readonly string[]; onMove: unknown; listClassName: string }[] = [];
+  const rowRefs: (Element | null)[] = [];
+  const handleRefs: (Element | null)[] = [];
+  const onMove = (from: number, to: number) => void [from, to];
+  // Stands in for the dnd-kit list: it draws its own <ul> and renders every row in it with a binding of its own.
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, renderItem, listClassName }) => {
+    received.push({ ids, onMove: move, listClassName });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) =>
+        createElement(
+          Fragment,
+          { key: id },
+          renderItem(id, index, {
+            setNode: (node) => {
+              rowRefs[index] = node;
+            },
+            style: { transform: `translate3d(0px, ${index}px, 0)` },
+            setHandleNode: (node) => {
+              handleRefs[index] = node;
+            },
+            handleProps: { "aria-roledescription": "sortable" },
+          }),
+        ),
+      ),
+    );
+  };
+  const { container, unmount } = await renderForm({ sortableBullets: { List, onMove } });
+  const last = received.at(-1);
+  assert.deepEqual(
+    last?.ids,
+    experienceEntryFixtures.threeBullets.bullets.map((bullet) => bullet.id),
+  );
+  assert.ok(last?.onMove === onMove, "the list didn't get the form's move handler");
+  assert.equal(last?.listClassName, plainListClass, "the list doesn't draw its <ul> as the plain list does");
+  assert.equal(container.querySelectorAll("ul").length, 1, "the form wraps the list's <ul> in a list of its own");
+  const rows = [...container.querySelectorAll("ul > li")];
+  assert.equal(rows.length, 3);
+  rows.forEach((row, index) => {
+    const bullet = `bullet ${index + 1}`;
+    assert.ok(rowRefs[index] === row, `${bullet}'s ref is not its row`);
+    assert.equal(row.getAttribute("style"), `transform: translate3d(0px, ${index}px, 0);`);
+    const handle = row.firstElementChild;
+    assert.ok(handle instanceof window.HTMLButtonElement, `${bullet}'s grip is not a button`);
+    assert.ok(handleRefs[index] === handle, `${bullet}'s handle ref is not its drag button`);
+    assert.equal(handle.getAttribute("aria-label"), `Drag ${bullet}`);
+    assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+    // Unwrapped, without its transform and the ends' disabled buttons, the row is the plain list's row.
+    const clone = row.cloneNode(true);
+    assert.ok(clone instanceof window.HTMLLIElement);
+    clone.removeAttribute("style");
+    const button = clone.firstElementChild;
+    assert.ok(button, `${bullet} is empty`);
+    button.replaceWith(...button.childNodes);
+    for (const disabled of clone.querySelectorAll("button[disabled]")) disabled.removeAttribute("disabled");
+    assert.equal(clone.outerHTML, plainRows[index], `${bullet}'s content changed`);
+  });
+  const moveButton = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  assert.ok(moveButton("Move bullet 1 up")?.disabled, "the first bullet can move up");
+  assert.ok(!moveButton("Move bullet 1 down")?.disabled, "the first bullet can't move down");
+  assert.ok(moveButton("Move bullet 3 down")?.disabled, "the last bullet can move down");
+  assert.ok(!moveButton("Move bullet 3 up")?.disabled, "the last bullet can't move up");
+  await unmount();
+});
+
+test("Enter and \"Add bullet\" focus the new bullet in a sortable list too", async () => {
+  const { threeBullets } = experienceEntryFixtures;
+  // Draws its rows without a drag library, as the plain list does.
+  const List: FunctionComponent<SortableListProps> = ({ ids, renderItem, listClassName }) =>
+    createElement("ul", { className: listClassName }, ids.map((id, index) => createElement(Fragment, { key: id }, renderItem(id, index, {}))));
+  const Parent = () => {
+    const [item, setItem] = useState(threeBullets);
+    return createElement(ExperienceEntryForm, {
+      item,
+      sortableBullets: { List, onMove: noop },
+      onFieldChange: noop,
+      onBulletChange: noop,
+      onAddBullet: () => setItem({ ...item, bullets: [...item.bullets, { id: "new", text: "" }] }),
+      onRemoveBullet: noop,
+      onMoveBullet: noop,
+      onCollapse: noop,
+      onRemove: noop,
+      onMove: noop,
+    });
+  };
+  const { container, unmount } = await render(createElement(Parent));
+  await click(container, "Add bullet");
+  const inputs = bulletInputs(container);
+  assert.equal(inputs.length, 4);
+  assert.ok(document.activeElement === inputs[3], "focus isn't on the new bullet");
   await unmount();
 });

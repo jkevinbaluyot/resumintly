@@ -1665,6 +1665,7 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
     onMove: noop,
     // The first entry, so its up button is disabled as in the wired form.
     moveUpDisabled: true,
+    sortableBullets: { List: (props: object) => createElement(SortableList, { ...props, itemName: "bullet" }), onMove: noop },
   });
   const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
   assert.ok(
@@ -2013,6 +2014,79 @@ test("picking up an experience entry's handle with Space and moving it down swap
   // The links' and the education entries' sortable lists have live regions of their own.
   const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
   assert.ok(announced.includes("Dropped experience entry 1 at position 2 of 4."), `the drop wasn't announced as an experience entry: ${announced.join(" | ")}`);
+  await unmount();
+});
+
+// Opens Northwind Labs and gives each of its bullet rows a box, stacked 44px apart, as jsdom lays nothing out.
+const openNorthwindWithBulletRows = async (container: HTMLElement) => {
+  await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
+  await settle();
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag bullet "]')];
+  assert.equal(handles.length, 3, "the bullets don't each have a drag handle");
+  handles.forEach((handle, index) => {
+    const row = handle.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 44, 200, 44);
+  });
+};
+
+test("dragging the last of three bullets' handle to the top moves it there in the store, the form, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, third] = resume()?.experience.items[0]?.bullets ?? [];
+  assert.ok(first && second && third, "Northwind Labs doesn't start with three bullets");
+  await openNorthwindWithBulletRows(container);
+  const handle = experienceButton(container, "Drag bullet 3");
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 110 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 66 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 22 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 22 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [third, first, second], "the store didn't move the last bullet to the top");
+  assert.equal(bulletInputs(container)[0]?.value, third.text, "the form's first bullet isn't the dragged one");
+  const preview = textOf(previewExperience(container));
+  assert.ok(preview.indexOf(third.text) !== -1 && preview.indexOf(third.text) < preview.indexOf(first.text), "the preview didn't move the bullet to the top");
+  // Also runs out dnd-kit's 50ms timer that stops blocking clicks after a drag, so later tests can click.
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { experience: { items: { bullets: { id: string }[] }[] } } | null;
+  assert.deepEqual(
+    saved?.experience.items[0]?.bullets.map((bullet) => bullet.id),
+    [third, first, second].map((bullet) => bullet.id),
+    "the drag wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("picking up a bullet's handle with Space and moving it up moves the bullet, announced as a bullet", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, third] = resume()?.experience.items[0]?.bullets ?? [];
+  assert.ok(first && second && third, "Northwind Labs doesn't start with three bullets");
+  await openNorthwindWithBulletRows(container);
+  const handle = experienceButton(container, "Drag bullet 3");
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowUp");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items[0]?.bullets, [first, third, second], "the store didn't move the bullet up");
+  // The links', the education and the experience entries' sortable lists have live regions of their own.
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes("Dropped bullet 3 at position 2 of 3."), `the drop wasn't announced as a bullet: ${announced.join(" | ")}`);
   await unmount();
 });
 
