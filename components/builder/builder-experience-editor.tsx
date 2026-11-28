@@ -25,7 +25,8 @@ const SortableExperienceList = (props: SortableListProps) => <SortableList {...p
  * card above shows the Editor pane's one loading status. An entry's up and down buttons, on its row
  * or its open form, move it one place, bullets and all, and dragging its handle drops it where it is
  * let go; a move made with the buttons is read out by a live region, as dnd-kit reads out a drag.
- * Moving bullets and showing or hiding the section are not wired yet.
+ * Its show/hide switch updates the store, so the preview and the autosave follow. Moving bullets
+ * is not wired yet.
  */
 export function BuilderExperienceEditor() {
   const visible = useResumeStore((state) => state.resume.experience.visible);
@@ -37,6 +38,7 @@ export function BuilderExperienceEditor() {
   const updateBullet = useResumeStore((state) => state.updateBullet);
   const removeBullet = useResumeStore((state) => state.removeBullet);
   const moveItem = useResumeStore((state) => state.moveItem);
+  const setSectionVisible = useResumeStore((state) => state.setSectionVisible);
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
@@ -83,7 +85,7 @@ export function BuilderExperienceEditor() {
           )
         }
         sortable={{ List: SortableExperienceList, onMove: moveEntry }}
-        onToggleVisible={noop}
+        onToggleVisible={(next) => setSectionVisible("experience", next)}
         onMoveSection={noop}
         onExpand={setExpandedId}
         onMove={onMove}

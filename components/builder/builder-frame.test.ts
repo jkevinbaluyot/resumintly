@@ -2244,6 +2244,38 @@ test("emptying the Summary field, or leaving only spaces in it, hides the Summar
   await unmount();
 });
 
+for (const [key, title] of [
+  ["summary", "Summary"],
+  ["education", "Education"],
+  ["experience", "Experience"],
+  ["skills", "Skills"],
+  ["references", "References"],
+] as const) {
+  test(`switching ${title} off hides it in the preview and autosaves it, and switching it on shows it again`, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    const preview = container.querySelector('section[aria-label="Preview"]');
+    assert.ok(preview, "the frame has no Preview pane");
+    const previewHeadings = () => [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+    assert.ok(previewHeadings().includes(title), `the preview didn't show the example's ${title} section`);
+    const toggle = editorCard(container, title).querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.ok(toggle instanceof window.HTMLElement, `the ${title} card has no "Show ${title}" switch`);
+
+    await act(async () => toggle.click());
+    await settle();
+    assert.ok(!previewHeadings().includes(title), `the preview still showed the hidden ${title} section`);
+    assert.equal(resume()?.[key].visible, false, `switching ${title} off didn't change the store`);
+    await wait(AUTOSAVE_DELAY_MS);
+    const saved = ResumeSchema.safeParse(savedResume());
+    assert.ok(saved.success, "nothing valid was saved");
+    assert.equal(saved.data[key].visible, false, `hiding ${title} wasn't autosaved`);
+
+    await act(async () => toggle.click());
+    await settle();
+    assert.ok(previewHeadings().includes(title), `the preview didn't show the ${title} section again`);
+    await unmount();
+  });
+}
+
 test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
   const summaryField = (container: HTMLElement) => {
     const editor = container.querySelector('section[aria-label="Editor"]');
