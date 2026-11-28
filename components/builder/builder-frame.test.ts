@@ -1100,6 +1100,22 @@ test("a reference row's down button and the open form's up button move that refe
   await unmount();
 });
 
+test("moving a reference with its button is announced in a live region", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const [first, second] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const count = resume()?.references.items.length ?? 0;
+
+  await act(async () => referencesButton(container, `Move ${first.name} · ${first.company} down`).click());
+  await settle();
+
+  const statuses = [...editor.querySelectorAll('[role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes(`Moved reference 1 to position 2 of ${count}.`), `no status in the Editor pane announces the move: ${statuses.join(" | ")}`);
+  await unmount();
+});
+
 test('a reordering is kept through "Available upon request" and back to "Show entries"', async () => {
   const { container, resume, unmount } = await renderFrame();
   const [first, second, ...rest] = resume()?.references.items ?? [];
