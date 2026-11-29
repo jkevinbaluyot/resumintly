@@ -6,8 +6,11 @@ import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { EditorInput } from "@/components/editor/editor-input";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { SkillChip } from "@/components/editor/editor-skill-chip";
-import type { MoveDirection, SkillsEditorProps, SortableRowBinding } from "@/lib/editor-fixture";
+import type { MoveDirection, SkillsEditorProps, SortableItems, SortableRowBinding } from "@/lib/editor-fixture";
 import { uniqueNames } from "@/lib/unique-names";
+
+// The chips' <ul>, drawn by the block or, when the skills are sortable, by the sortable list. Chips that don't fit wrap onto the next line.
+const chipsListClass = "flex flex-wrap gap-1.5";
 
 export type SkillCategoryBlockProps = {
   category: SkillsEditorProps["skills"]["items"][number];
@@ -27,6 +30,8 @@ export type SkillCategoryBlockProps = {
   moveDownDisabled?: boolean;
   /** Set by a sortable list: the block's node and drag transform, and props that turn the grip into a drag button. */
   sortable?: SortableRowBinding;
+  /** Makes the skills draggable within the category. Without it they render as a plain list. */
+  sortableSkills?: SortableItems;
 };
 
 /**
@@ -81,6 +86,7 @@ export function SkillCategoryBlock({
   moveUpDisabled,
   moveDownDisabled,
   sortable,
+  sortableSkills,
 }: SkillCategoryBlockProps) {
   const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
   const skillNames = uniqueNames(
@@ -88,13 +94,52 @@ export function SkillCategoryBlock({
     "skill",
   );
   const expectFocus = useFocusAfterChange(category.items);
-  const chipsRef = useRef<HTMLUListElement>(null);
+  // On the chips' wrapper, not their <ul>: a sortable list draws its own <ul>.
+  const chipsRef = useRef<HTMLDivElement>(null);
   const addSkillRef = useRef<HTMLButtonElement>(null);
   // The last chip's input: "+ Add" follows the chips in its own <li>, with no input.
   const lastChip = () => {
-    const inputs = chipsRef.current?.querySelectorAll("input");
+    const inputs = chipsRef.current?.querySelectorAll<HTMLInputElement>(":scope > ul input");
     return inputs?.[inputs.length - 1];
   };
+  // A skill's chip; a sortable list passes the binding that lets it drag.
+  const renderChip = (id: string, index: number, binding?: SortableRowBinding) => {
+    const skill = category.items.find((candidate) => candidate.id === id);
+    if (!skill) return null;
+    return (
+      <SkillChip
+        key={skill.id}
+        inputName={`${name} skill ${index + 1}`}
+        removeName={`Remove ${skillNames[index]} from ${name}`}
+        dragName={`Drag ${skillNames[index]} in ${name}`}
+        value={skill.text}
+        onChange={(text) => onSkillChange(skill.id, text)}
+        onRemove={() => {
+          expectFocus("remove", () => addSkillRef.current);
+          onRemoveSkill(skill.id);
+        }}
+        sortable={binding}
+      />
+    );
+  };
+  // "+ Add" follows the chips in the same <ul>, but doesn't sort with them.
+  const addChip = (
+    <li>
+      <button
+        ref={addSkillRef}
+        type="button"
+        aria-label={`Add skill to ${name}`}
+        onClick={() => {
+          expectFocus("add", lastChip);
+          onAddSkill();
+        }}
+        className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2 text-sm text-accent hover:border-subtle"
+      >
+        <Plus aria-hidden="true" className="size-3" />
+        Add
+      </button>
+    </li>
+  );
 
   return (
     <li ref={setNode} style={style} className="flex items-start gap-2">
@@ -106,7 +151,7 @@ export function SkillCategoryBlock({
       ) : (
         <GripVertical aria-hidden="true" className="mt-2.5 size-4 shrink-0 text-subtle" />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div ref={chipsRef} className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-center gap-2">
           <EditorInput
             type="text"
@@ -127,37 +172,21 @@ export function SkillCategoryBlock({
             </button>
           </div>
         </div>
-        {/* Chips that don't fit wrap onto the next line. */}
-        <ul ref={chipsRef} className="flex flex-wrap gap-1.5">
-          {category.items.map((skill, index) => (
-            <SkillChip
-              key={skill.id}
-              inputName={`${name} skill ${index + 1}`}
-              removeName={`Remove ${skillNames[index]} from ${name}`}
-              value={skill.text}
-              onChange={(text) => onSkillChange(skill.id, text)}
-              onRemove={() => {
-                expectFocus("remove", () => addSkillRef.current);
-                onRemoveSkill(skill.id);
-              }}
-            />
-          ))}
-          <li>
-            <button
-              ref={addSkillRef}
-              type="button"
-              aria-label={`Add skill to ${name}`}
-              onClick={() => {
-                expectFocus("add", lastChip);
-                onAddSkill();
-              }}
-              className="inline-flex h-6.5 items-center gap-0.5 rounded-full border border-dashed border-subtle/40 px-2 text-sm text-accent hover:border-subtle"
-            >
-              <Plus aria-hidden="true" className="size-3" />
-              Add
-            </button>
-          </li>
-        </ul>
+        {sortableSkills ? (
+          <sortableSkills.List
+            ids={category.items.map((skill) => skill.id)}
+            listClassName={chipsListClass}
+            onMove={sortableSkills.onMove}
+            renderItem={renderChip}
+          >
+            {addChip}
+          </sortableSkills.List>
+        ) : (
+          <ul className={chipsListClass}>
+            {category.items.map((skill, index) => renderChip(skill.id, index))}
+            {addChip}
+          </ul>
+        )}
       </div>
     </li>
   );

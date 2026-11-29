@@ -49,6 +49,8 @@ export type SortableListProps = {
   /** A row dropped at a new position, by index. */
   onMove: (from: number, to: number) => void;
   renderItem: (id: string, index: number, binding: SortableRowBinding) => ReactNode;
+  /** Drawn after the rows, inside the <ul>, and not sortable: a category's "+ Add" chip. */
+  children?: ReactNode;
 };
 
 /** A sortable list for a card's rows, and what it reports, injected so editor cards need no drag library. */
@@ -308,6 +310,8 @@ export type SkillsEditorProps = SkillsEditorEvents & {
   skills: Resume["skills"];
   /** Makes the categories draggable. Without it they render as a plain list. */
   sortable?: SortableItems;
+  /** Makes each category's skills draggable within it; a move names the category by id. Without it they render as a plain list. */
+  sortableSkills?: { List: SortableItems["List"]; onMove: (categoryId: string, from: number, to: number) => void };
 };
 
 /** The count shown in the Skills title row: "1 category", "3 categories". */

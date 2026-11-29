@@ -7,7 +7,7 @@ import { closeDom, loadComponents, render } from "../test-dom.ts";
 
 const modules = await loadComponents(["builder-sortable-list", "builder-sortable-row"].map((name) => join(import.meta.dirname, `${name}.tsx`)));
 const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<
-  SortableListProps & { itemName?: string; dropIndicator?: boolean }
+  SortableListProps & { itemName?: string; dropIndicator?: boolean; wrap?: boolean }
 >;
 
 after(closeDom);
@@ -365,4 +365,45 @@ test("without the drop line, the rows make room for the dragged row and none is 
   assert.match(container.querySelectorAll("li")[1].style.transform, /translate/, "the row under the dragged one didn't make room");
   assert.equal(container.querySelectorAll("li")[0].style.background, "", "the dragged row got a background without the drop line");
   await press(handle, "Escape");
+});
+
+const ROW_WIDTH = 60;
+
+test("with wrap on, rows laid out side by side make room sideways for the dragged row, and a move reports its indexes", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await render(
+    createElement(SortableList, {
+      ids: ["a", "b", "c"],
+      onMove: (from, to) => moves.push([from, to]),
+      renderItem: renderRow,
+      listClassName: LIST_CLASS,
+      wrap: true,
+    }),
+  );
+  // Side by side, as chips on one line.
+  container.querySelectorAll("li").forEach((row, index) => {
+    row.getBoundingClientRect = () => new window.DOMRect(index * ROW_WIDTH, 0, ROW_WIDTH, ROW_HEIGHT);
+  });
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowRight");
+
+  assert.match(container.querySelectorAll("li")[1].style.transform, /^translate3d\(-60px, 0px/, "the second row didn't move left");
+  await press(handle, "Space");
+  assert.deepEqual(moves, [[0, 1]]);
+});
+
+test("what the list is given as children follows the rows inside its <ul>", async () => {
+  const { container } = await render(
+    createElement(
+      SortableList,
+      { ids: ["a", "b"], onMove: () => {}, renderItem: renderRow, listClassName: LIST_CLASS },
+      createElement("li", { "data-id": "trailing" }),
+    ),
+  );
+  const items = [...(container.querySelector("ul")?.children ?? [])].map((item) => item.getAttribute("data-id"));
+  assert.deepEqual(items, ["a", "b", "trailing"]);
 });
