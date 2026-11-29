@@ -533,6 +533,28 @@ test("moving a link with its button is announced in a live region", async () => 
   await unmount();
 });
 
+// A live region reads out only a change to its text: the same move twice must still change it.
+test("the same link move made twice with the buttons changes the status text both times", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const moveFirstDown = async () => {
+    const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+    assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+    await act(async () => down.click());
+    await settle();
+    return [...editor.querySelectorAll('[role="status"]')].map((region) => region.textContent ?? "");
+  };
+  const first = await moveFirstDown();
+  const second = await moveFirstDown();
+  assert.notDeepEqual(second, first, "the second move left every status unchanged");
+  assert.ok(
+    second.some((status) => status.trim() === first.find((text) => text.startsWith("Moved link"))),
+    `the second move isn't announced as the same move: ${second.join(" | ")}`,
+  );
+  await unmount();
+});
+
 test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
