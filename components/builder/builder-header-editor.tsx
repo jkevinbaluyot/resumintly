@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { SortableList } from "@/components/builder/builder-sortable-list";
+import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-buttons";
 import { HeaderEditorCard } from "@/components/editor/editor-header-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 import type { SortableListProps } from "@/lib/editor-fixture";
 import { LINK_UNSAVABLE, linkUrlWarning } from "@/lib/link-warning";
-import { moveAnnouncement } from "@/lib/sortable-announcements";
 
 // Shown while the saved resume is read back, so an edit can't be lost to it.
 const placeholder = <div role="status" aria-busy="true" aria-label="Loading resume editor" />;
@@ -34,8 +34,11 @@ export function BuilderHeaderEditor() {
   const hydrated = useResumeStoreHydrated();
   // The text typed into a link's URL input that the store refused, by link id.
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
-  // What the live region last said about a move made with the up and down buttons.
-  const [moveStatus, setMoveStatus] = useState("");
+  const { moveStatus, onMove: onMoveLink } = useBuilderMoveButtons(
+    "link",
+    header.links.map((link) => link.id),
+    moveLink,
+  );
 
   if (!hydrated) {
     return placeholder;
@@ -65,13 +68,7 @@ export function BuilderHeaderEditor() {
           setDraft(id, undefined);
           removeLink(id);
         }}
-        onMoveLink={(id, direction) => {
-          const from = header.links.findIndex((link) => link.id === id);
-          const to = direction === "up" ? from - 1 : from + 1;
-          if (from === -1 || to < 0 || to >= header.links.length) return;
-          moveLink(from, to);
-          setMoveStatus(moveAnnouncement("link", from, to, header.links.length));
-        }}
+        onMoveLink={onMoveLink}
         sortableLinks={{ List: SortableLinkList, onMove: (from, to) => moveLink(from, to) }}
       />
       <p role="status" className="sr-only">

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
-import { experienceEditorFixture } from "../../lib/editor-fixture.ts";
+import { experienceEditorFixture, type SortableListProps } from "../../lib/editor-fixture.ts";
 import type { EntrySectionEditorProps } from "./editor-entry-list.tsx";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
@@ -88,5 +88,19 @@ test("a row's buttons and the add button call their handlers with the row's id",
     ["move", "experience-freelance", "down"],
     ["add"],
   ]);
+  await unmount();
+});
+
+test("a sortable list draws the rows, with the card's ids and move handler", async () => {
+  const received: Pick<SortableListProps, "ids" | "onMove">[] = [];
+  const onMove = (from: number, to: number) => void [from, to];
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove: move, listClassName, renderItem }) => {
+    received.push({ ids, onMove: move });
+    return createElement("ul", { className: listClassName }, ids.map((id, index) => renderItem(id, index, {})));
+  };
+  const { container, unmount } = await renderCard({ sortable: { List, onMove } });
+  assert.deepEqual(received.at(-1)?.ids, experienceEditorFixture.rows.map((row) => row.id));
+  assert.ok(received.at(-1)?.onMove === onMove, "the list didn't get the card's move handler");
+  assert.equal(container.querySelectorAll("li").length, experienceEditorFixture.rows.length);
   await unmount();
 });

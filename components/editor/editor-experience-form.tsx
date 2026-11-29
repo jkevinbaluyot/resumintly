@@ -24,6 +24,8 @@ export function ExperienceEntryForm({
   onCollapse,
   onRemove,
   onMove,
+  moveUpDisabled,
+  moveDownDisabled,
 }: ExperienceEntryProps) {
   const bulletsHeadingId = useId();
   const title = item.company.trim() || item.title.trim();
@@ -32,7 +34,15 @@ export function ExperienceEntryForm({
   const bulletInput = (index: number) => bulletsRef.current?.querySelectorAll("input")[index];
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4">
-      <EntryTitleRow heading={title} name={title} onMove={onMove} onCollapse={onCollapse} onRemove={onRemove} />
+      <EntryTitleRow
+        heading={title}
+        name={title}
+        onMove={onMove}
+        moveUpDisabled={moveUpDisabled}
+        moveDownDisabled={moveDownDisabled}
+        onCollapse={onCollapse}
+        onRemove={onRemove}
+      />
       <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
       <TextField label="Job title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
       <TextField label="Location" value={item.location} onChange={(value) => onFieldChange("location", value)} />

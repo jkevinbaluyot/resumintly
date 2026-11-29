@@ -2,7 +2,7 @@ import { after, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent, type ReactNode } from "react";
+import { act, createElement, Fragment, type FunctionComponent, type ReactNode } from "react";
 import { experienceEditorFixture, type ExperienceEntryProps } from "../../lib/editor-fixture.ts";
 import { exampleResume } from "../../lib/example-resume.ts";
 import type { EntrySectionEditorProps } from "../editor/editor-entry-list.tsx";
@@ -10,10 +10,12 @@ import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 
 const editorDir = join(import.meta.dirname, "..", "editor");
 
-// The container, the store provider it reads from, and the editor cards and forms it renders.
+// The container, the store provider it reads from, the sortable list and move hook it uses, and the
+// editor cards and forms it renders.
 const modules = await loadComponents([
   join(import.meta.dirname, "builder-experience-editor.tsx"),
   join(import.meta.dirname, "..", "resume-store-provider.tsx"),
+  ...["builder-sortable-list", "builder-sortable-row", "use-builder-move-buttons"].map((name) => join(import.meta.dirname, `${name}.tsx`)),
   ...readdirSync(editorDir)
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(editorDir, file)),
@@ -22,6 +24,7 @@ const BuilderExperienceEditor = modules["builder-experience-editor"].BuilderExpe
 const ExperienceEditorCard = modules["editor-experience-card"].ExperienceEditorCard as FunctionComponent<EntrySectionEditorProps>;
 const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
 
+const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
 const ResumeStoreProvider = modules["resume-store-provider"].ResumeStoreProvider as FunctionComponent<{
   children: ReactNode;
 }>;
@@ -50,32 +53,39 @@ const chevronStates = (container: HTMLElement) =>
 // The markup with its generated ids (`useId`, which differ between renders) blanked out.
 const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby)="[^"]*"/g, ' $1=""');
 
-// The Experience card rendered on its own, with the given entry's form expanded if any.
+// The Experience card rendered on its own, sortable as the container's is and followed by its empty
+// move status, with the given entry's form expanded if any.
 const renderStandaloneCard = (expandedId?: string) => {
   const item = exampleResume.experience.items.find((candidate) => candidate.id === expandedId);
   return render(
-    createElement(ExperienceEditorCard, {
-      ...experienceEditorFixture,
-      expandedId,
-      expandedSlot:
-        item &&
-        createElement(ExperienceEntryForm, {
-          item,
-          onFieldChange: noop,
-          onBulletChange: noop,
-          onAddBullet: noop,
-          onRemoveBullet: noop,
-          onMoveBullet: noop,
-          onCollapse: noop,
-          onRemove: noop,
-          onMove: noop,
-        }),
-      onToggleVisible: noop,
-      onMoveSection: noop,
-      onExpand: noop,
-      onMove: noop,
-      onAdd: noop,
-    }),
+    createElement(
+      Fragment,
+      null,
+      createElement(ExperienceEditorCard, {
+        ...experienceEditorFixture,
+        expandedId,
+        expandedSlot:
+          item &&
+          createElement(ExperienceEntryForm, {
+            item,
+            onFieldChange: noop,
+            onBulletChange: noop,
+            onAddBullet: noop,
+            onRemoveBullet: noop,
+            onMoveBullet: noop,
+            onCollapse: noop,
+            onRemove: noop,
+            onMove: noop,
+          }),
+        sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "experience entry" }), onMove: noop },
+        onToggleVisible: noop,
+        onMoveSection: noop,
+        onExpand: noop,
+        onMove: noop,
+        onAdd: noop,
+      }),
+      createElement("p", { role: "status", className: "sr-only" }),
+    ),
   );
 };
 

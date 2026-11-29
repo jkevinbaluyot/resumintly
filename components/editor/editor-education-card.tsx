@@ -9,6 +9,7 @@ export function EducationEditorCard({
   rows,
   expandedId,
   expandedSlot,
+  sortable,
   onToggleVisible,
   onMoveSection,
   onExpand,
@@ -29,6 +30,7 @@ export function EducationEditorCard({
         addLabel="Add education"
         expandedId={expandedId}
         expandedSlot={expandedSlot}
+        sortable={sortable}
         onExpand={onExpand}
         onMove={onMove}
         onAdd={onAdd}

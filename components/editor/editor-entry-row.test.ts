@@ -6,7 +6,7 @@ import { entryListFixtures, type EntryRow } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
 import type { EntryListRowProps } from "./editor-entry-row.tsx";
 
-const modules = await loadComponents(["editor-entry-row.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)));
+const modules = await loadComponents(["editor-entry-row.tsx", "editor-drag-handle.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)));
 const EntryListRow = modules["editor-entry-row"].EntryListRow as FunctionComponent<EntryListRowProps>;
 
 after(closeDom);
@@ -88,5 +88,51 @@ test("a row with no text shows \"Untitled entry\", so it can be told apart on sc
   const [primary] = [...rowOf(container).querySelectorAll("span")];
   assert.equal(textOf(primary), "Untitled entry");
   assert.ok(primary.classList.contains("text-muted"), "the placeholder looks like real text");
+  await unmount();
+});
+
+test("a sortable row puts its grip in a named drag button and takes the list's ref, style and handle props", async () => {
+  const plain = await renderRow();
+  const plainMarkup = rowOf(plain.container).outerHTML;
+  await plain.unmount();
+
+  const refs: { row: Element | null; handle: Element | null } = { row: null, handle: null };
+  const { container, unmount } = await renderRow(brightline, {
+    sortable: {
+      setNode: (node) => {
+        refs.row = node;
+      },
+      style: { transform: "translate3d(0px, 12px, 0)" },
+      setHandleNode: (node) => {
+        refs.handle = node;
+      },
+      handleProps: { "aria-roledescription": "sortable" },
+    },
+  });
+  const row = rowOf(container);
+  assert.ok(refs.row === row, "the row's ref is not its list item");
+  assert.equal(row.style.transform, "translate3d(0px, 12px, 0)");
+  const handle = row.firstElementChild;
+  assert.ok(handle instanceof window.HTMLButtonElement, "the grip is not a button");
+  assert.ok(refs.handle === handle, "the handle's ref is not the drag button");
+  assert.equal(handle.type, "button");
+  assert.equal(handle.getAttribute("aria-label"), "Drag Brightline Studio · Software Engineer");
+  assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+  // Unwrapped and without its transform, the row is the plain row.
+  const clone = row.cloneNode(true);
+  assert.ok(clone instanceof window.HTMLLIElement);
+  clone.removeAttribute("style");
+  const button = clone.firstElementChild;
+  assert.ok(button, "the row is empty");
+  button.replaceWith(...button.childNodes);
+  assert.equal(clone.outerHTML, plainMarkup, "the row's content changed");
+  await unmount();
+});
+
+test("moveUpDisabled and moveDownDisabled disable the row's up and down buttons", async () => {
+  const { container, unmount } = await renderRow(brightline, { moveUpDisabled: true, moveDownDisabled: true });
+  const [up, down, expand] = [...rowOf(container).querySelectorAll("button")];
+  assert.ok(up.disabled && down.disabled, "an end row can still move past the end");
+  assert.ok(!expand.disabled, "the chevron is disabled");
   await unmount();
 });

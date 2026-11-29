@@ -4,13 +4,15 @@ import { TextField } from "@/components/editor/editor-text-field";
 import { educationName, type EducationEntryProps } from "@/lib/editor-fixture";
 
 /** An expanded education entry, in its entry list's row: its title row and its fields. */
-export function EducationEntryForm({ item, onFieldChange, onCollapse, onRemove, onMove }: EducationEntryProps) {
+export function EducationEntryForm({ item, onFieldChange, onCollapse, onRemove, onMove, moveUpDisabled, moveDownDisabled }: EducationEntryProps) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4">
       <EntryTitleRow
         heading={item.school}
         name={educationName(item)}
         onMove={onMove}
+        moveUpDisabled={moveUpDisabled}
+        moveDownDisabled={moveDownDisabled}
         onCollapse={onCollapse}
         onRemove={onRemove}
       />

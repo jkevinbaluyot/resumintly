@@ -47,7 +47,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -1034,6 +1034,7 @@ test("the Editor pane's Education card has the same markup as the Education card
   type EducationItem = ResumeState["resume"]["education"]["items"][number];
   const EducationEditorCard = modules["editor-education-card"].EducationEditorCard as FunctionComponent<Record<string, unknown>>;
   const EducationEntryForm = modules["editor-education-form"].EducationEntryForm as FunctionComponent<Record<string, unknown>>;
+  const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
   // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
   const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
   const noop = () => {};
@@ -1047,7 +1048,18 @@ test("the Editor pane's Education card has the same markup as the Education card
         rows: educationRows(education.items),
         expandedId: expanded?.id,
         expandedSlot:
-          expanded && createElement(EducationEntryForm, { item: expanded, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop }),
+          expanded && createElement(EducationEntryForm, {
+            item: expanded,
+            onFieldChange: noop,
+            onCollapse: noop,
+            onRemove: noop,
+            onMove: noop,
+            // As the wired form's ends are disabled.
+            moveUpDisabled: expanded === education.items[0],
+            moveDownDisabled: expanded === education.items.at(-1),
+          }),
+        // Sortable as the wired card is, so its rows have the same drag buttons.
+        sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "education entry" }), onMove: noop },
         onToggleVisible: noop,
         onMoveSection: noop,
         onExpand: noop,
@@ -1240,6 +1252,142 @@ test('removing an open education entry drops it from the store, the list and the
   await unmount();
 });
 
+// Renders the frame with a second education entry, at Ateneo de Manila University, after the design's one, and every entry collapsed.
+const renderWithTwoSchools = async () => {
+  const frame = await renderFrame();
+  await act(async () => educationButton(frame.container, "Add education").click());
+  await settle();
+  await typeInto(educationInput(frame.container, "School"), "Ateneo de Manila University");
+  await act(async () => educationButton(frame.container, "Collapse Ateneo de Manila University").click());
+  await settle();
+  const [diliman, ateneo] = frame.resume()?.education.items ?? [];
+  assert.ok(diliman && ateneo, "the second education entry wasn't added");
+  return { ...frame, diliman, ateneo };
+};
+
+// Whether the preview shows `before`'s school above `after`'s.
+const previewShowsAbove = (container: HTMLElement, before: { school: string }, after: { school: string }) => {
+  const text = previewText(container);
+  return text.includes(before.school) && text.includes(after.school) && text.indexOf(before.school) < text.indexOf(after.school);
+};
+
+const DILIMAN_ROW = "University of the Philippines Diliman · B.S. Computer Science";
+
+test("moving an education entry with its row's buttons reorders it in the store, the preview and the autosaved resume", async () => {
+  const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
+  assert.ok(previewShowsAbove(container, diliman, ateneo), "the preview doesn't start in order");
+  assert.ok(educationButton(container, `Move ${DILIMAN_ROW} up`).disabled, "the first entry can move up");
+  assert.ok(educationButton(container, "Move Ateneo de Manila University down").disabled, "the last entry can move down");
+
+  await act(async () => educationButton(container, "Move Ateneo de Manila University up").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo, diliman], "the store didn't move the entry up");
+  assert.ok(previewShowsAbove(container, ateneo, diliman), "the preview didn't move the entry up");
+  assert.ok(educationButton(container, "Move Ateneo de Manila University up").disabled, "the entry moved to the top can still move up");
+  assert.ok(educationButton(container, `Move ${DILIMAN_ROW} down`).disabled, "the entry moved to the bottom can still move down");
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved education entry 2 to position 1 of 2."), `no status announces the move: ${statuses.join(" | ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { education: { items: { id: string }[] } } | null;
+  assert.deepEqual(saved?.education.items.map((item) => item.id), [ateneo.id, diliman.id], "the move wasn't autosaved");
+
+  await act(async () => educationButton(container, "Move Ateneo de Manila University down").click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [diliman, ateneo], "the store didn't move the entry back down");
+  assert.ok(previewShowsAbove(container, diliman, ateneo), "the preview didn't move the entry back down");
+  await unmount();
+});
+
+test("moving the open education entry with its form's buttons reorders it and keeps its form open", async () => {
+  const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
+  await act(async () => educationButton(container, "Expand Ateneo de Manila University").click());
+  await settle();
+  assert.ok(educationButton(container, "Move Ateneo de Manila University down").disabled, "the open last entry can move down");
+
+  const up = educationButton(container, "Move Ateneo de Manila University up");
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo, diliman], "the store didn't move the open entry up");
+  assert.ok(previewShowsAbove(container, ateneo, diliman), "the preview didn't move the open entry up");
+  assert.equal(educationInput(container, "School").value, ateneo.school, "the open form isn't the moved entry's");
+
+  // At the top now: the form's up button is disabled and hands focus to its down button.
+  assert.ok(up.disabled, "the open entry moved to the top can still move up");
+  assert.ok(
+    document.activeElement === educationButton(container, "Move Ateneo de Manila University down"),
+    "focus didn't move to the open entry's move down button",
+  );
+  await unmount();
+});
+
+test("dragging an education entry's handle onto the next entry swaps them in the store, the preview and the autosaved resume", async () => {
+  const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
+  // jsdom lays nothing out, so each entry row gets a box, stacked 44px apart.
+  const handles = [...educationCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  assert.equal(handles.length, 2, "the entries don't each have a drag handle");
+  handles.forEach((handle, index) => {
+    const row = handle.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 44, 200, 44);
+  });
+  const handle = educationButton(container, `Drag ${DILIMAN_ROW}`);
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 22 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 44 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 66 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 66 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo, diliman], "the store didn't swap the entries");
+  assert.ok(previewShowsAbove(container, ateneo, diliman), "the preview didn't swap the entries");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { education: { items: { id: string }[] } } | null;
+  assert.deepEqual(saved?.education.items.map((item) => item.id), [ateneo.id, diliman.id], "the drag wasn't autosaved");
+  await unmount();
+});
+
+test("picking up an education entry's handle with Space and moving it down swaps the entries, announced as an education entry", async () => {
+  const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
+  const handles = [...educationCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  handles.forEach((handle, index) => {
+    const row = handle.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 44, 200, 44);
+  });
+  const handle = educationButton(container, `Drag ${DILIMAN_ROW}`);
+  // node:test's mock timers skip a no-delay setTimeout (dnd-kit's keydown attach) while another timer is pending, so let the typing's autosave run first.
+  await wait(AUTOSAVE_DELAY_MS);
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.education.items, [ateneo, diliman], "the store didn't swap the entries");
+  assert.ok(previewShowsAbove(container, ateneo, diliman), "the preview didn't swap the entries");
+  // The links' sortable list has a live region of its own.
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes("Dropped education entry 1 at position 2 of 2."), `the drop wasn't announced as an education entry: ${announced.join(" | ")}`);
+  await unmount();
+});
+
 const experienceCard = (container: HTMLElement) => editorCard(container, "Experience");
 const experienceButton = (container: HTMLElement, name: string) => cardButton(container, "Experience", name);
 const experienceInput = (container: HTMLElement, name: string) => cardInput(container, "Experience", name);
@@ -1269,8 +1417,11 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
     EntrySectionData & SectionTitleRowEvents & EntryListEvents & { expandedId?: string; expandedSlot?: ReactNode }
   >;
   const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
+  const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
   const noop = () => {};
-  const events = { onToggleVisible: noop, onMoveSection: noop, onExpand: noop, onMove: noop, onAdd: noop };
+  // Sortable as the wired card is, so its rows have the same drag buttons.
+  const sortable = { List: (props: object) => createElement(SortableList, { ...props, itemName: "experience entry" }), onMove: noop };
+  const events = { sortable, onToggleVisible: noop, onMoveSection: noop, onExpand: noop, onMove: noop, onAdd: noop };
   const { container, unmount } = await renderFrame();
 
   const collapsed = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events }));
@@ -1290,6 +1441,8 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
     onCollapse: noop,
     onRemove: noop,
     onMove: noop,
+    // The first entry, so its up button is disabled as in the wired form.
+    moveUpDisabled: true,
   });
   const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
   assert.ok(
@@ -1389,6 +1542,192 @@ test('removing an open experience entry drops it from the store, the list and th
   assert.ok(document.activeElement === experienceButton(container, "Add experience"), 'focus isn\'t on "Add experience"');
   // The title, not the company: a reference in the preview works at Northwind Labs too.
   assert.ok(!previewText(container).includes(northwind.title), "the preview still shows the removed entry");
+  await unmount();
+});
+
+// Whether the preview's Experience section shows `before`'s job title above `after`'s. The title, not the
+// company: a reference in the preview works at Northwind Labs too.
+const experienceShowsAbove = (container: HTMLElement, before: { title: string }, after: { title: string }) => {
+  const text = textOf(previewExperience(container));
+  return text.includes(before.title) && text.includes(after.title) && text.indexOf(before.title) < text.indexOf(after.title);
+};
+
+const NORTHWIND_ROW = "Northwind Labs · Senior Frontend Engineer";
+const BRIGHTLINE_ROW = "Brightline Studio · Software Engineer";
+
+// Gives each experience row a box, stacked 44px apart, as jsdom lays nothing out, and returns the Northwind Labs handle.
+const layOutExperienceRows = (container: HTMLElement) => {
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  assert.equal(handles.length, 4, "the entries don't each have a drag handle");
+  handles.forEach((handle, index) => {
+    const row = handle.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 44, 200, 44);
+  });
+  return experienceButton(container, `Drag ${NORTHWIND_ROW}`);
+};
+
+test("moving an experience entry with its row's buttons reorders it, bullets and all, in the store, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
+  assert.ok(experienceButton(container, `Move ${NORTHWIND_ROW} up`).disabled, "the first entry can move up");
+  assert.ok(experienceButton(container, "Move Freelance · Web Developer down").disabled, "the last entry can move down");
+
+  await act(async () => experienceButton(container, `Move ${BRIGHTLINE_ROW} up`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the entry up with its bullets");
+  assert.ok(experienceShowsAbove(container, brightline, northwind), "the preview didn't move the entry up");
+  // Each entry's first bullet sits between its title and the other entry's.
+  const preview = textOf(previewExperience(container));
+  const at = (text: string | undefined) => preview.indexOf(text ?? "missing");
+  assert.ok(at(brightline.title) < at(brightline.bullets[0]?.text) && at(brightline.bullets[0]?.text) < at(northwind.title), "Brightline Studio's bullets didn't move with it");
+  assert.ok(at(northwind.title) < at(northwind.bullets[0]?.text), "Northwind Labs' bullets didn't move with it");
+  assert.ok(experienceButton(container, `Move ${BRIGHTLINE_ROW} up`).disabled, "the entry moved to the top can still move up");
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved experience entry 2 to position 1 of 4."), `no status announces the move: ${statuses.join(" | ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { experience: { items: { id: string }[] } } | null;
+  assert.deepEqual(
+    saved?.experience.items.map((item) => item.id),
+    [brightline, northwind, ...others].map((item) => item.id),
+    "the move wasn't autosaved",
+  );
+
+  await act(async () => experienceButton(container, `Move ${BRIGHTLINE_ROW} down`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [northwind, brightline, ...others], "the store didn't move the entry back down");
+  assert.ok(experienceShowsAbove(container, northwind, brightline), "the preview didn't move the entry back down");
+  await unmount();
+});
+
+test("moving the open experience entry with its form's buttons reorders it and keeps its form open", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
+  await act(async () => experienceButton(container, `Expand ${BRIGHTLINE_ROW}`).click());
+  await settle();
+
+  await act(async () => experienceButton(container, "Move Brightline Studio up").click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the open entry up");
+  assert.ok(experienceShowsAbove(container, brightline, northwind), "the preview didn't move the open entry up");
+  assert.equal(experienceInput(container, "Company").value, brightline.company, "the open form isn't the moved entry's");
+  assert.deepEqual(
+    bulletInputs(container).map((input) => input.value),
+    brightline.bullets.map((bullet) => bullet.text),
+    "the open form lost the moved entry's bullets",
+  );
+
+  assert.ok(experienceButton(container, "Move Brightline Studio up").disabled, "the open entry moved to the top can still move up");
+  await unmount();
+});
+
+// Moves away from the ends, which disable no button: focus stays on the clicked button as its entry moves.
+test("moving an experience entry down with its row's button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline && others.length > 0, "the store doesn't start with three experience entries");
+  const down = experienceButton(container, `Move ${NORTHWIND_ROW} down`);
+
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the entry down");
+  assert.ok(document.activeElement === down, "focus left the moved entry's move down button");
+  await unmount();
+});
+
+test("moving the open experience entry down with its form's button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline && others.length > 0, "the store doesn't start with three experience entries");
+  await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
+  await settle();
+  const down = experienceButton(container, "Move Northwind Labs down");
+
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the open entry down");
+  assert.ok(document.activeElement === down, "focus left the open entry's move down button");
+  await unmount();
+});
+
+test("moving an education entry to the top with its row's button hands focus to its move down button", async () => {
+  const { container, unmount } = await renderWithTwoSchools();
+  const up = educationButton(container, "Move Ateneo de Manila University up");
+
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+
+  assert.ok(up.disabled, "the entry moved to the top can still move up");
+  assert.ok(
+    document.activeElement === educationButton(container, "Move Ateneo de Manila University down"),
+    "focus didn't move to the moved entry's move down button",
+  );
+  await unmount();
+});
+
+test("dragging an experience entry's handle onto the next entry swaps them in the store, the preview and the autosaved resume", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
+  const handle = layOutExperienceRows(container);
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 22 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 44 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 66 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 66 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't swap the entries");
+  assert.ok(experienceShowsAbove(container, brightline, northwind), "the preview didn't swap the entries");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { experience: { items: { id: string }[] } } | null;
+  assert.deepEqual(
+    saved?.experience.items.map((item) => item.id),
+    [brightline, northwind, ...others].map((item) => item.id),
+    "the drag wasn't autosaved",
+  );
+  await unmount();
+});
+
+test("picking up an experience entry's handle with Space and moving it down swaps the entries, announced as an experience entry", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
+  const handle = layOutExperienceRows(container);
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't swap the entries");
+  assert.ok(experienceShowsAbove(container, brightline, northwind), "the preview didn't swap the entries");
+  // The links' and the education entries' sortable lists have live regions of their own.
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes("Dropped experience entry 1 at position 2 of 4."), `the drop wasn't announced as an experience entry: ${announced.join(" | ")}`);
   await unmount();
 });
 
