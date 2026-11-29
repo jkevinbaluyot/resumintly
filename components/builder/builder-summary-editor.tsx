@@ -5,10 +5,10 @@ import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-stor
 import { noop } from "@/lib/noop";
 
 /**
- * The Summary editor card, drawn from the store's resume summary. Typing in its field updates the
- * store, so the preview and the autosave follow, and so does its show/hide switch. Until the saved
- * resume is read back it renders nothing: the Header card above shows the Editor pane's one loading
- * status. Moving the section is not wired yet.
+ * The Summary editor card, drawn from the store's resume summary. Typing in its field and its
+ * show/hide switch update the store, so the preview and the autosave follow. Until the saved resume
+ * is read back it renders nothing: the Header card above shows the Editor pane's one loading status.
+ * Moving the section is not wired yet.
  */
 export function BuilderSummaryEditor() {
   const summary = useResumeStore((state) => state.resume.summary);
