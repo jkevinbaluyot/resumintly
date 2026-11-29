@@ -747,6 +747,21 @@ test("the Editor pane draws the middle cards in the saved section order, between
   await unmount();
 });
 
+test("the Header and References cards sit outside the section list and their title rows have no drag handle or move buttons", async () => {
+  const { container, unmount } = await renderFrame();
+  assert.ok(editorCard(container, "Summary").closest("li"), "the Summary card is not in the section list");
+  for (const title of ["Header", "References"]) {
+    const card = editorCard(container, title);
+    assert.equal(card.closest("li"), null, `the ${title} card is a sortable item`);
+    const row = card.querySelector("h2")?.parentElement;
+    assert.ok(row, `the ${title} card has no title row`);
+    assert.equal(row.querySelector("svg.lucide-grip-vertical"), null, `the ${title} row has a drag handle`);
+    const names = [...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? textOf(button));
+    assert.ok(!names.some((name) => /^(Drag|Move) /.test(name)), `the ${title} row has a drag or move button: ${names.join(", ")}`);
+  }
+  await unmount();
+});
+
 test("the Education, Experience and References cards show the design's entries, all collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
