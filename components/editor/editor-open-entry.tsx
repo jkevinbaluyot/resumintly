@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, type ReactNode } from "react";
 import { EntryTitleRowSortable } from "@/components/editor/editor-entry-title-row";
 import type { SortableRowBinding } from "@/lib/editor-fixture";

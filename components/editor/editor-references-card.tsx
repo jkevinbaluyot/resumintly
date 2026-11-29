@@ -18,7 +18,7 @@ export type ReferencesEditorProps = Pick<SectionTitleRowEvents, "onToggleVisible
     /** The expanded row's form, shown in place of the row whose id is `expandedId`. */
     expandedSlot?: ReactNode;
     /** Makes the references draggable. Without it they render as a plain list. */
-    sortableEntries?: SortableItems;
+    sortable?: SortableItems;
   };
 
 /**
@@ -36,7 +36,7 @@ export function ReferencesEditorCard({
   onExpand,
   onMove,
   onAdd,
-  sortableEntries,
+  sortable,
 }: ReferencesEditorProps) {
   return (
     <SectionCard
@@ -57,7 +57,7 @@ export function ReferencesEditorCard({
           onExpand={onExpand}
           onMove={onMove}
           onAdd={onAdd}
-          sortable={sortableEntries}
+          sortable={sortable}
         />
       )}
     </SectionCard>

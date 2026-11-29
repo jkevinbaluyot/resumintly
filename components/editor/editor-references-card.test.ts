@@ -158,7 +158,7 @@ test("a sortable list gets the reference ids and the card's move handler, and tu
     );
   };
   const onMove = (from: number, to: number) => void [from, to];
-  const { container, unmount } = await renderCard({ sortableEntries: { List, onMove } });
+  const { container, unmount } = await renderCard({ sortable: { List, onMove } });
   const last = received.at(-1);
   assert.deepEqual(last?.ids, ["reference-maria", "reference-david"]);
   assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");

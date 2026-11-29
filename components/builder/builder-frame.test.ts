@@ -1100,6 +1100,52 @@ test("a reference row's down button and the open form's up button move that refe
   await unmount();
 });
 
+test("the open reference form's up button is disabled on the first reference and its down button on the last", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const items = resume()?.references.items ?? [];
+  const [first] = items;
+  const last = items.at(-1);
+  assert.ok(first && last && first !== last, "the resume has fewer than two references");
+  const nameOf = (item: typeof first) => `${item.name} · ${item.company}`;
+
+  await act(async () => referencesButton(container, `Expand ${nameOf(first)}`).click());
+  await settle();
+  assert.ok(referencesButton(container, `Move ${nameOf(first)} up`).disabled, "the first open reference can move up");
+  assert.ok(!referencesButton(container, `Move ${nameOf(first)} down`).disabled, "the first open reference can't move down");
+
+  await act(async () => referencesButton(container, `Expand ${nameOf(last)}`).click());
+  await settle();
+  assert.ok(referencesButton(container, `Move ${nameOf(last)} down`).disabled, "the last open reference can move down");
+  assert.ok(!referencesButton(container, `Move ${nameOf(last)} up`).disabled, "the last open reference can't move up");
+  await unmount();
+});
+
+test("dragging the open reference's title grip onto the next reference swaps them and keeps its form open", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [first, second, ...rest] = resume()?.references.items ?? [];
+  assert.ok(first && second, "the resume has fewer than two references");
+  const name = `${first.name} · ${first.company}`;
+  await act(async () => referencesButton(container, `Expand ${name}`).click());
+  await settle();
+  const handle = stackReferenceRows(container, name);
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 20 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 40 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 60 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 60 }));
+  });
+  await settle();
+
+  await assertReferenceOrder(container, resume, [second, first, ...rest], "drag of the open reference");
+  assert.ok(referencesButton(container, `Collapse ${name}`), "the dragged reference's form closed");
+  await unmount();
+});
+
 test("moving a reference with its button is announced in a live region", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
@@ -1251,7 +1297,7 @@ test("the Editor pane's Education card has the same markup as the Education card
 
 test("the Editor pane's References card and open reference form have the same markup as the ones drawn alone", async () => {
   const ReferencesEditorCard = modules["editor-references-card"].ReferencesEditorCard as FunctionComponent<
-    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode; sortableEntries?: SortableItems }
+    ReferencesSectionData & ReferencesEditorEvents & { expandedSlot?: ReactNode; sortable?: SortableItems }
   >;
   const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<SortableListProps & { itemName?: string }>;
   const ReferenceEntryForm = modules["editor-reference-form"].ReferenceEntryForm as FunctionComponent<ReferenceEntryProps>;
@@ -1263,11 +1309,11 @@ test("the Editor pane's References card and open reference form have the same ma
   const noop = () => {};
   const events = { onToggleVisible: noop, onModeChange: noop, onExpand: noop, onMove: noop, onAdd: noop };
   // The card alone gets the same sortable list, so the binding is the only thing the wired card adds to the rows.
-  const sortableEntries: SortableItems = {
+  const sortable: SortableItems = {
     List: (props) => createElement(SortableList, { ...props, itemName: "reference" }),
     onMove: noop,
   };
-  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), sortableEntries, ...events };
+  const cardProps = { visible: references.visible, mode: references.mode, rows: referenceRows(references.items), sortable, ...events };
   // Compared with ok, not equal: a failed equal prints both whole cards.
   const sameMarkup = (wired: Element, alone: HTMLElement) => withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
 
@@ -1279,7 +1325,16 @@ test("the Editor pane's References card and open reference form have the same ma
   await settle();
   const item = references.items[0];
   assert.ok(item, "the store has no first reference");
-  const form = createElement(ReferenceEntryForm, { item, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop });
+  // The open form is the first reference's, so its up button is disabled, as the wired form's is.
+  const form = createElement(ReferenceEntryForm, {
+    item,
+    onFieldChange: noop,
+    onCollapse: noop,
+    onRemove: noop,
+    onMove: noop,
+    moveUpDisabled: true,
+    moveDownDisabled: references.items.length === 1,
+  });
   const expanded = await render(createElement(ReferencesEditorCard, { ...cardProps, expandedId: item.id, expandedSlot: form }));
   assert.ok(sameMarkup(referencesCard(container), expanded.container), "the References card's markup with an open form differs");
   await expanded.unmount();
@@ -1869,6 +1924,41 @@ test("dragging an experience entry's handle onto the next entry swaps them in th
     [brightline, northwind, ...others].map((item) => item.id),
     "the drag wasn't autosaved",
   );
+  await unmount();
+});
+
+test("dragging the open experience entry's title grip onto the next entry swaps them and keeps its form open", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
+  await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
+  await settle();
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  assert.equal(handles.length, 4, "the open entry's title row has no drag handle");
+  handles.forEach((candidate, index) => {
+    const row = candidate.closest("li");
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 44, 200, 44);
+  });
+  const handle = experienceButton(container, `Drag ${northwind.company}`);
+
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 22 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 44 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 66 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 66 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't swap the entries");
+  assert.ok(experienceShowsAbove(container, brightline, northwind), "the preview didn't swap the entries");
+  assert.equal(experienceInput(container, "Company").value, northwind.company, "the open form isn't the dragged entry's");
+  // Lets the autosave land here, not in a later test.
+  await wait(AUTOSAVE_DELAY_MS);
   await unmount();
 });
 

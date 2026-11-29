@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { SortableList } from "@/components/builder/builder-sortable-list";
+import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-buttons";
 import { ReferenceEntryForm } from "@/components/editor/editor-reference-form";
 import { ReferencesEditorCard } from "@/components/editor/editor-references-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { referenceRows, type MoveDirection, type ReferenceEditorField, type SortableListProps } from "@/lib/editor-fixture";
+import { referenceRows, type ReferenceEditorField, type SortableListProps } from "@/lib/editor-fixture";
 import type { ReferenceItem } from "@/lib/resume-schema";
-import { moveAnnouncement } from "@/lib/sortable-announcements";
 
 // The sortable list for the references, so a drag is announced as moving a reference.
 const SortableReferenceList = (props: SortableListProps) => <SortableList {...props} itemName="reference" />;
@@ -38,8 +38,12 @@ export function BuilderReferencesEditor() {
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
-  // What the live region last said about a move made with the up and down buttons.
-  const [moveStatus, setMoveStatus] = useState("");
+  const moveEntry = (from: number, to: number) => moveItem("references", from, to);
+  const { moveStatus, onMove } = useBuilderMoveButtons(
+    "reference",
+    items.map((item) => item.id),
+    moveEntry,
+  );
 
   if (!hydrated) {
     return null;
@@ -48,13 +52,6 @@ export function BuilderReferencesEditor() {
   const changeField = (id: string, field: ReferenceEditorField, value: string) => {
     const patch: Partial<Omit<ReferenceItem, "id">> = { [field]: value };
     updateItem("references", id, patch);
-  };
-  const moveEntry = (id: string, direction: MoveDirection) => {
-    const from = items.findIndex((item) => item.id === id);
-    const to = direction === "up" ? from - 1 : from + 1;
-    if (from === -1 || to < 0 || to >= items.length) return;
-    moveItem("references", from, to);
-    setMoveStatus(moveAnnouncement("reference", from, to, items.length));
   };
 
   return (
@@ -74,16 +71,18 @@ export function BuilderReferencesEditor() {
                 removeItem("references", expandedItem.id);
                 setExpandedId(undefined);
               }}
-              onMove={(direction) => moveEntry(expandedItem.id, direction)}
+              onMove={(direction) => onMove(expandedItem.id, direction)}
+              moveUpDisabled={expandedItem === items[0]}
+              moveDownDisabled={expandedItem === items.at(-1)}
             />
           )
         }
         onToggleVisible={(next) => setSectionVisible("references", next)}
         onModeChange={setReferencesMode}
         onExpand={setExpandedId}
-        onMove={moveEntry}
+        onMove={onMove}
         onAdd={() => setExpandedId(addItem("references"))}
-        sortableEntries={{ List: SortableReferenceList, onMove: (from, to) => moveItem("references", from, to) }}
+        sortable={{ List: SortableReferenceList, onMove: moveEntry }}
       />
       <p role="status" className="sr-only">
         {moveStatus}
