@@ -796,8 +796,8 @@ test("moving Skills up with its button puts it above Experience in the store, th
   await unmount();
 });
 
-test("picking up Skills' title grip with Space and moving it up with the arrow keys puts it above Experience everywhere", async () => {
-  const { container, resume, unmount } = await renderFrame();
+// Picks up Skills' title grip with Space, moves it up one place with the arrow keys and drops it.
+const dragSkillsUpWithKeys = async (container: HTMLElement) => {
   // jsdom lays nothing out, so each section's row gets a box, stacked 300px apart.
   for (const [index, title] of ["Summary", "Education", "Experience", "Skills"].entries()) {
     const row = cardButton(container, title, `Drag ${title}`).closest("li");
@@ -817,6 +817,11 @@ test("picking up Skills' title grip with Space and moving it up with the arrow k
   await press("ArrowUp");
   await press("Space");
   await settle();
+};
+
+test("picking up Skills' title grip with Space and moving it up with the arrow keys puts it above Experience everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  await dragSkillsUpWithKeys(container);
 
   const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
   assert.ok(announced.includes("Dropped section 4 at position 3 of 4."), `the drop wasn't announced as a section: ${announced.join(" | ")}`);
@@ -834,6 +839,53 @@ test("the first middle section's up button and the last one's down button are di
     assert.equal(cardButton(container, title, `Move ${title} up`).disabled, false, `${title}'s up button is disabled`);
     assert.equal(cardButton(container, title, `Move ${title} down`).disabled, false, `${title}'s down button is disabled`);
   }
+  await unmount();
+});
+
+// Switches Skills off with its card's "Show Skills" switch and returns the switch.
+const hideSkills = async (container: HTMLElement) => {
+  const toggle = editorCard(container, "Skills").querySelector('[role="switch"][aria-label="Show Skills"]');
+  assert.ok(toggle instanceof window.HTMLElement, 'the Skills card has no "Show Skills" switch');
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(!previewSections(container).includes("Skills"), "the preview still shows the hidden Skills section");
+  // Lets the autosave run: while its timer is pending on the mocked clock, a keyboard pickup never reacts to the arrow keys.
+  await wait(AUTOSAVE_DELAY_MS);
+  return toggle;
+};
+
+// Asserts the hidden Skills section moved above Experience in the store and the Editor pane, still hidden, and its controls still work.
+const assertHiddenSkillsAboveExperience = (container: HTMLElement, resume: () => ResumeState["resume"] | undefined, toggle: HTMLElement) => {
+  assert.deepEqual(resume()?.settings.sectionOrder, ["summary", "education", "skills", "experience"], "the store didn't move the hidden Skills section");
+  assert.deepEqual(editorSections(container), ["Summary", "Education", "Skills", "Experience"], "the Editor pane didn't move the hidden Skills card");
+  assert.equal(resume()?.skills.visible, false, "moving Skills showed it in the store");
+  assert.equal(toggle.getAttribute("aria-checked"), "false", "moving Skills switched it back on");
+  assert.ok(!previewSections(container).includes("Skills"), "moving Skills showed it in the preview");
+  assert.equal(cardButton(container, "Skills", "Drag Skills").disabled, false, "the hidden Skills card's drag handle is disabled");
+  assert.equal(cardButton(container, "Skills", "Move Skills up").disabled, false, "the hidden Skills card's up button is disabled");
+  assert.equal(cardButton(container, "Skills", "Move Skills down").disabled, false, "the hidden Skills card's down button is disabled");
+};
+
+test("a hidden section moves with its up button, stays hidden, and shows in its new place when switched back on", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const toggle = await hideSkills(container);
+
+  await act(async () => cardButton(container, "Skills", "Move Skills up").click());
+  await settle();
+  assertHiddenSkillsAboveExperience(container, resume, toggle);
+
+  await act(async () => toggle.click());
+  await settle();
+  const preview = previewSections(container);
+  assert.ok(preview.indexOf("Skills") !== -1 && preview.indexOf("Skills") < preview.indexOf("Experience"), `the preview didn't draw Skills above Experience: ${preview.join(", ")}`);
+  await unmount();
+});
+
+test("a hidden section moves with its title grip and the arrow keys, and stays hidden", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const toggle = await hideSkills(container);
+  await dragSkillsUpWithKeys(container);
+  assertHiddenSkillsAboveExperience(container, resume, toggle);
   await unmount();
 });
 
