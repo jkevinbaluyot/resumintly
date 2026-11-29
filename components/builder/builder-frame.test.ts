@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
-import { act, createElement, StrictMode, useLayoutEffect, type FunctionComponent, type ReactElement, type ReactNode } from "react";
+import { act, createElement, StrictMode, useLayoutEffect, type Context, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
@@ -21,6 +21,7 @@ import {
   type SectionTitleRowEvents,
   type SortableListProps,
   type SortableItems,
+  type SortableRowBinding,
 } from "../../lib/editor-fixture.ts";
 import { createEmptyResume, ResumeSchema } from "../../lib/resume-schema.ts";
 import { AUTOSAVE_DELAY_MS, RESUME_BACKUP_KEY, RESUME_RECOVERY_KEY, RESUME_STORAGE_KEY, RESUME_STORE_VERSION } from "../../lib/resume-storage.ts";
@@ -762,6 +763,80 @@ test("the Header and References cards sit outside the section list and their tit
   await unmount();
 });
 
+// The Editor pane's middle card headings, and the preview's section headings, in order.
+const editorSections = (container: HTMLElement) =>
+  [...container.querySelectorAll('section[aria-label="Editor"] section h2')].map((heading) => textOf(heading)).slice(1, -1);
+const previewSections = (container: HTMLElement) =>
+  [...container.querySelectorAll('section[aria-label="Preview"] h2')].map((heading) => textOf(heading));
+
+// Asserts Skills now sits above Experience in the store, the Editor pane, the preview and the autosaved resume.
+const assertSkillsAboveExperience = async (container: HTMLElement, resume: () => ResumeState["resume"] | undefined) => {
+  const order = ["summary", "education", "skills", "experience"];
+  assert.deepEqual(resume()?.settings.sectionOrder, order, "the store didn't move Skills above Experience");
+  assert.deepEqual(editorSections(container), ["Summary", "Education", "Skills", "Experience"], "the Editor pane didn't move the Skills card");
+  const preview = previewSections(container);
+  assert.ok(preview.indexOf("Skills") !== -1 && preview.indexOf("Skills") < preview.indexOf("Experience"), `the preview didn't move Skills: ${preview.join(", ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { settings: { sectionOrder: string[] } } | null;
+  assert.deepEqual(saved?.settings.sectionOrder, order, "the new section order wasn't autosaved");
+};
+
+test("moving Skills up with its button puts it above Experience in the store, the Editor, the preview and the autosave, announced as a section", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  assert.deepEqual(resume()?.settings.sectionOrder, ["summary", "education", "experience", "skills"], "the resume doesn't start with Skills after Experience");
+  const preview = previewSections(container);
+  assert.ok(preview.indexOf("Experience") < preview.indexOf("Skills"), `the preview doesn't start with Experience above Skills: ${preview.join(", ")}`);
+
+  await act(async () => cardButton(container, "Skills", "Move Skills up").click());
+  await settle();
+
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved section 4 to position 3 of 4."), `no status announces the section move: ${statuses.join(" | ")}`);
+  await assertSkillsAboveExperience(container, resume);
+  await unmount();
+});
+
+test("picking up Skills' title grip with Space and moving it up with the arrow keys puts it above Experience everywhere", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  // jsdom lays nothing out, so each section's row gets a box, stacked 300px apart.
+  for (const [index, title] of ["Summary", "Education", "Experience", "Skills"].entries()) {
+    const row = cardButton(container, title, `Drag ${title}`).closest("li");
+    assert.ok(row, `the ${title} drag handle is outside a row`);
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 300, 400, 300);
+  }
+  const handle = cardButton(container, "Skills", "Drag Skills");
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowUp");
+  await press("Space");
+  await settle();
+
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes("Dropped section 4 at position 3 of 4."), `the drop wasn't announced as a section: ${announced.join(" | ")}`);
+  await assertSkillsAboveExperience(container, resume);
+  await unmount();
+});
+
+test("the first middle section's up button and the last one's down button are disabled, the others enabled", async () => {
+  const { container, unmount } = await renderFrame();
+  assert.equal(cardButton(container, "Summary", "Move Summary up").disabled, true, "Summary's up button isn't disabled");
+  assert.equal(cardButton(container, "Summary", "Move Summary down").disabled, false, "Summary's down button is disabled");
+  assert.equal(cardButton(container, "Skills", "Move Skills up").disabled, false, "Skills' up button is disabled");
+  assert.equal(cardButton(container, "Skills", "Move Skills down").disabled, true, "Skills' down button isn't disabled");
+  for (const title of ["Education", "Experience"]) {
+    assert.equal(cardButton(container, title, `Move ${title} up`).disabled, false, `${title}'s up button is disabled`);
+    assert.equal(cardButton(container, title, `Move ${title} down`).disabled, false, `${title}'s down button is disabled`);
+  }
+  await unmount();
+});
+
 test("the Education, Experience and References cards show the design's entries, all collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
@@ -1233,6 +1308,31 @@ test('a reordering is kept through "Available upon request" and back to "Show en
   await unmount();
 });
 
+// `card` drawn as the section list draws the middle section at `index` of four: in a sortable list of sections,
+// so its title grip is a drag button, with up disabled on the first and down on the last.
+const inSectionList = (card: ReactElement, index: number) => {
+  const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
+  const SectionTitleRowSortable = modules["editor-section-card"].SectionTitleRowSortable as Context<object | undefined>;
+  return createElement(SortableList, {
+    ids: ["section"],
+    itemName: "section",
+    onMove: () => {},
+    renderItem: (_id: string, _index: number, { handleProps, setHandleNode }: SortableRowBinding) =>
+      createElement(
+        SectionTitleRowSortable.Provider,
+        { value: { handleProps, setHandleNode, moveUpDisabled: index === 0, moveDownDisabled: index === 3 } },
+        card,
+      ),
+  });
+};
+
+// The markup of the card drawn alone in `container`, leaving out the sortable list around it.
+const aloneCard = (container: HTMLElement) => {
+  const card = container.querySelector("section");
+  assert.ok(card, "nothing was drawn alone");
+  return card.outerHTML;
+};
+
 test("the Editor pane's Summary card has the same markup as the Summary card drawn alone with the stored summary", async () => {
   const SummaryEditorCard = modules["editor-summary-card"].SummaryEditorCard as FunctionComponent<{
     summary: ResumeState["resume"]["summary"];
@@ -1249,8 +1349,10 @@ test("the Editor pane's Summary card has the same markup as the Summary card dra
   const summary = resume()?.summary;
   assert.ok(summary, "the store has no summary");
   const noop = () => {};
-  const alone = await render(createElement(SummaryEditorCard, { summary, onToggleVisible: noop, onMoveSection: noop, onSummaryChange: noop }));
-  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  const alone = await render(
+    inSectionList(createElement(SummaryEditorCard, { summary, onToggleVisible: noop, onMoveSection: noop, onSummaryChange: noop }), 0),
+  );
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(aloneCard(alone.container)));
   await alone.unmount();
   await unmount();
 });
@@ -1299,7 +1401,7 @@ test("the Editor pane's Education card has the same markup as the Education card
   assert.ok(education, "the store has no education");
   const drawAlone = (expanded?: EducationItem) =>
     render(
-      createElement(EducationEditorCard, {
+      inSectionList(createElement(EducationEditorCard, {
         visible: education.visible,
         rows: educationRows(education.items),
         expandedId: expanded?.id,
@@ -1321,12 +1423,12 @@ test("the Editor pane's Education card has the same markup as the Education card
         onExpand: noop,
         onMove: noop,
         onAdd: noop,
-      }),
+      }), 1),
     );
 
   const collapsed = await drawAlone();
   assert.ok(
-    withoutIds(educationCard(container).outerHTML) === withoutIds(collapsed.container.innerHTML),
+    withoutIds(educationCard(container).outerHTML) === withoutIds(aloneCard(collapsed.container)),
     "the collapsed Education card differs from the card drawn alone",
   );
   await collapsed.unmount();
@@ -1337,7 +1439,7 @@ test("the Editor pane's Education card has the same markup as the Education card
   await settle();
   const expanded = await drawAlone(diliman);
   assert.ok(
-    withoutIds(educationCard(container).outerHTML) === withoutIds(expanded.container.innerHTML),
+    withoutIds(educationCard(container).outerHTML) === withoutIds(aloneCard(expanded.container)),
     "the expanded Education card differs from the card drawn alone with its form",
   );
   await expanded.unmount();
@@ -1598,7 +1700,7 @@ test("moving the open education entry with its form's buttons reorders it and ke
 test("dragging an education entry's handle onto the next entry swaps them in the store, the preview and the autosaved resume", async () => {
   const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
   // jsdom lays nothing out, so each entry row gets a box, stacked 44px apart.
-  const handles = [...educationCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  const handles = [...educationCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label="Drag Education"])')];
   assert.equal(handles.length, 2, "the entries don't each have a drag handle");
   handles.forEach((handle, index) => {
     const row = handle.closest("li");
@@ -1680,7 +1782,7 @@ const previewExperience = (container: HTMLElement) => {
 // ok, not equal: a failed equal prints both whole cards.
 const sameCardMarkup = (wired: Element, alone: HTMLElement) => {
   const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
-  return withoutIds(wired.outerHTML) === withoutIds(alone.innerHTML);
+  return withoutIds(wired.outerHTML) === withoutIds(aloneCard(alone));
 };
 
 test("the Editor pane's Experience card and open Northwind Labs form have the same markup as the design's dummy-data card and form", async () => {
@@ -1695,7 +1797,7 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
   const events = { sortable, onToggleVisible: noop, onMoveSection: noop, onExpand: noop, onMove: noop, onAdd: noop };
   const { container, unmount } = await renderFrame();
 
-  const collapsed = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events }));
+  const collapsed = await render(inSectionList(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events }), 2));
   assert.ok(sameCardMarkup(experienceCard(container), collapsed.container), "the collapsed Experience card differs from the design's");
   await collapsed.unmount();
 
@@ -1716,7 +1818,9 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
     moveUpDisabled: true,
     sortableBullets: { List: (props: object) => createElement(SortableList, { ...props, itemName: "bullet" }), onMove: noop },
   });
-  const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
+  const expanded = await render(
+    inSectionList(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }), 2),
+  );
   assert.ok(
     sameCardMarkup(experienceCard(container), expanded.container),
     "the Experience card with the Northwind Labs form open differs from the design's",
@@ -1829,7 +1933,7 @@ const BRIGHTLINE_ROW = "Brightline Studio · Software Engineer";
 
 // Gives each experience row a box, stacked 44px apart, as jsdom lays nothing out, and returns the Northwind Labs handle.
 const layOutExperienceRows = (container: HTMLElement) => {
-  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label="Drag Experience"])')];
   assert.equal(handles.length, 4, "the entries don't each have a drag handle");
   handles.forEach((handle, index) => {
     const row = handle.closest("li");
@@ -2011,7 +2115,7 @@ test("dragging the open experience entry's title grip onto the next entry swaps 
   assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
   await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
   await settle();
-  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "])')];
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "]):not([aria-label="Drag Experience"])')];
   assert.equal(handles.length, 4, "the open entry's title row has no drag handle");
   handles.forEach((candidate, index) => {
     const row = candidate.closest("li");
@@ -2459,7 +2563,7 @@ test("the Editor pane's Skills card has the same markup as the Skills card drawn
   const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
   const noop = () => {};
   const alone = await render(
-    createElement(SkillsEditorCard, {
+    inSectionList(createElement(SkillsEditorCard, {
       skills,
       // Sortable as the wired card is, so its categories have the same drag buttons.
       sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "category" }), onMove: noop },
@@ -2472,9 +2576,9 @@ test("the Editor pane's Skills card has the same markup as the Skills card drawn
       onAddCategory: noop,
       onRemoveCategory: noop,
       onMoveCategory: noop,
-    }),
+    }), 3),
   );
-  assert.equal(withoutIds(wired.outerHTML), withoutIds(alone.container.innerHTML));
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(aloneCard(alone.container)));
   await alone.unmount();
   await unmount();
 });
@@ -2612,7 +2716,7 @@ test("picking up a category's handle with Space and moving it down swaps it with
   const [first, second, last] = resume()?.skills.items ?? [];
   assert.ok(first && second && last, "the design has fewer than three categories");
   // jsdom lays nothing out, so each category block gets a box, stacked 80px apart.
-  const handles = [...card.querySelectorAll('button[aria-label^="Drag "]')];
+  const handles = [...card.querySelectorAll('button[aria-label^="Drag "]:not([aria-label="Drag Skills"])')];
   assert.equal(handles.length, 3, "the categories don't each have a drag handle");
   handles.forEach((handle, index) => {
     const block = handle.closest("li");

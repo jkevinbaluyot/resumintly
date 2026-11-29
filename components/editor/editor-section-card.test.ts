@@ -1,16 +1,17 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, type Context, type FunctionComponent } from "react";
 import { sectionTitleRowFixtures, type SectionTitleRow, type SectionTitleRowEvents } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
-import type { SectionCardProps } from "./editor-section-card.tsx";
+import type { SectionCardProps, SectionTitleRowSortableValue } from "./editor-section-card.tsx";
 
 const modules = await loadComponents(
-  ["editor-section-card.tsx", "editor-switch.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)),
+  ["editor-section-card.tsx", "editor-drag-handle.tsx", "editor-switch.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)),
 );
 // Without children in its props, as createElement takes them as its own argument.
 const SectionCard = modules["editor-section-card"].SectionCard as FunctionComponent<Omit<SectionCardProps, "children">>;
+const SectionTitleRowSortable = modules["editor-section-card"].SectionTitleRowSortable as Context<SectionTitleRowSortableValue | undefined>;
 
 after(closeDom);
 
@@ -182,4 +183,40 @@ test("a movable row has no lock or badge", async () => {
   assert.equal(row.querySelector("svg.lucide-lock"), null, "the row has a lock");
   assert.doesNotMatch(textOf(row), /Fixed/);
   await unmount();
+});
+
+// Renders the Summary card as a row of a sortable list would: inside the title row's sortable context.
+const renderSortableCard = (value: SectionTitleRowSortableValue) =>
+  render(
+    createElement(
+      SectionTitleRowSortable.Provider,
+      { value },
+      createElement(SectionCard, { ...sectionTitleRowFixtures.withoutCount, icon: null, onToggleVisible: noop, onMoveSection: noop }, createElement("input")),
+    ),
+  );
+
+test('a movable row in a sortable list has a "Drag <title>" button with the grip; without one it has no drag button', async () => {
+  const handles: (HTMLButtonElement | null)[] = [];
+  const sortable = await renderSortableCard({ handleProps: { "aria-roledescription": "sortable" }, setHandleNode: (node) => void handles.push(node) });
+  const handle = control(sortable.container, "Drag Summary");
+  assert.ok(handle.querySelector("svg.lucide-grip-vertical"), "the drag button doesn't show the grip");
+  assert.equal(handle.getAttribute("aria-roledescription"), "sortable", "the drag button lacks the binding's handle props");
+  assert.ok(handles[0] === handle, "the binding wasn't handed the drag button");
+  await sortable.unmount();
+
+  const plain = await renderCard(sectionTitleRowFixtures.withoutCount);
+  const names = [...titleRow(plain.container).querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+  assert.ok(!names.includes("Drag Summary"), `the plain row has a drag button: ${names.join(", ")}`);
+  await plain.unmount();
+});
+
+test("a movable row in a sortable list disables its up and down buttons as the list asks", async () => {
+  const first = await renderSortableCard({ moveUpDisabled: true });
+  assert.equal(control(first.container, "Move Summary up").disabled, true, "up isn't disabled on the first section");
+  assert.equal(control(first.container, "Move Summary down").disabled, false, "down is disabled on the first section");
+  await first.unmount();
+  const last = await renderSortableCard({ moveDownDisabled: true });
+  assert.equal(control(last.container, "Move Summary up").disabled, false, "up is disabled on the last section");
+  assert.equal(control(last.container, "Move Summary down").disabled, true, "down isn't disabled on the last section");
+  await last.unmount();
 });

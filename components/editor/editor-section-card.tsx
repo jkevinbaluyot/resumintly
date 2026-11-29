@@ -1,8 +1,20 @@
-import { useId, type ReactNode } from "react";
+"use client";
+
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { Eye, GripVertical, Lock } from "lucide-react";
-import { MoveButtons } from "@/components/editor/editor-move-buttons";
+import { DragHandle } from "@/components/editor/editor-drag-handle";
+import { MoveButtons, type MoveButtonsProps } from "@/components/editor/editor-move-buttons";
 import { Switch } from "@/components/editor/editor-switch";
-import type { SectionTitleRowEvents } from "@/lib/editor-fixture";
+import type { SectionTitleRowEvents, SortableRowBinding } from "@/lib/editor-fixture";
+
+export type SectionTitleRowSortableValue = SortableRowBinding & Pick<MoveButtonsProps, "moveUpDisabled" | "moveDownDisabled">;
+
+/**
+ * The binding of a movable section's row in the sortable section list, so its title row's grip is that row's drag button,
+ * and which of its up and down buttons are disabled at the list's ends.
+ * Context, because each section's card draws its title row, and the list can't pass props through them.
+ */
+export const SectionTitleRowSortable = createContext<SectionTitleRowSortableValue | undefined>(undefined);
 
 type SectionCardBaseProps = {
   title: string;
@@ -47,11 +59,14 @@ export function SectionCard({
   children,
 }: SectionCardProps) {
   const headingId = useId();
+  const sortable = useContext(SectionTitleRowSortable);
   return (
     <section aria-labelledby={headingId}>
       <div className="mb-2 flex h-6 items-center gap-2">
         {fixed ? (
           <Lock aria-hidden="true" className="size-3 text-subtle" />
+        ) : sortable?.handleProps ? (
+          <DragHandle itemName={title} handleProps={sortable.handleProps} setHandleNode={sortable.setHandleNode} />
         ) : (
           // Decorative until sections can be dragged: up and down move them for now.
           <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
@@ -68,7 +83,12 @@ export function SectionCard({
             {count && <p className="text-xs leading-4 text-muted">{count}</p>}
             {onMoveSection && (
               <div className="flex items-center gap-0.5">
-                <MoveButtons itemName={title} onMove={onMoveSection} />
+                <MoveButtons
+                  itemName={title}
+                  onMove={onMoveSection}
+                  moveUpDisabled={sortable?.moveUpDisabled}
+                  moveDownDisabled={sortable?.moveDownDisabled}
+                />
               </div>
             )}
             {fixed !== "top" && (

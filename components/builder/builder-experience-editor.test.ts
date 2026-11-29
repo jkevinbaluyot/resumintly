@@ -20,7 +20,7 @@ const modules = await loadComponents([
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => join(editorDir, file)),
 ]);
-const BuilderExperienceEditor = modules["builder-experience-editor"].BuilderExperienceEditor as FunctionComponent;
+const BuilderExperienceEditor = modules["builder-experience-editor"].BuilderExperienceEditor as FunctionComponent<{ onMoveSection: () => void }>;
 const ExperienceEditorCard = modules["editor-experience-card"].ExperienceEditorCard as FunctionComponent<EntrySectionEditorProps>;
 const ExperienceEntryForm = modules["editor-experience-form"].ExperienceEntryForm as FunctionComponent<ExperienceEntryProps>;
 
@@ -34,8 +34,8 @@ const noop = () => {};
 after(closeDom);
 afterEach(() => localStorage.clear());
 
-// The container, reading the example resume from a fresh store.
-const renderEditor = () => render(createElement(ResumeStoreProvider, null, createElement(BuilderExperienceEditor)));
+// The container, reading the example resume from a fresh store, with the up and down buttons the section list gives it.
+const renderEditor = () => render(createElement(ResumeStoreProvider, null, createElement(BuilderExperienceEditor, { onMoveSection: noop })));
 
 // The button with this exact accessible name.
 const buttonNamed = (container: HTMLElement, name: string) => {

@@ -4,8 +4,7 @@ import { SortableList } from "@/components/builder/builder-sortable-list";
 import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-buttons";
 import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import type { SortableListProps } from "@/lib/editor-fixture";
-import { noop } from "@/lib/noop";
+import type { SectionTitleRowEvents, SortableListProps } from "@/lib/editor-fixture";
 
 // The sortable list for the categories, so a drag is announced as moving a category.
 const SortableCategoryList = (props: SortableListProps) => <SortableList {...props} itemName="category" />;
@@ -17,10 +16,10 @@ const SortableCategoryList = (props: SortableListProps) => <SortableList {...pro
  * button drops it. Its show/hide switch updates the store, so the preview and the autosave follow.
  * Until the saved resume is read back it renders nothing: the Header card above shows the Editor
  * pane's one loading status. A category's up and down buttons move it one place, read out by a
- * live region, and dragging its handle drops it where it is let go, as dnd-kit reads out. Moving
- * the section is not wired yet.
+ * live region, and dragging its handle drops it where it is let go, as dnd-kit reads out. The
+ * section's up and down buttons report through `onMoveSection`.
  */
-export function BuilderSkillsEditor() {
+export function BuilderSkillsEditor({ onMoveSection }: Pick<SectionTitleRowEvents, "onMoveSection">) {
   const skills = useResumeStore((state) => state.resume.skills);
   const addItem = useResumeStore((state) => state.addItem);
   const updateItem = useResumeStore((state) => state.updateItem);
@@ -47,7 +46,7 @@ export function BuilderSkillsEditor() {
         skills={skills}
         sortable={{ List: SortableCategoryList, onMove: moveCategory }}
         onToggleVisible={(next) => setSectionVisible("skills", next)}
-        onMoveSection={noop}
+        onMoveSection={onMoveSection}
         onLabelChange={(id, label) => updateItem("skills", id, { label })}
         onSkillChange={updateSkill}
         onAddSkill={addSkill}
