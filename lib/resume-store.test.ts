@@ -375,6 +375,24 @@ test("removeSkill removes only the skill with the given id from the given catego
   ]);
 });
 
+test("moveSkill moves a skill by index within the given category only", () => {
+  const resume = resumeWithSkills();
+  resume.skills.items[0].items.push({ id: "languages-rs", text: "Rust" });
+  const store = createResumeStore({ initialResume: resume });
+  store.getState().moveSkill("languages", 2, 0);
+  const [languages, tools] = store.getState().resume.skills.items;
+  assert.deepEqual(
+    languages.items.map((skill) => skill.id),
+    ["languages-rs", "languages-ts", "languages-go"],
+  );
+  assert.deepEqual(tools, resumeWithSkills().skills.items[1]);
+  store.getState().moveSkill("languages", 0, 1);
+  assert.deepEqual(
+    store.getState().resume.skills.items[0].items.map((skill) => skill.id),
+    ["languages-ts", "languages-rs", "languages-go"],
+  );
+});
+
 test("skill actions with an unknown category or skill id leave the state unchanged", () => {
   const store = createResumeStore({ initialResume: resumeWithSkills() });
   const before = store.getState();
@@ -389,6 +407,17 @@ test("skill actions with an unknown category or skill id leave the state unchang
   store.getState().removeSkill("missing", "languages-go");
   store.getState().removeSkill("languages", "missing");
   store.getState().removeSkill("tools", "languages-go");
+  store.getState().moveSkill("missing", 0, 1);
+  for (const [from, to] of [
+    [1, 1],
+    [-1, 0],
+    [0, -1],
+    [2, 0],
+    [0, 2],
+    [0.5, 1],
+  ]) {
+    store.getState().moveSkill("languages", from, to);
+  }
   assert.equal(store.getState(), before);
   assert.equal(notified, 0);
 });
@@ -609,6 +638,7 @@ test("skill actions do not mutate the previous resume", () => {
   store.getState().updateSkill("languages", added, "Rust");
   store.getState().updateSkill("languages", "languages-go", "Zig");
   store.getState().removeSkill("languages", "languages-ts");
+  store.getState().moveSkill("languages", 1, 0);
   assert.deepEqual(before, snapshot);
   assert.equal(store.getState().resume.skills.items[1], before.skills.items[1], "an untouched category was copied");
 });
