@@ -155,12 +155,26 @@ for (const [side, edge] of [
     const line = dropLine(row);
     assert.ok(line, "the row draws no accent line");
     assert.equal(line.getAttribute("aria-hidden"), "true");
-    for (const name of ["absolute", "inset-x-0", "h-1", "rounded-full", edge]) {
+    // It starts at the content's left edge, past the 16px handle and 8px gap, and ends at the row's right edge.
+    for (const name of ["absolute", "left-6", "right-0", "h-1", "rounded-full", edge]) {
       assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
     }
     await unmount();
   });
 }
+
+test("a bullet row's drop line skips the row's focus padding on both sides", async () => {
+  const { container, unmount } = await renderRow({ highlightFocus: true, sortable: { dropIndicator: "after" } });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  const line = dropLine(row);
+  assert.ok(line, "the row draws no accent line");
+  // The row is padded 8px past its content, so the line starts 8px further in (handle, gap) and stops 8px short.
+  for (const name of ["left-8", "right-2"]) {
+    assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+  }
+  await unmount();
+});
 
 test("a sortable row with no drop side draws no line", async () => {
   const { container, unmount } = await renderRow({ sortable: { style: {} } });

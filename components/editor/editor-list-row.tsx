@@ -26,6 +26,9 @@ const highlightClasses = " -mx-2 rounded-xl px-2 py-1 has-[input:focus]:bg-borde
 
 // The drop line sits in the gap above or below the row, by the side the dragged row will drop on.
 const dropLineEdge = { before: "-top-1", after: "-bottom-1" };
+// The drop line runs from the content's left edge (past the 16px handle and 8px gap) to the row's right edge,
+// both 8px further in when the focus tint pads the row.
+const dropLineInset = { padded: "left-8 right-2", plain: "left-6 right-0" };
 
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
 export function ListRow({
@@ -68,7 +71,7 @@ export function ListRow({
       {dropIndicator && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 h-1 rounded-full bg-accent ${dropLineEdge[dropIndicator]}`}
+          className={`pointer-events-none absolute ${dropLineInset[highlightFocus ? "padded" : "plain"]} h-1 rounded-full bg-accent ${dropLineEdge[dropIndicator]}`}
         />
       )}
     </li>
