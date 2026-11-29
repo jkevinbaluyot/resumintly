@@ -16,8 +16,9 @@ import type { ReferenceItem } from "@/lib/resume-schema";
  * open entry is removed. The frame keys it on the store's `replacements`, so when the whole resume
  * is replaced (an import, its undo, "Start blank" or a delete) it starts over with every entry
  * collapsed, even if the new resume reuses the open entry's id. Until the saved resume is read back
- * it renders nothing: the Header card above shows the Editor pane's one loading status. Showing or
- * hiding the section and moving entries are not wired yet.
+ * it renders nothing: the Header card above shows the Editor pane's one loading status. Its
+ * show/hide switch updates the store, so the preview and the autosave follow. Moving entries is not
+ * wired yet.
  */
 export function BuilderReferencesEditor() {
   const visible = useResumeStore((state) => state.resume.references.visible);
@@ -27,6 +28,7 @@ export function BuilderReferencesEditor() {
   const addItem = useResumeStore((state) => state.addItem);
   const updateItem = useResumeStore((state) => state.updateItem);
   const removeItem = useResumeStore((state) => state.removeItem);
+  const setSectionVisible = useResumeStore((state) => state.setSectionVisible);
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
@@ -60,7 +62,7 @@ export function BuilderReferencesEditor() {
           />
         )
       }
-      onToggleVisible={noop}
+      onToggleVisible={(next) => setSectionVisible("references", next)}
       onModeChange={setReferencesMode}
       onExpand={setExpandedId}
       onMove={noop}

@@ -8,9 +8,9 @@ import { noop } from "@/lib/noop";
  * The Skills editor card, drawn from the store's resume skills. "Add category" appends a category
  * with an empty label, a typed label is stored as typed and a category's remove button drops it.
  * A category's "+ Add" appends an empty skill, a typed skill is stored as typed and a chip's remove
- * button drops it. Until the saved resume is read back it renders nothing: the Header card above
- * shows the Editor pane's one loading status. Showing or hiding and moving the section or its
- * categories are not wired yet.
+ * button drops it. Its show/hide switch updates the store, so the preview and the autosave follow.
+ * Until the saved resume is read back it renders nothing: the Header card above shows the Editor
+ * pane's one loading status. Moving the section or its categories is not wired yet.
  */
 export function BuilderSkillsEditor() {
   const skills = useResumeStore((state) => state.resume.skills);
@@ -20,6 +20,7 @@ export function BuilderSkillsEditor() {
   const addSkill = useResumeStore((state) => state.addSkill);
   const updateSkill = useResumeStore((state) => state.updateSkill);
   const removeSkill = useResumeStore((state) => state.removeSkill);
+  const setSectionVisible = useResumeStore((state) => state.setSectionVisible);
   const hydrated = useResumeStoreHydrated();
 
   if (!hydrated) {
@@ -28,7 +29,7 @@ export function BuilderSkillsEditor() {
   return (
     <SkillsEditorCard
       skills={skills}
-      onToggleVisible={noop}
+      onToggleVisible={(next) => setSectionVisible("skills", next)}
       onMoveSection={noop}
       onLabelChange={(id, label) => updateItem("skills", id, { label })}
       onSkillChange={updateSkill}

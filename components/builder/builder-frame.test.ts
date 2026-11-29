@@ -2244,6 +2244,131 @@ test("emptying the Summary field, or leaving only spaces in it, hides the Summar
   await unmount();
 });
 
+for (const [key, title] of [
+  ["summary", "Summary"],
+  ["education", "Education"],
+  ["experience", "Experience"],
+  ["skills", "Skills"],
+  ["references", "References"],
+] as const) {
+  test(`switching ${title} off hides it in the preview and autosaves it, and switching it on shows it again`, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    const preview = container.querySelector('section[aria-label="Preview"]');
+    assert.ok(preview, "the frame has no Preview pane");
+    const previewHeadings = () => [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+    assert.ok(previewHeadings().includes(title), `the preview didn't show the example's ${title} section`);
+    const toggle = editorCard(container, title).querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.ok(toggle instanceof window.HTMLElement, `the ${title} card has no "Show ${title}" switch`);
+
+    await act(async () => toggle.click());
+    await settle();
+    assert.ok(!previewHeadings().includes(title), `the preview still showed the hidden ${title} section`);
+    assert.equal(resume()?.[key].visible, false, `switching ${title} off didn't change the store`);
+    await wait(AUTOSAVE_DELAY_MS);
+    const saved = ResumeSchema.safeParse(savedResume());
+    assert.ok(saved.success, "nothing valid was saved");
+    assert.equal(saved.data[key].visible, false, `hiding ${title} wasn't autosaved`);
+
+    await act(async () => toggle.click());
+    await settle();
+    assert.ok(previewHeadings().includes(title), `the preview didn't show the ${title} section again`);
+    await wait(AUTOSAVE_DELAY_MS);
+    const resaved = ResumeSchema.safeParse(savedResume());
+    assert.ok(resaved.success, "nothing valid was saved");
+    assert.equal(resaved.data[key].visible, true, `showing ${title} again wasn't autosaved`);
+    await unmount();
+  });
+
+  test(`after a reload, a hidden ${title} stays hidden: its switch is off, its card dimmed and the preview leaves it out`, async () => {
+    const first = await renderFrame();
+    const firstToggle = editorCard(first.container, title).querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.ok(firstToggle instanceof window.HTMLElement, `the ${title} card has no "Show ${title}" switch`);
+    await act(async () => firstToggle.click());
+    await wait(AUTOSAVE_DELAY_MS);
+    await first.unmount();
+
+    const { container, unmount } = await renderFrame();
+    const card = editorCard(container, title);
+    const toggle = card.querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.equal(toggle?.getAttribute("aria-checked"), "false", `the ${title} switch showed as on after a reload`);
+    assert.ok(card.querySelector(".opacity-60"), `the hidden ${title} card wasn't dimmed after a reload`);
+    const preview = container.querySelector('section[aria-label="Preview"]');
+    assert.ok(preview, "the frame has no Preview pane");
+    const headings = [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+    assert.ok(!headings.includes(title), `the preview showed the hidden ${title} section after a reload`);
+    await unmount();
+  });
+
+  test(`the "Show ${title}" switch is a named, focusable button in the tab order whose state follows the store`, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    const toggle = editorCard(container, title).querySelector('[role="switch"]');
+    assert.ok(toggle instanceof window.HTMLButtonElement, `the ${title} card's switch isn't a native button, so Enter and Space don't operate it`);
+    assert.equal(toggle.getAttribute("aria-label"), `Show ${title}`, `the ${title} switch has the wrong accessible name`);
+    assert.equal(toggle.type, "button", `the ${title} switch isn't type="button"`);
+    assert.ok(!toggle.disabled && toggle.tabIndex >= 0, `the ${title} switch is out of the tab order`);
+    toggle.focus();
+    assert.ok(document.activeElement === toggle, `the ${title} switch can't take focus`);
+
+    // jsdom doesn't turn Enter/Space on a focused button into a click, so click stands in for the key press.
+    await act(async () => toggle.click());
+    assert.equal(toggle.getAttribute("aria-checked"), "false", `the ${title} switch didn't show as off`);
+    assert.equal(resume()?.[key].visible, false, `the ${title} switch didn't change the store`);
+    await act(async () => toggle.click());
+    assert.equal(toggle.getAttribute("aria-checked"), "true", `the ${title} switch didn't show as on again`);
+    assert.ok(document.activeElement === toggle, `toggling ${title} moved focus off its switch`);
+    await unmount();
+  });
+}
+
+test('switching References off hides the "available upon request" line, and switching it on shows it again', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = editorCard(container, "References");
+  const onRequest = [...card.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  const toggle = card.querySelector('[role="switch"][aria-label="Show References"]');
+  assert.ok(toggle instanceof window.HTMLElement, 'the References card has no "Show References" switch');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const line = "References available upon request.";
+  const previewLines = () => [...preview.querySelectorAll("p")].map((paragraph) => textOf(paragraph));
+
+  await act(async () => onRequest.click());
+  await settle();
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  assert.ok(previewLines().includes(line), "the preview didn't show the on-request line");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(!previewLines().includes(line), "the preview still showed the on-request line for hidden References");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(previewLines().includes(line), "the preview didn't show the on-request line again");
+  await unmount();
+});
+
+test("a hidden Summary's field stays editable and its card content is dimmed", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = editorCard(container, "Summary");
+  const toggle = card.querySelector('[role="switch"][aria-label="Show Summary"]');
+  assert.ok(toggle instanceof window.HTMLElement, 'the Summary card has no "Show Summary" switch');
+  const field = card.querySelector("textarea");
+  assert.ok(field, "the Summary card has no textarea");
+  assert.ok(!field.closest(".opacity-60"), "the shown Summary's field is dimmed");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(field.closest(".opacity-60"), "the hidden Summary's field isn't dimmed");
+  assert.ok(!toggle.closest(".opacity-60"), "the hidden Summary's switch is dimmed");
+  assert.ok(!field.disabled && !field.closest("[inert], [aria-disabled]"), "the hidden Summary's field isn't editable");
+  await typeIntoTextArea(field, "Typed while hidden");
+  await settle();
+  assert.equal(resume()?.summary.text, "Typed while hidden", "typing in the hidden Summary didn't update the store");
+  await unmount();
+});
+
 test("after a reload, the Summary field shows the summary typed before it, Markdown and line breaks as typed", async () => {
   const summaryField = (container: HTMLElement) => {
     const editor = container.querySelector('section[aria-label="Editor"]');

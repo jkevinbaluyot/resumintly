@@ -24,8 +24,8 @@ const SortableEducationList = (props: SortableListProps) => <SortableList {...pr
  * id. Until the saved resume is read back it renders nothing: the Header card above shows the
  * Editor pane's one loading status. An entry's up and down buttons, on its row or its open form,
  * move it one place and dragging its handle drops it where it is let go; a move made with the
- * buttons is read out by a live region, as dnd-kit reads out a drag. Showing or hiding the section
- * is not wired yet.
+ * buttons is read out by a live region, as dnd-kit reads out a drag. Its show/hide
+ * switch updates the store, so the preview and the autosave follow.
  */
 export function BuilderEducationEditor() {
   const visible = useResumeStore((state) => state.resume.education.visible);
@@ -34,6 +34,7 @@ export function BuilderEducationEditor() {
   const updateItem = useResumeStore((state) => state.updateItem);
   const removeItem = useResumeStore((state) => state.removeItem);
   const moveItem = useResumeStore((state) => state.moveItem);
+  const setSectionVisible = useResumeStore((state) => state.setSectionVisible);
   const hydrated = useResumeStoreHydrated();
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const expandedItem = items.find((item) => item.id === expandedId);
@@ -76,7 +77,7 @@ export function BuilderEducationEditor() {
           )
         }
         sortable={{ List: SortableEducationList, onMove: moveEntry }}
-        onToggleVisible={noop}
+        onToggleVisible={(next) => setSectionVisible("education", next)}
         onMoveSection={noop}
         onExpand={setExpandedId}
         onMove={onMove}
