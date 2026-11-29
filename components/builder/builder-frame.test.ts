@@ -2176,10 +2176,13 @@ test("the Editor pane's Skills card has the same markup as the Skills card drawn
   const skills = resume()?.skills;
   assert.ok(skills, "the store has no skills");
   assert.deepEqual(skills.items, saved.skills.items, "the store didn't read back the saved skills");
+  const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<Record<string, unknown>>;
   const noop = () => {};
   const alone = await render(
     createElement(SkillsEditorCard, {
       skills,
+      // Sortable as the wired card is, so its categories have the same drag buttons.
+      sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "category" }), onMove: noop },
       onToggleVisible: noop,
       onMoveSection: noop,
       onLabelChange: noop,
@@ -2284,6 +2287,86 @@ test("removing a category takes it out of the Skills card and the autosaved resu
     [first.id, last.id],
     "the removal wasn't autosaved",
   );
+  await unmount();
+});
+
+test("a category's up and down buttons move it one place in the Skills card, the store, the preview and the autosaved resume, and the move is announced", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, second, last] = resume()?.skills.items ?? [];
+  assert.ok(first && second && last, "the design has fewer than three categories");
+  const moveButton = (label: string) => {
+    const button = card.querySelector(`button[aria-label="${label}"]`);
+    assert.ok(button instanceof window.HTMLButtonElement, `the Skills card has no "${label}" button`);
+    return button;
+  };
+  assert.ok(moveButton(`Move ${first.label} up`).disabled, "the first category can move up");
+  assert.ok(moveButton(`Move ${last.label} down`).disabled, "the last category can move down");
+
+  await act(async () => moveButton(`Move ${first.label} down`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [second, first, last], "the store didn't move the category down");
+  assert.deepEqual(categoryLabels(card), [second.label, first.label, last.label], "the Skills card didn't move the category down");
+  assert.ok(moveButton(`Move ${second.label} up`).disabled, "the category moved to the top can still move up");
+  const statuses = [...container.querySelectorAll('section[aria-label="Editor"] [role="status"]')].map((region) => region.textContent);
+  assert.ok(statuses.includes("Moved category 1 to position 2 of 3."), `no status announces the move: ${statuses.join(" | ")}`);
+  const previewLabels = () => skillsLines(container).map((line) => line.split(":")[0]);
+  assert.deepEqual(previewLabels(), [second.label, first.label, last.label], "the preview didn't move the category down");
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { id: string }[] } } | null;
+  assert.deepEqual(saved?.skills.items.map((category) => category.id), [second.id, first.id, last.id], "the move wasn't autosaved");
+
+  await act(async () => moveButton(`Move ${first.label} up`).click());
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [first, second, last], "the store didn't move the category back up");
+  assert.deepEqual(categoryLabels(card), [first.label, second.label, last.label], "the Skills card didn't move the category back up");
+  assert.deepEqual(previewLabels(), [first.label, second.label, last.label], "the preview didn't move the category back up");
+  await unmount();
+});
+
+test("picking up a category's handle with Space and moving it down swaps it with the next in the Skills card, the store, the preview and the autosaved resume, announced as a category", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [first, second, last] = resume()?.skills.items ?? [];
+  assert.ok(first && second && last, "the design has fewer than three categories");
+  // jsdom lays nothing out, so each category block gets a box, stacked 80px apart.
+  const handles = [...card.querySelectorAll('button[aria-label^="Drag "]')];
+  assert.equal(handles.length, 3, "the categories don't each have a drag handle");
+  handles.forEach((handle, index) => {
+    const block = handle.closest("li");
+    assert.ok(block, "a drag handle is outside a category");
+    block.getBoundingClientRect = () => new window.DOMRect(0, index * 80, 200, 80);
+  });
+  const handle = card.querySelector(`button[aria-label="Drag ${first.label}"]`);
+  assert.ok(handle instanceof window.HTMLButtonElement, `the Skills card has no "Drag ${first.label}" button`);
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  await press("ArrowDown");
+  await press("Space");
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [second, first, last], "the store didn't swap the categories");
+  assert.deepEqual(categoryLabels(card), [second.label, first.label, last.label], "the Skills card didn't swap the categories");
+  assert.deepEqual(
+    skillsLines(container).map((line) => line.split(":")[0]),
+    [second.label, first.label, last.label],
+    "the preview didn't swap the categories",
+  );
+  // The links', education entries' and experience entries' sortable lists have live regions of their own.
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes("Dropped category 1 at position 2 of 3."), `the drop wasn't announced as a category: ${announced.join(" | ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { id: string }[] } } | null;
+  assert.deepEqual(saved?.skills.items.map((category) => category.id), [second.id, first.id, last.id], "the drag wasn't autosaved");
   await unmount();
 });
 

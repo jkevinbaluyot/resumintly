@@ -2,8 +2,8 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, useState, type FunctionComponent } from "react";
-import { skillsEditorFixtures, type SkillsEditorProps } from "../../lib/editor-fixture.ts";
+import { act, createElement, Fragment, useState, type FunctionComponent } from "react";
+import { skillsEditorFixtures, type SkillsEditorProps, type SortableListProps } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf, typeInto } from "../test-dom.ts";
 
 // Skills with ids from their position, as `skill-1`, `skill-2`.
@@ -247,15 +247,26 @@ test("every control calls its handler with its category's id and the skill's id"
     ["section", "up"],
     ["section", "down"],
     ["visible", false],
-    ...skillsEditorFixtures.design.items.flatMap(({ id, items }) => [
-      ["move category", id, "up"],
-      ["move category", id, "down"],
+    // The first category can't move up, nor the last down: their buttons are disabled.
+    ...skillsEditorFixtures.design.items.flatMap(({ id, items }, index, categories) => [
+      ...(index === 0 ? [] : [["move category", id, "up"]]),
+      ...(index === categories.length - 1 ? [] : [["move category", id, "down"]]),
       ["remove category", id],
       ...items.map((skill) => ["remove skill", id, skill.id]),
       ["add skill", id],
     ]),
     ["add category"],
   ]);
+  await unmount();
+});
+
+test("up is disabled on the first category and down on the last; the rest stay enabled", async () => {
+  // The design's three categories, so the middle one shows both buttons enabled.
+  const { container, unmount } = await renderCard();
+  const disabled = [...container.querySelectorAll("li button")]
+    .filter((button) => button instanceof window.HTMLButtonElement && button.disabled)
+    .map((button) => button.getAttribute("aria-label"));
+  assert.deepEqual(disabled, ["Move Languages up", "Move Tools down"]);
   await unmount();
 });
 
@@ -439,6 +450,104 @@ test("a skill added without \"+ Add\" doesn't take the focus", async () => {
   await act(async () => elsewhere.click());
   assert.equal(inputValues(categories(container)[0]).at(-1), "Go", "Go wasn't added to Languages");
   assert.ok(document.activeElement === label, "focus left the Languages label");
+  await unmount();
+});
+
+// Stands in for the dnd-kit list: it draws its own <ul> and renders every category in it with a binding
+// of its own, recording what it was given and the nodes the bindings were handed.
+const fakeSortableList = () => {
+  const received: { ids: readonly string[]; onMove: unknown; listClassName: string }[] = [];
+  const rowRefs: (Element | null)[] = [];
+  const handleRefs: (Element | null)[] = [];
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove, renderItem, listClassName }) => {
+    received.push({ ids, onMove, listClassName });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) =>
+        createElement(
+          Fragment,
+          { key: id },
+          renderItem(id, index, {
+            setNode: (node) => {
+              rowRefs[index] = node;
+            },
+            style: { transform: `translate3d(0px, ${index}px, 0)` },
+            setHandleNode: (node) => {
+              handleRefs[index] = node;
+            },
+            handleProps: { "aria-roledescription": "sortable" },
+          }),
+        ),
+      ),
+    );
+  };
+  return { List, received, rowRefs, handleRefs };
+};
+
+test("a sortable list gets the category ids and its move handler, and each category's grip becomes its drag button", async () => {
+  const plain = await renderCard();
+  const plainRows = categories(plain.container).map((category) => category.outerHTML);
+  const plainListClass = plain.container.querySelector("section ul")?.className;
+  await plain.unmount();
+
+  const { List, received, rowRefs, handleRefs } = fakeSortableList();
+  const onMove = (from: number, to: number) => void [from, to];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, { sortable: { List, onMove } });
+  const last = received.at(-1);
+  assert.deepEqual(last?.ids, skillsEditorFixtures.design.items.map((category) => category.id));
+  assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");
+  assert.equal(last?.listClassName, plainListClass, "the list doesn't draw its <ul> as the plain list does");
+  const rows = categories(container);
+  assert.equal(rows.length, 3);
+  rows.forEach((row, index) => {
+    const name = skillsEditorFixtures.design.items[index]?.label;
+    assert.ok(rowRefs[index] === row, `${name}'s ref is not its block`);
+    assert.equal(row.getAttribute("style"), `transform: translate3d(0px, ${index}px, 0);`);
+    const handle = row.querySelector(":scope > * > button");
+    assert.ok(handle instanceof window.HTMLButtonElement, `${name}'s grip is not a button`);
+    assert.ok(handleRefs[index] === handle, `${name}'s handle ref is not its drag button`);
+    assert.equal(handle.getAttribute("aria-label"), `Drag ${name}`);
+    assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+    assert.equal(row.getAttribute("aria-roledescription"), null, "the block itself drags, not only its grip");
+    // Without its transform, and the grip taken out of its spacer and button, the block is the plain list's block.
+    const clone = row.cloneNode(true);
+    assert.ok(clone instanceof window.HTMLLIElement);
+    clone.removeAttribute("style");
+    const spacer = clone.firstElementChild;
+    const grip = spacer?.querySelector("svg");
+    assert.ok(spacer && grip, `${name} has no grip`);
+    grip.setAttribute("class", `${grip.getAttribute("class")}`.replace("lucide-grip-vertical ", "lucide-grip-vertical mt-2.5 "));
+    spacer.replaceWith(grip);
+    assert.equal(clone.outerHTML, plainRows[index], `${name}'s content changed`);
+  });
+  await unmount();
+});
+
+test("in a sortable list, clicking \"Add category\" still focuses the new category's label", async () => {
+  const { List } = fakeSortableList();
+  function SortableCard() {
+    const [skills, setSkills] = useState(skillsEditorFixtures.design);
+    return createElement(SkillsEditorCard, {
+      skills,
+      sortable: { List, onMove: noop },
+      onToggleVisible: noop,
+      onMoveSection: noop,
+      onLabelChange: noop,
+      onSkillChange: noop,
+      onAddSkill: noop,
+      onRemoveSkill: noop,
+      onAddCategory: () =>
+        setSkills((current) => ({ ...current, items: [...current.items, { id: "skills-added", label: "", items: [] }] })),
+      onRemoveCategory: noop,
+      onMoveCategory: noop,
+    });
+  }
+  const { container, unmount } = await render(createElement(SortableCard));
+  await act(async () => addCategoryButton(container).click());
+  const label = container.querySelector('input[aria-label="Category 4 label"]');
+  assert.ok(label instanceof window.HTMLInputElement, "no label input for the new category");
+  assert.ok(document.activeElement === label, "focus isn't on the new category's label");
   await unmount();
 });
 

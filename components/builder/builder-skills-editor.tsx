@@ -1,8 +1,14 @@
 "use client";
 
+import { SortableList } from "@/components/builder/builder-sortable-list";
+import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-buttons";
 import { SkillsEditorCard } from "@/components/editor/editor-skills-card";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
+import type { SortableListProps } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
+
+// The sortable list for the categories, so a drag is announced as moving a category.
+const SortableCategoryList = (props: SortableListProps) => <SortableList {...props} itemName="category" />;
 
 /**
  * The Skills editor card, drawn from the store's resume skills. "Add category" appends a category
@@ -10,7 +16,9 @@ import { noop } from "@/lib/noop";
  * A category's "+ Add" appends an empty skill, a typed skill is stored as typed and a chip's remove
  * button drops it. Its show/hide switch updates the store, so the preview and the autosave follow.
  * Until the saved resume is read back it renders nothing: the Header card above shows the Editor
- * pane's one loading status. Moving the section or its categories is not wired yet.
+ * pane's one loading status. A category's up and down buttons move it one place, read out by a
+ * live region, and dragging its handle drops it where it is let go, as dnd-kit reads out. Moving
+ * the section is not wired yet.
  */
 export function BuilderSkillsEditor() {
   const skills = useResumeStore((state) => state.resume.skills);
@@ -21,23 +29,36 @@ export function BuilderSkillsEditor() {
   const updateSkill = useResumeStore((state) => state.updateSkill);
   const removeSkill = useResumeStore((state) => state.removeSkill);
   const setSectionVisible = useResumeStore((state) => state.setSectionVisible);
+  const moveItem = useResumeStore((state) => state.moveItem);
   const hydrated = useResumeStoreHydrated();
+  const moveCategory = (from: number, to: number) => moveItem("skills", from, to);
+  const { moveStatus, onMove } = useBuilderMoveButtons(
+    "category",
+    skills.items.map((category) => category.id),
+    moveCategory,
+  );
 
   if (!hydrated) {
     return null;
   }
   return (
-    <SkillsEditorCard
-      skills={skills}
-      onToggleVisible={(next) => setSectionVisible("skills", next)}
-      onMoveSection={noop}
-      onLabelChange={(id, label) => updateItem("skills", id, { label })}
-      onSkillChange={updateSkill}
-      onAddSkill={addSkill}
-      onRemoveSkill={removeSkill}
-      onAddCategory={() => addItem("skills")}
-      onRemoveCategory={(id) => removeItem("skills", id)}
-      onMoveCategory={noop}
-    />
+    <>
+      <SkillsEditorCard
+        skills={skills}
+        sortable={{ List: SortableCategoryList, onMove: moveCategory }}
+        onToggleVisible={(next) => setSectionVisible("skills", next)}
+        onMoveSection={noop}
+        onLabelChange={(id, label) => updateItem("skills", id, { label })}
+        onSkillChange={updateSkill}
+        onAddSkill={addSkill}
+        onRemoveSkill={removeSkill}
+        onAddCategory={() => addItem("skills")}
+        onRemoveCategory={(id) => removeItem("skills", id)}
+        onMoveCategory={onMove}
+      />
+      <p role="status" className="sr-only">
+        {moveStatus}
+      </p>
+    </>
   );
 }

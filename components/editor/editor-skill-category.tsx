@@ -2,10 +2,11 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { GripVertical, Plus, X } from "lucide-react";
+import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { EditorInput } from "@/components/editor/editor-input";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { SkillChip } from "@/components/editor/editor-skill-chip";
-import type { MoveDirection, SkillsEditorProps } from "@/lib/editor-fixture";
+import type { MoveDirection, SkillsEditorProps, SortableRowBinding } from "@/lib/editor-fixture";
 import { uniqueNames } from "@/lib/unique-names";
 
 export type SkillCategoryBlockProps = {
@@ -20,6 +21,12 @@ export type SkillCategoryBlockProps = {
   onRemoveSkill: (skillId: string) => void;
   onRemove: () => void;
   onMove: (direction: MoveDirection) => void;
+  /** Disables the up button, as on the first category. */
+  moveUpDisabled?: boolean;
+  /** Disables the down button, as on the last category. */
+  moveDownDisabled?: boolean;
+  /** Set by a sortable list: the block's node and drag transform, and props that turn the grip into a drag button. */
+  sortable?: SortableRowBinding;
 };
 
 /**
@@ -71,7 +78,11 @@ export function SkillCategoryBlock({
   onRemoveSkill,
   onRemove,
   onMove,
+  moveUpDisabled,
+  moveDownDisabled,
+  sortable,
 }: SkillCategoryBlockProps) {
+  const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
   const skillNames = uniqueNames(
     category.items.map(({ text }) => text),
     "skill",
@@ -86,9 +97,15 @@ export function SkillCategoryBlock({
   };
 
   return (
-    <li className="flex items-start gap-2">
-      {/* Decorative until categories can be dragged: up and down move them for now. */}
-      <GripVertical aria-hidden="true" className="mt-2.5 size-4 shrink-0 text-subtle" />
+    <li ref={setNode} style={style} className="flex items-start gap-2">
+      {/* Decorative in a plain list, where up and down move the category; a drag button, as low, in a sortable one. */}
+      {handleProps ? (
+        <div className="mt-2.5 flex shrink-0">
+          <DragHandle itemName={name} handleProps={handleProps} setHandleNode={setHandleNode} />
+        </div>
+      ) : (
+        <GripVertical aria-hidden="true" className="mt-2.5 size-4 shrink-0 text-subtle" />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-center gap-2">
           <EditorInput
@@ -99,7 +116,7 @@ export function SkillCategoryBlock({
           />
           {/* The × sits past the row's edge by its own padding, as in a list row. */}
           <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-            <MoveButtons itemName={name} onMove={onMove} />
+            <MoveButtons itemName={name} onMove={onMove} moveUpDisabled={moveUpDisabled} moveDownDisabled={moveDownDisabled} />
             <button
               type="button"
               aria-label={`Remove category ${name}`}
