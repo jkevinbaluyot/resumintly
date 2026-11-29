@@ -121,6 +121,21 @@ const wait = async (ms: number) => {
   await settle();
 };
 
+// Focuses a drag handle, picks it up with Space, presses `keys` and drops it with Space, as a keyboard user drags.
+const keyboardDrag = async (handle: HTMLElement, ...keys: string[]) => {
+  handle.focus();
+  const press = (code: string) =>
+    act(async () => {
+      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+    });
+  await press("Space");
+  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+  await wait(1);
+  for (const key of keys) await press(key);
+  await press("Space");
+  await settle();
+};
+
 // The paths the frame sent the browser to through the App Router's router.
 const pushed: string[] = [];
 beforeEach(() => {
@@ -2636,6 +2651,7 @@ test("the Editor pane's Skills card has the same markup as the Skills card drawn
       skills,
       // Sortable as the wired card is, so its categories have the same drag buttons.
       sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "category" }), onMove: noop },
+      sortableSkills: { List: (props: object) => createElement(SortableList, { ...props, itemName: "skill", wrap: true }), onMove: noop },
       onToggleVisible: noop,
       onMoveSection: noop,
       onLabelChange: noop,
@@ -2785,27 +2801,18 @@ test("picking up a category's handle with Space and moving it down swaps it with
   const [first, second, last] = resume()?.skills.items ?? [];
   assert.ok(first && second && last, "the design has fewer than three categories");
   // jsdom lays nothing out, so each category block gets a box, stacked 80px apart.
-  const handles = [...card.querySelectorAll('button[aria-label^="Drag "]:not([aria-label="Drag Skills"])')];
-  assert.equal(handles.length, 3, "the categories don't each have a drag handle");
+  // By name, as each skill chip has a drag handle too.
+  const handles = [first, second, last].map((category) => card.querySelector(`button[aria-label="Drag ${category.label}"]`));
   handles.forEach((handle, index) => {
+    assert.ok(handle instanceof window.HTMLButtonElement, "a category has no drag handle");
     const block = handle.closest("li");
     assert.ok(block, "a drag handle is outside a category");
     block.getBoundingClientRect = () => new window.DOMRect(0, index * 80, 200, 80);
   });
-  const handle = card.querySelector(`button[aria-label="Drag ${first.label}"]`);
+  const handle = handles[0];
   assert.ok(handle instanceof window.HTMLButtonElement, `the Skills card has no "Drag ${first.label}" button`);
-  handle.focus();
-  const press = (code: string) =>
-    act(async () => {
-      handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
-    });
 
-  await press("Space");
-  // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
-  await wait(1);
-  await press("ArrowDown");
-  await press("Space");
-  await settle();
+  await keyboardDrag(handle, "ArrowDown");
 
   assert.deepEqual(resume()?.skills.items, [second, first, last], "the store didn't swap the categories");
   assert.deepEqual(categoryLabels(card), [second.label, first.label, last.label], "the Skills card didn't swap the categories");
@@ -2820,6 +2827,38 @@ test("picking up a category's handle with Space and moving it down swaps it with
   await wait(AUTOSAVE_DELAY_MS);
   const saved = savedResume() as { skills: { items: { id: string }[] } } | null;
   assert.deepEqual(saved?.skills.items.map((category) => category.id), [second.id, first.id, last.id], "the drag wasn't autosaved");
+  await unmount();
+});
+
+test("picking up a skill chip's handle with Space and moving it right swaps it with the next skill in the store and the category's preview line, and leaves the categories in place", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const [languages, ...others] = resume()?.skills.items ?? [];
+  assert.ok(languages && languages.items.length >= 3, "the first category has fewer than three skills");
+  const [a, b, ...rest] = languages.items;
+  assert.equal(skillsLine(container, languages.label), `${languages.label}: ${[a, b, ...rest].map((skill) => skill.text).join(", ")}`);
+  // jsdom lays nothing out, so each chip gets a box, side by side 80px apart.
+  languages.items.forEach((skill, index) => {
+    const chip = card.querySelector(`button[aria-label="Drag ${skill.text} in ${languages.label}"]`)?.closest("li");
+    assert.ok(chip, `the Skills card has no drag handle for ${skill.text}`);
+    chip.getBoundingClientRect = () => new window.DOMRect(index * 80, 0, 70, 24);
+  });
+  const handle = card.querySelector(`button[aria-label="Drag ${a.text} in ${languages.label}"]`);
+  assert.ok(handle instanceof window.HTMLButtonElement, `the Skills card has no "Drag ${a.text} in ${languages.label}" button`);
+
+  await keyboardDrag(handle, "ArrowRight");
+
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: [b, a, ...rest] }, ...others], "the store didn't swap only those skills");
+  assert.equal(
+    skillsLine(container, languages.label),
+    `${languages.label}: ${[b, a, ...rest].map((skill) => skill.text).join(", ")}`,
+    "the preview line didn't follow the move",
+  );
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent);
+  assert.ok(announced.includes(`Dropped skill 1 at position 2 of ${languages.items.length}.`), `the drop wasn't announced as a skill: ${announced.join(" | ")}`);
+  await wait(AUTOSAVE_DELAY_MS);
+  const saved = savedResume() as { skills: { items: { items: { id: string }[] }[] } } | null;
+  assert.deepEqual(saved?.skills.items[0]?.items.map((skill) => skill.id), [b.id, a.id, ...rest.map((skill) => skill.id)], "the move wasn't autosaved");
   await unmount();
 });
 
