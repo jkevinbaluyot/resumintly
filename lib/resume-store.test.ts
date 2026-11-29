@@ -410,6 +410,22 @@ test("removeBullet removes only the bullet with the given id from the given entr
   assert.deepEqual(globex, resumeWithExperience().experience.items[1]);
 });
 
+test("moveBullet moves a bullet by index within the given entry only", () => {
+  const store = createResumeStore({ initialResume: resumeWithExperience() });
+  store.getState().moveBullet("acme", 2, 0);
+  const [acme, globex] = store.getState().resume.experience.items;
+  assert.deepEqual(
+    acme.bullets.map((bullet) => bullet.id),
+    ["acme-3", "acme-1", "acme-2"],
+  );
+  assert.deepEqual(globex, resumeWithExperience().experience.items[1]);
+  store.getState().moveBullet("acme", 0, 1);
+  assert.deepEqual(
+    store.getState().resume.experience.items[0].bullets.map((bullet) => bullet.id),
+    ["acme-1", "acme-3", "acme-2"],
+  );
+});
+
 test("bullet actions with an unknown entry or bullet id leave the state unchanged", () => {
   const store = createResumeStore({ initialResume: resumeWithExperience() });
   const before = store.getState();
@@ -425,6 +441,17 @@ test("bullet actions with an unknown entry or bullet id leave the state unchange
   store.getState().removeBullet("missing", "acme-1");
   store.getState().removeBullet("acme", "missing");
   store.getState().removeBullet("globex", "acme-1");
+  store.getState().moveBullet("missing", 0, 1);
+  for (const [from, to] of [
+    [1, 1],
+    [-1, 0],
+    [0, -1],
+    [3, 0],
+    [0, 3],
+    [0.5, 1],
+  ]) {
+    store.getState().moveBullet("acme", from, to);
+  }
   assert.equal(store.getState(), before);
   assert.equal(notified, 0);
 });
@@ -438,6 +465,7 @@ test("bullet actions do not mutate the previous resume", () => {
   store.getState().updateBullet("acme", added, "New");
   store.getState().updateBullet("acme", "acme-2", "Changed");
   store.getState().removeBullet("acme", "acme-3");
+  store.getState().moveBullet("acme", 1, 0);
   assert.deepEqual(before, snapshot);
   assert.equal(store.getState().resume.experience.items[1], before.experience.items[1], "an untouched entry was copied");
 });

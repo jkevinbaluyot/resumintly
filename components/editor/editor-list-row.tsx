@@ -24,6 +24,12 @@ export type ListRowProps = {
 // Padded past the row's edges by as much as it is padded, so the tint doesn't move the content.
 const highlightClasses = " -mx-2 rounded-xl px-2 py-1 has-[input:focus]:bg-border/60";
 
+// The drop line sits in the gap above or below the row, by the side the dragged row will drop on.
+const dropLineEdge = { before: "-top-1", after: "-bottom-1" };
+// The drop line runs from the content's left edge (past the 16px handle and 8px gap) to the row's right edge,
+// both 8px further in when the focus tint pads the row.
+const dropLineInset = { padded: "left-8 right-2", plain: "left-6 right-0" };
+
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
 export function ListRow({
   itemName,
@@ -36,9 +42,13 @@ export function ListRow({
   sortable,
   children,
 }: ListRowProps) {
-  const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
+  const { setNode, style, handleProps, setHandleNode, dropIndicator } = sortable ?? {};
   return (
-    <li ref={setNode} style={style} className={`flex items-center gap-2${highlightFocus ? highlightClasses : ""}`}>
+    <li
+      ref={setNode}
+      style={style}
+      className={`flex items-center gap-2${highlightFocus ? highlightClasses : ""}${dropIndicator ? " relative" : ""}`}
+    >
       <DragHandle itemName={itemName} handleProps={handleProps} setHandleNode={setHandleNode} />
       <div className="min-w-0 flex-1">{children}</div>
       {/* The × sits past the row's edge by its own padding, so its icon lines up with the fields above. */}
@@ -58,6 +68,12 @@ export function ListRow({
           <X aria-hidden="true" className="size-4" />
         </button>
       </div>
+      {dropIndicator && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute ${dropLineInset[highlightFocus ? "padded" : "plain"]} h-1 rounded-full bg-accent ${dropLineEdge[dropIndicator]}`}
+        />
+      )}
     </li>
   );
 }

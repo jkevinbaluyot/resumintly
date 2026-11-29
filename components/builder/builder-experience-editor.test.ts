@@ -76,6 +76,7 @@ const renderStandaloneCard = (expandedId?: string) => {
             onCollapse: noop,
             onRemove: noop,
             onMove: noop,
+            sortableBullets: { List: (props: object) => createElement(SortableList, { ...props, itemName: "bullet" }), onMove: noop },
           }),
         sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "experience entry" }), onMove: noop },
         onToggleVisible: noop,
@@ -84,6 +85,7 @@ const renderStandaloneCard = (expandedId?: string) => {
         onMove: noop,
         onAdd: noop,
       }),
+      createElement("p", { role: "status", className: "sr-only" }),
       createElement("p", { role: "status", className: "sr-only" }),
     ),
   );

@@ -17,7 +17,9 @@ export function useBuilderMoveButtons(itemName: string, ids: readonly string[], 
     const to = direction === "up" ? from - 1 : from + 1;
     if (from === -1 || to < 0 || to >= ids.length) return;
     move(from, to);
-    setMoveStatus(moveAnnouncement(itemName, from, to, ids.length));
+    const next = moveAnnouncement(itemName, from, to, ids.length);
+    // The same move twice would leave the live region's text unchanged and unread: a trailing no-break space changes it.
+    setMoveStatus((previous) => (previous === next ? `${next}\u00A0` : next));
   };
   return { moveStatus, onMove };
 }

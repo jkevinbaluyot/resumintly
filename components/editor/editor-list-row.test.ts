@@ -138,3 +138,49 @@ test("a sortable row puts its grip in a named drag button and takes the list's r
   assert.deepEqual(clicks, ["handle"]);
   await unmount();
 });
+
+// The decorative accent line a row draws while a drag is over it, or null.
+const dropLine = (row: Element) => row.querySelector(":scope > span.bg-accent");
+
+for (const [side, edge] of [
+  ["before", "-top-1"],
+  ["after", "-bottom-1"],
+] as const) {
+  test(`a sortable row told the drop lands ${side} it draws a decorative accent line on that side`, async () => {
+    const { container, unmount } = await renderRow({ sortable: { dropIndicator: side } });
+    const row = container.querySelector("li");
+    assert.ok(row, "the row is not a list item");
+    // jsdom applies no styles, so the line is checked by its classes.
+    assert.ok(row.classList.contains("relative"), `the row doesn't place the line: ${row.className}`);
+    const line = dropLine(row);
+    assert.ok(line, "the row draws no accent line");
+    assert.equal(line.getAttribute("aria-hidden"), "true");
+    // It starts at the content's left edge, past the 16px handle and 8px gap, and ends at the row's right edge.
+    for (const name of ["absolute", "left-6", "right-0", "h-1", "rounded-full", edge]) {
+      assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+    }
+    await unmount();
+  });
+}
+
+test("a bullet row's drop line skips the row's focus padding on both sides", async () => {
+  const { container, unmount } = await renderRow({ highlightFocus: true, sortable: { dropIndicator: "after" } });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  const line = dropLine(row);
+  assert.ok(line, "the row draws no accent line");
+  // The row is padded 8px past its content, so the line starts 8px further in (handle, gap) and stops 8px short.
+  for (const name of ["left-8", "right-2"]) {
+    assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+  }
+  await unmount();
+});
+
+test("a sortable row with no drop side draws no line", async () => {
+  const { container, unmount } = await renderRow({ sortable: { style: {} } });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  assert.equal(dropLine(row), null, "the row draws a line with no drag over it");
+  assert.equal(row.className, "flex items-center gap-2");
+  await unmount();
+});

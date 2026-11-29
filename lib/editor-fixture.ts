@@ -34,6 +34,8 @@ export type SortableRowBinding = {
   /** The attributes and listeners that make the handle drag. Given, they turn the grip into a button. */
   handleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
   setHandleNode?: (node: HTMLButtonElement | null) => void;
+  /** While a drag is over this row, the side the dragged row will drop on, for the row to draw its drop line. */
+  dropIndicator?: "before" | "after";
 };
 
 /**
@@ -274,6 +276,8 @@ export type ExperienceEntryProps = ExperienceEntryEvents & {
   moveUpDisabled?: boolean;
   /** Disables the title row's down button, as on the last entry. */
   moveDownDisabled?: boolean;
+  /** Makes the bullets draggable. Without it they render as a plain list. */
+  sortableBullets?: SortableItems;
 };
 
 const [northwind] = exampleResume.experience.items;
