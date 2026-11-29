@@ -39,6 +39,8 @@ export type ResumeState = {
   updateSummary: (patch: Partial<Resume["summary"]>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setSectionVisible: (section: ToggleableSectionKey, visible: boolean) => void;
+  /** Moves the section at index `from` of `settings.sectionOrder` to index `to`. Invalid or equal indexes do nothing. */
+  moveSection: (from: number, to: number) => void;
   setReferencesMode: (mode: ReferencesMode) => void;
   /** Appends a blank item and returns its id. */
   addItem: (section: ListSectionKey) => string;
@@ -254,6 +256,15 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
           set((state) => ({
             resume: { ...state.resume, [section]: { ...state.resume[section], visible } },
           })),
+
+        moveSection: (from, to) =>
+          set((state) => {
+            const next = moved(state.resume.settings.sectionOrder, from, to);
+            if (!next) {
+              return state;
+            }
+            return { resume: { ...state.resume, settings: { ...state.resume.settings, sectionOrder: next } } };
+          }),
 
         setReferencesMode: (mode) =>
           set((state) => ({

@@ -265,6 +265,52 @@ test("moveLink builds new arrays and leaves the previous state untouched", () =>
   assert.equal(after.education, before.education);
 });
 
+test("moveSection moves a section forward by index", () => {
+  const store = createResumeStore();
+  store.getState().moveSection(0, 2);
+  assert.deepEqual(store.getState().resume.settings.sectionOrder, ["education", "experience", "summary", "skills"]);
+});
+
+test("moveSection moves a section backward by index", () => {
+  const store = createResumeStore();
+  store.getState().moveSection(3, 2);
+  assert.deepEqual(store.getState().resume.settings.sectionOrder, ["summary", "education", "skills", "experience"]);
+});
+
+test("moveSection with out-of-range or equal indexes leaves the state unchanged", () => {
+  const store = createResumeStore();
+  const before = store.getState();
+  let notified = 0;
+  store.subscribe(() => {
+    notified += 1;
+  });
+  for (const [from, to] of [
+    [1, 1],
+    [-1, 0],
+    [0, -1],
+    [4, 0],
+    [0, 4],
+    [0.5, 1],
+  ]) {
+    store.getState().moveSection(from, to);
+  }
+  assert.equal(store.getState(), before);
+  assert.equal(notified, 0);
+});
+
+test("moveSection builds new objects and leaves the previous state untouched", () => {
+  const store = createResumeStore();
+  const before = store.getState().resume;
+  const beforeOrder = before.settings.sectionOrder;
+  store.getState().moveSection(3, 0);
+  const after = store.getState().resume;
+  assert.notEqual(after.settings, before.settings);
+  assert.notEqual(after.settings.sectionOrder, beforeOrder);
+  assert.deepEqual(beforeOrder, ["summary", "education", "experience", "skills"]);
+  assert.equal(after.settings.template, before.settings.template);
+  assert.equal(after.skills, before.skills);
+});
+
 test("updateItem merges fields into the item with the given id", () => {
   const store = createResumeStore();
   const id = store.getState().addItem("experience");
