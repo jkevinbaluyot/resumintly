@@ -763,6 +763,23 @@ test("the Header and References cards sit outside the section list and their tit
   await unmount();
 });
 
+test("each middle section card is the direct content of its own item in one section list", async () => {
+  const { container, unmount } = await renderFrame();
+  const items = ["Summary", "Education", "Experience", "Skills"].map((title) => {
+    const card = editorCard(container, title);
+    const item = card.parentElement;
+    assert.ok(item?.tagName === "LI", `the ${title} card isn't the direct content of a list item`);
+    // Beside the card, only its editor's move announcements: the list adds no title row or wrapper of its own.
+    const others = [...item.children].filter((child) => child !== card).map((child) => `${child.tagName}[role=${child.getAttribute("role")}]`);
+    assert.ok(others.every((other) => other === "P[role=status]"), `the ${title} card's list item holds more than the card: ${others.join(", ")}`);
+    return item;
+  });
+  const list = items[0].parentElement;
+  assert.ok(list?.tagName === "UL" && items.every((item) => item.parentElement === list), "the middle cards aren't items of one list");
+  assert.equal(list.children.length, 4, "the section list holds more than the four middle cards");
+  await unmount();
+});
+
 // The Editor pane's middle card headings, and the preview's section headings, in order.
 const editorSections = (container: HTMLElement) =>
   [...container.querySelectorAll('section[aria-label="Editor"] section h2')].map((heading) => textOf(heading)).slice(1, -1);

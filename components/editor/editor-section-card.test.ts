@@ -220,3 +220,71 @@ test("a movable row in a sortable list disables its up and down buttons as the l
   assert.equal(control(last.container, "Move Summary down").disabled, true, "down isn't disabled on the last section");
   await last.unmount();
 });
+
+// The title row's elements in document order, as `tag.class "aria-label"` indented by depth; what icons and buttons hold is left out.
+const rowShape = (row: Element, depth = 0): string[] =>
+  [...row.children].flatMap((child) => {
+    const tag = child.tagName.toLowerCase();
+    const label = child.getAttribute("aria-label");
+    const own = `${"  ".repeat(depth)}${tag}.${child.getAttribute("class")}${label ? ` "${label}"` : ""}`;
+    return tag === "svg" || tag === "button" ? [own] : [own, ...rowShape(child, depth + 1)];
+  });
+
+const moveClass =
+  "inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-subtle/40 disabled:hover:text-muted";
+const switchClass =
+  "inline-flex h-4.5 w-8 shrink-0 items-center rounded-full bg-subtle/40 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent";
+
+test("a movable row outside a sortable list keeps the Summary card UI's title row: decorative grip, icon, heading, count, moves, eye, switch", async () => {
+  const { container, unmount } = await renderCard(sectionTitleRowFixtures.withCount);
+  const row = titleRow(container);
+  assert.equal(row.getAttribute("class"), "mb-2 flex h-6 items-center gap-2");
+  assert.deepEqual(rowShape(row), [
+    "svg.lucide lucide-grip-vertical size-4 shrink-0 text-subtle",
+    "svg.section-icon",
+    "h2.font-display text-lg",
+    "div.ml-auto flex items-center gap-2",
+    "  p.text-xs leading-4 text-muted",
+    "  div.flex items-center gap-0.5",
+    `    button.${moveClass} "Move Experience up"`,
+    `    button.${moveClass} "Move Experience down"`,
+    "  svg.lucide lucide-eye size-4 text-accent",
+    `  button.${switchClass} "Show Experience"`,
+  ]);
+  assert.equal(row.firstElementChild?.getAttribute("aria-hidden"), "true", "the grip isn't decorative");
+  assert.equal(row.querySelectorAll("button:disabled").length, 0, "a title row button is disabled");
+  await unmount();
+});
+
+test("in a sortable list, a movable row's grip becomes its drag button and the rest of the title row is unchanged", async () => {
+  const props = {
+    ...sectionTitleRowFixtures.withCount,
+    icon: createElement("svg", { "aria-hidden": "true", class: "section-icon" }),
+    onToggleVisible: noop,
+    onMoveSection: noop,
+  };
+  const sortable = await render(
+    createElement(
+      SectionTitleRowSortable.Provider,
+      { value: { handleProps: { "aria-roledescription": "sortable" }, setHandleNode: noop } },
+      createElement(SectionCard, props, createElement("input", { "aria-label": "Content" })),
+    ),
+  );
+  const plain = await renderCard(sectionTitleRowFixtures.withCount);
+  const bound = titleRow(sortable.container);
+  const unbound = titleRow(plain.container);
+  const handle = bound.firstElementChild;
+  assert.ok(handle && handle.matches('button[aria-label="Drag Experience"]'), "the bound row's grip isn't its drag button");
+  assert.ok(handle.firstElementChild?.matches('svg.lucide-grip-vertical[aria-hidden="true"]'), "the drag button doesn't show the decorative grip");
+  assert.ok(unbound.firstElementChild?.matches("svg.lucide-grip-vertical"), "the plain row doesn't start with the grip");
+  assert.equal(bound.getAttribute("class"), unbound.getAttribute("class"), "the row's container classes differ");
+  // The row without its first element, the grip; useId hands each root its own heading id.
+  const withoutGrip = (row: Element) => {
+    const copy = row.cloneNode(true) as Element;
+    copy.firstElementChild?.remove();
+    return copy.outerHTML.replace(/ id="[^"]*"/g, "");
+  };
+  assert.equal(withoutGrip(bound), withoutGrip(unbound), "the title rows differ past the grip");
+  await sortable.unmount();
+  await plain.unmount();
+});
