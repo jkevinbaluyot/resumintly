@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useId, type ReactNode } from "react";
-import { Eye, GripVertical, Lock } from "lucide-react";
+import { Eye, Lock } from "lucide-react";
 import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { MoveButtons, type MoveButtonsProps } from "@/components/editor/editor-move-buttons";
 import { Switch } from "@/components/editor/editor-switch";
@@ -65,11 +65,8 @@ export function SectionCard({
       <div className="mb-2 flex h-6 items-center gap-2">
         {fixed ? (
           <Lock aria-hidden="true" className="size-3 text-subtle" />
-        ) : sortable?.handleProps ? (
-          <DragHandle itemName={title} handleProps={sortable.handleProps} setHandleNode={sortable.setHandleNode} />
         ) : (
-          // Decorative until sections can be dragged: up and down move them for now.
-          <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
+          <DragHandle itemName={title} handleProps={sortable?.handleProps} setHandleNode={sortable?.setHandleNode} />
         )}
         {icon}
         <h2 id={headingId} className="font-display text-lg">
