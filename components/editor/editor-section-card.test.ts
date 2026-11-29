@@ -172,7 +172,7 @@ test("a row fixed at the bottom has the eye and the switch, but no drag handle o
 test("a row fixed at the top has no drag handle, no up and down buttons and no switch", async () => {
   const { container, unmount } = await render(createElement(SectionCard, { title: "Header", icon: null, fixed: "top" }, createElement("input")));
   const row = titleRow(container);
-  assert.equal(row.querySelector("svg.lucide-grip-vertical"), null, "the row has a drag handle");
+  assert.ok(!row.querySelector("svg.lucide-grip-vertical"), "the row has a drag handle");
   assert.equal(row.querySelectorAll("button").length, 0, "the row has buttons");
   await unmount();
 });

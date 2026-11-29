@@ -753,10 +753,10 @@ test("the Header and References cards sit outside the section list and their tit
   assert.ok(editorCard(container, "Summary").closest("li"), "the Summary card is not in the section list");
   for (const title of ["Header", "References"]) {
     const card = editorCard(container, title);
-    assert.equal(card.closest("li"), null, `the ${title} card is a sortable item`);
+    assert.ok(!card.closest("li"), `the ${title} card is a sortable item`);
     const row = card.querySelector("h2")?.parentElement;
     assert.ok(row, `the ${title} card has no title row`);
-    assert.equal(row.querySelector("svg.lucide-grip-vertical"), null, `the ${title} row has a drag handle`);
+    assert.ok(!row.querySelector("svg.lucide-grip-vertical"), `the ${title} row has a drag handle`);
     const names = [...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? textOf(button));
     assert.ok(!names.some((name) => /^(Drag|Move) /.test(name)), `the ${title} row has a drag or move button: ${names.join(", ")}`);
   }
@@ -866,7 +866,7 @@ const hideSkills = async (container: HTMLElement) => {
   await act(async () => toggle.click());
   await settle();
   assert.ok(!previewSections(container).includes("Skills"), "the preview still shows the hidden Skills section");
-  // Lets the autosave run: while its timer is pending on the mocked clock, a keyboard pickup never reacts to the arrow keys.
+  // node:test's mock timers skip a no-delay setTimeout (dnd-kit's keydown attach) while another timer is pending, so let the autosave run first.
   await wait(AUTOSAVE_DELAY_MS);
   return toggle;
 };
