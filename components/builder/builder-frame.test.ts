@@ -2272,6 +2272,30 @@ for (const [key, title] of [
     await act(async () => toggle.click());
     await settle();
     assert.ok(previewHeadings().includes(title), `the preview didn't show the ${title} section again`);
+    await wait(AUTOSAVE_DELAY_MS);
+    const resaved = ResumeSchema.safeParse(savedResume());
+    assert.ok(resaved.success, "nothing valid was saved");
+    assert.equal(resaved.data[key].visible, true, `showing ${title} again wasn't autosaved`);
+    await unmount();
+  });
+
+  test(`after a reload, a hidden ${title} stays hidden: its switch is off, its card dimmed and the preview leaves it out`, async () => {
+    const first = await renderFrame();
+    const firstToggle = editorCard(first.container, title).querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.ok(firstToggle instanceof window.HTMLElement, `the ${title} card has no "Show ${title}" switch`);
+    await act(async () => firstToggle.click());
+    await wait(AUTOSAVE_DELAY_MS);
+    await first.unmount();
+
+    const { container, unmount } = await renderFrame();
+    const card = editorCard(container, title);
+    const toggle = card.querySelector(`[role="switch"][aria-label="Show ${title}"]`);
+    assert.equal(toggle?.getAttribute("aria-checked"), "false", `the ${title} switch showed as on after a reload`);
+    assert.ok(card.querySelector(".opacity-60"), `the hidden ${title} card wasn't dimmed after a reload`);
+    const preview = container.querySelector('section[aria-label="Preview"]');
+    assert.ok(preview, "the frame has no Preview pane");
+    const headings = [...preview.querySelectorAll("h2")].map((heading) => textOf(heading));
+    assert.ok(!headings.includes(title), `the preview showed the hidden ${title} section after a reload`);
     await unmount();
   });
 
@@ -2295,6 +2319,35 @@ for (const [key, title] of [
     await unmount();
   });
 }
+
+test('switching References off hides the "available upon request" line, and switching it on shows it again', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = editorCard(container, "References");
+  const onRequest = [...card.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  const toggle = card.querySelector('[role="switch"][aria-label="Show References"]');
+  assert.ok(toggle instanceof window.HTMLElement, 'the References card has no "Show References" switch');
+  const preview = container.querySelector('section[aria-label="Preview"]');
+  assert.ok(preview, "the frame has no Preview pane");
+  const line = "References available upon request.";
+  const previewLines = () => [...preview.querySelectorAll("p")].map((paragraph) => textOf(paragraph));
+
+  await act(async () => onRequest.click());
+  await settle();
+  assert.equal(resume()?.references.mode, "onRequest", "the picked mode wasn't stored");
+  assert.ok(previewLines().includes(line), "the preview didn't show the on-request line");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(!previewLines().includes(line), "the preview still showed the on-request line for hidden References");
+
+  await act(async () => toggle.click());
+  await settle();
+  assert.ok(previewLines().includes(line), "the preview didn't show the on-request line again");
+  await unmount();
+});
 
 test("a hidden Summary's field stays editable and its card content is dimmed", async () => {
   const { container, resume, unmount } = await renderFrame();
