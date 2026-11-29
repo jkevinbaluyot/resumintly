@@ -14,7 +14,12 @@ import {
   type DragEndEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  type SortingStrategy,
+} from "@dnd-kit/sortable";
 import { SortableRow } from "@/components/builder/builder-sortable-row";
 import type { SortableListProps } from "@/lib/editor-fixture";
 import {
@@ -28,11 +33,16 @@ import {
 // How far, in pixels, the mouse moves with its button down before the handle's row starts to drag.
 const MOUSE_DRAG_DISTANCE = 4;
 
+// No row moves out of the dragged row's way: a drop line shows where it will land instead.
+const keepRowsInPlace: SortingStrategy = () => null;
+
 /**
  * A list whose rows can be dragged into a new order by their handle, with the mouse, touch or the keyboard,
  * built on dnd-kit. It draws the rows in a <ul> of class `listClassName`
  * and reports a drop at a new place as a move from one index to another.
  * A live region announces the pickup, each move and the drop, naming rows by `itemName` ("Moved link 2 to position 1 of 3.").
+ * With `dropIndicator`, the other rows stay in place during a drag and the row it is over is told which side
+ * the dragged row will drop on, to draw a line there; without it, they move out of the dragged row's way.
  */
 export function SortableList({
   ids: givenIds,
@@ -40,7 +50,8 @@ export function SortableList({
   onMove,
   renderItem,
   itemName = "item",
-}: SortableListProps & { itemName?: string }) {
+  dropIndicator = false,
+}: SortableListProps & { itemName?: string; dropIndicator?: boolean }) {
   // The card hands a new array on every render; keyed on its contents, the ids, and the announcements built on them,
   // change only when the rows do, so dnd-kit doesn't resubscribe its live region on every keystroke.
   // JSON, so any id round-trips, even an empty one or one holding a separator character.
@@ -105,11 +116,11 @@ export function SortableList({
       onDragEnd={handleDragEnd}
       accessibility={{ announcements, screenReaderInstructions: { draggable: SORTABLE_INSTRUCTIONS } }}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <SortableContext items={ids} strategy={dropIndicator ? keepRowsInPlace : verticalListSortingStrategy}>
         {/* Inside the context, so the live region and instructions dnd-kit adds are the list's siblings, not its items. */}
         <ul className={listClassName}>
           {ids.map((rowId, index) => (
-            <SortableRow key={rowId} id={rowId} index={index} renderItem={renderItem} />
+            <SortableRow key={rowId} id={rowId} index={index} renderItem={renderItem} dropIndicator={dropIndicator} />
           ))}
         </ul>
       </SortableContext>

@@ -6,17 +6,20 @@ import type { SortableListProps, SortableRowBinding } from "../../lib/editor-fix
 import { closeDom, loadComponents, render } from "../test-dom.ts";
 
 const modules = await loadComponents(["builder-sortable-list", "builder-sortable-row"].map((name) => join(import.meta.dirname, `${name}.tsx`)));
-const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<SortableListProps & { itemName?: string }>;
+const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<
+  SortableListProps & { itemName?: string; dropIndicator?: boolean }
+>;
 
 after(closeDom);
 
 const ROW_HEIGHT = 40;
 
-// A row as a card draws it: the binding's node and style on the <li>, its handle props on a button.
-const renderRow = (id: string, index: number, { setNode, style, handleProps, setHandleNode }: SortableRowBinding) =>
+// A row as a card draws it: the binding's node and style on the <li>, its handle props on a button,
+// and the side of its drop line, if any, in an attribute.
+const renderRow = (id: string, index: number, { setNode, style, handleProps, setHandleNode, dropIndicator }: SortableRowBinding) =>
   createElement(
     "li",
-    { key: id, ref: setNode, style, "data-id": id },
+    { key: id, ref: setNode, style, "data-id": id, "data-drop-indicator": dropIndicator },
     createElement("button", { ...handleProps, ref: setHandleNode, type: "button", "aria-label": `Drag row ${index + 1}` }),
   );
 
@@ -289,4 +292,75 @@ test("the handle is described by instructions for the keyboard", async () => {
   const description = document.getElementById(handle.getAttribute("aria-describedby") ?? "");
   assert.ok(description, "the handle has no description");
   assert.match(description.textContent ?? "", /Space or Enter.*arrow keys.*Escape/);
+});
+
+// Renders the list with its drop line turned on, with each row's box stacked as in renderList.
+const renderIndicatorList = async (ids: readonly string[]) => {
+  const rendered = await render(
+    createElement(SortableList, { ids, onMove: () => {}, renderItem: renderRow, listClassName: LIST_CLASS, dropIndicator: true }),
+  );
+  rendered.container.querySelectorAll("li").forEach((row, index) => {
+    const top = index * ROW_HEIGHT;
+    row.getBoundingClientRect = () => new window.DOMRect(0, top, 200, ROW_HEIGHT);
+  });
+  return rendered;
+};
+
+// Each row's drop line side, or null, in order.
+const dropIndicators = (container: Element) =>
+  [...container.querySelectorAll("li")].map((row) => row.getAttribute("data-drop-indicator"));
+
+test("with the drop line on, dragging a row down marks the row it is over to drop after, and the other rows stay put", async () => {
+  const { container } = await renderIndicatorList(["a", "b", "c", "d"]);
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  assert.deepEqual(dropIndicators(container), [null, null, null, null], "a row shows a drop line on pickup");
+  await press(handle, "ArrowDown");
+  await press(handle, "ArrowDown");
+
+  assert.deepEqual(dropIndicators(container), [null, null, "after", null]);
+  const rows = [...container.querySelectorAll("li")];
+  for (const row of rows.slice(1)) {
+    assert.equal(row.style.transform, "", `row ${row.getAttribute("data-id")} moved out of the way`);
+  }
+  await press(handle, "Escape");
+  assert.deepEqual(dropIndicators(container), [null, null, null, null], "the drop line stays after a cancel");
+});
+
+test("with the drop line on, dragging a row up marks the row it is over to drop before, until the drop", async () => {
+  const { container } = await renderIndicatorList(["a", "b", "c"]);
+  const handle = container.querySelector('button[aria-label="Drag row 3"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the third row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowUp");
+
+  assert.deepEqual(dropIndicators(container), [null, "before", null]);
+  const rows = [...container.querySelectorAll("li")];
+  for (const row of rows.slice(0, 2)) {
+    assert.equal(row.style.transform, "", `row ${row.getAttribute("data-id")} moved out of the way`);
+  }
+  await press(handle, "ArrowDown");
+  assert.deepEqual(dropIndicators(container), [null, null, null], "a row shows a drop line with the dragged row back in place");
+  await press(handle, "ArrowUp");
+  await press(handle, "Space");
+  assert.deepEqual(dropIndicators(container), [null, null, null], "the drop line stays after the drop");
+});
+
+test("without the drop line, the rows make room for the dragged row and none is marked", async () => {
+  const { container } = await renderList(["a", "b", "c"], () => {});
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowDown");
+
+  assert.deepEqual(dropIndicators(container), [null, null, null]);
+  assert.match(container.querySelectorAll("li")[1].style.transform, /translate/, "the row under the dragged one didn't make room");
+  await press(handle, "Escape");
 });

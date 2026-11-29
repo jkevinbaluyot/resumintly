@@ -138,3 +138,35 @@ test("a sortable row puts its grip in a named drag button and takes the list's r
   assert.deepEqual(clicks, ["handle"]);
   await unmount();
 });
+
+// The decorative accent line a row draws while a drag is over it, or null.
+const dropLine = (row: Element) => row.querySelector(":scope > span.bg-accent");
+
+for (const [side, edge] of [
+  ["before", "-top-1"],
+  ["after", "-bottom-1"],
+] as const) {
+  test(`a sortable row told the drop lands ${side} it draws a decorative accent line on that side`, async () => {
+    const { container, unmount } = await renderRow({ sortable: { dropIndicator: side } });
+    const row = container.querySelector("li");
+    assert.ok(row, "the row is not a list item");
+    // jsdom applies no styles, so the line is checked by its classes.
+    assert.ok(row.classList.contains("relative"), `the row doesn't place the line: ${row.className}`);
+    const line = dropLine(row);
+    assert.ok(line, "the row draws no accent line");
+    assert.equal(line.getAttribute("aria-hidden"), "true");
+    for (const name of ["absolute", "inset-x-0", "h-1", "rounded-full", edge]) {
+      assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+    }
+    await unmount();
+  });
+}
+
+test("a sortable row with no drop side draws no line", async () => {
+  const { container, unmount } = await renderRow({ sortable: { style: {} } });
+  const row = container.querySelector("li");
+  assert.ok(row, "the row is not a list item");
+  assert.equal(dropLine(row), null, "the row draws a line with no drag over it");
+  assert.equal(row.className, "flex items-center gap-2");
+  await unmount();
+});

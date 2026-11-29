@@ -2090,6 +2090,55 @@ test("picking up a bullet's handle with Space and moving it up moves the bullet,
   await unmount();
 });
 
+// The accent drop lines the Experience card draws, each with the row it belongs to and its side.
+const dropLines = (container: HTMLElement) =>
+  [...experienceCard(container).querySelectorAll('li > span.bg-accent[aria-hidden="true"]')].map((line) => ({
+    row: line.parentElement,
+    side: line.classList.contains("-bottom-1") ? "after" : line.classList.contains("-top-1") ? "before" : "nowhere",
+  }));
+
+// The bullet row whose drag handle is "Drag bullet <n>".
+const bulletRow = (container: HTMLElement, n: number) => experienceButton(container, `Drag bullet ${n}`).closest("li");
+
+test("while a bullet is dragged with the keyboard, an accent line shows where it will drop, and goes on the drop or a cancel", async () => {
+  const { container, unmount } = await renderFrame();
+  await openNorthwindWithBulletRows(container);
+  const pickUp = async (n: number) => {
+    const handle = experienceButton(container, `Drag bullet ${n}`);
+    handle.focus();
+    const press = (code: string) =>
+      act(async () => {
+        handle.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, code, key: code === "Space" ? " " : code }));
+      });
+    await press("Space");
+    // dnd-kit listens for the arrow keys from a timeout set at pickup (1ms on the mocked clock).
+    await wait(1);
+    return press;
+  };
+
+  let press = await pickUp(1);
+  assert.deepEqual(dropLines(container), [], "a line shows before the bullet moves");
+  await press("ArrowDown");
+  let lines = dropLines(container);
+  assert.equal(lines.length, 1, "dragging the first bullet down doesn't show one drop line");
+  assert.ok(lines[0].row === bulletRow(container, 2), "the line isn't on the second bullet's row");
+  assert.equal(lines[0].side, "after", "the line isn't below the second bullet");
+  await press("Escape");
+  await settle();
+  assert.deepEqual(dropLines(container), [], "the line stays after a cancel");
+
+  press = await pickUp(3);
+  await press("ArrowUp");
+  lines = dropLines(container);
+  assert.equal(lines.length, 1, "dragging the last bullet up doesn't show one drop line");
+  assert.ok(lines[0].row === bulletRow(container, 2), "the line isn't on the second bullet's row");
+  assert.equal(lines[0].side, "before", "the line isn't above the second bullet");
+  await press("Space");
+  await settle();
+  assert.deepEqual(dropLines(container), [], "the line stays after the drop");
+  await unmount();
+});
+
 // Also stacks the closed experience entry rows 44px apart below the first, over the bullet rows, so a bullet dragged
 // down crosses Brightline Studio's row. The open entry has no drag handle.
 const openNorthwindOverEntryRows = async (container: HTMLElement) => {

@@ -34,6 +34,8 @@ export type SortableRowBinding = {
   /** The attributes and listeners that make the handle drag. Given, they turn the grip into a button. */
   handleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
   setHandleNode?: (node: HTMLButtonElement | null) => void;
+  /** While a drag is over this row, the side the dragged row will drop on, for the row to draw its drop line. */
+  dropIndicator?: "before" | "after";
 };
 
 /**

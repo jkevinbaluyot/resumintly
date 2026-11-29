@@ -12,8 +12,8 @@ import type { ExperienceItem } from "@/lib/resume-schema";
 
 // The sortable list for the entries, so a drag is announced as moving an experience entry.
 const SortableExperienceList = (props: SortableListProps) => <SortableList {...props} itemName="experience entry" />;
-// The open entry's sortable bullets, so a drag is announced as moving a bullet.
-const SortableBulletList = (props: SortableListProps) => <SortableList {...props} itemName="bullet" />;
+// The open entry's sortable bullets, so a drag is announced as moving a bullet, with a line where it will drop.
+const SortableBulletList = (props: SortableListProps) => <SortableList {...props} itemName="bullet" dropIndicator />;
 
 /**
  * The Experience card, drawn from the store's experience entries. A row's chevron expands its form,
