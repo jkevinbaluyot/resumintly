@@ -323,6 +323,7 @@ test("with the drop line on, dragging a row down marks the row it is over to dro
 
   assert.deepEqual(dropIndicators(container), [null, null, "after", null]);
   const rows = [...container.querySelectorAll("li")];
+  assert.equal(rows[0].style.background, "var(--color-surface)", "the dragged row lets the row under it show through");
   for (const row of rows.slice(1)) {
     assert.equal(row.style.transform, "", `row ${row.getAttribute("data-id")} moved out of the way`);
   }
@@ -362,5 +363,6 @@ test("without the drop line, the rows make room for the dragged row and none is 
 
   assert.deepEqual(dropIndicators(container), [null, null, null]);
   assert.match(container.querySelectorAll("li")[1].style.transform, /translate/, "the row under the dragged one didn't make room");
+  assert.equal(container.querySelectorAll("li")[0].style.background, "", "the dragged row got a background without the drop line");
   await press(handle, "Escape");
 });

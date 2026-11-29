@@ -20,7 +20,13 @@ export function SortableRow({ id, index, renderItem, dropIndicator = false }: So
   return renderItem(id, index, {
     setNode: setNodeRef,
     // The dragged row is drawn above the others, so it doesn't pass under the rows after it.
-    style: { transform: CSS.Transform.toString(transform), transition, ...(isDragging && { position: "relative", zIndex: 1 }) },
+    // With the drop line, no row moves aside, so the dragged row gets a background to hide the row under it.
+    style: {
+      transform: CSS.Transform.toString(transform),
+      transition,
+      ...(isDragging && { position: "relative", zIndex: 1 }),
+      ...(isDragging && dropIndicator && { background: "var(--color-surface)" }),
+    },
     handleProps: { ...attributes, ...listeners },
     setHandleNode: setActivatorNodeRef,
     ...(side && { dropIndicator: side }),
