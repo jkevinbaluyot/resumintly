@@ -49,9 +49,8 @@ export function ExperienceEntryForm({
         onMoveUp={() => onMoveBullet(bullet.id, "up")}
         onMoveDown={() => onMoveBullet(bullet.id, "down")}
         onRemove={() => onRemoveBullet(bullet.id)}
-        // Disabled at the ends only in a sortable list, as the entries are, so a plain list keeps its markup.
-        moveUpDisabled={sortableBullets !== undefined && index === 0}
-        moveDownDisabled={sortableBullets !== undefined && index === item.bullets.length - 1}
+        moveUpDisabled={index === 0}
+        moveDownDisabled={index === item.bullets.length - 1}
         sortable={binding}
       >
         {/* Shown as typed: **bold** markers stay as text. */}

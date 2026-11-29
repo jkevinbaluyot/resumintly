@@ -400,14 +400,13 @@ test("a sortable list gets the bullet ids and its move handler, and hands each r
     assert.ok(handleRefs[index] === handle, `${bullet}'s handle ref is not its drag button`);
     assert.equal(handle.getAttribute("aria-label"), `Drag ${bullet}`);
     assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
-    // Unwrapped, without its transform and the ends' disabled buttons, the row is the plain list's row.
+    // Unwrapped and without its transform, the row is the plain list's row.
     const clone = row.cloneNode(true);
     assert.ok(clone instanceof window.HTMLLIElement);
     clone.removeAttribute("style");
     const button = clone.firstElementChild;
     assert.ok(button, `${bullet} is empty`);
     button.replaceWith(...button.childNodes);
-    for (const disabled of clone.querySelectorAll("button[disabled]")) disabled.removeAttribute("disabled");
     assert.equal(clone.outerHTML, plainRows[index], `${bullet}'s content changed`);
   });
   const moveButton = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
