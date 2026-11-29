@@ -2862,6 +2862,53 @@ test("picking up a skill chip's handle with Space and moving it right swaps it w
   await unmount();
 });
 
+test("dragging a skill chip's handle over another category drops it in its own category only, and leaves the categories in place", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const card = skillsCard(container);
+  const categories = resume()?.skills.items ?? [];
+  const [languages, frameworks, ...others] = categories;
+  assert.ok(languages && frameworks && languages.items.length >= 3, "the design doesn't start with a category of three skills above another");
+  const [a, b, c, ...rest] = languages.items;
+  // jsdom lays nothing out: category blocks stack 80px apart, and each category's chips sit side by side 80px apart on its first line.
+  categories.forEach((category, row) => {
+    const block = card.querySelector(`button[aria-label="Drag ${category.label}"]`)?.closest("li");
+    assert.ok(block, `the Skills card has no drag handle for ${category.label}`);
+    block.getBoundingClientRect = () => new window.DOMRect(0, row * 80, 400, 80);
+    category.items.forEach((skill, index) => {
+      const chip = card.querySelector(`button[aria-label="Drag ${skill.text} in ${category.label}"]`)?.closest("li");
+      assert.ok(chip, `the Skills card has no drag handle for ${skill.text} in ${category.label}`);
+      chip.getBoundingClientRect = () => new window.DOMRect(index * 80, row * 80, 70, 24);
+    });
+  });
+  const handle = card.querySelector(`button[aria-label="Drag ${a.text} in ${languages.label}"]`);
+  assert.ok(handle instanceof window.HTMLButtonElement, `the Skills card has no "Drag ${a.text} in ${languages.label}" button`);
+
+  // From the first chip to above Frameworks' third chip, which lines up under Languages' third chip.
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 35, clientY: 12 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 115, clientY: 52 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 195, clientY: 92 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 195, clientY: 92 }));
+  });
+  await settle();
+
+  assert.deepEqual(resume()?.skills.items, [{ ...languages, items: [b, c, a, ...rest] }, frameworks, ...others], "the drag didn't move the skill inside its own category only");
+  assert.deepEqual(
+    skillsLines(container),
+    [{ ...languages, items: [b, c, a, ...rest] }, frameworks, ...others].map((category) => `${category.label}: ${category.items.map((skill) => skill.text).join(", ")}`),
+    "the preview didn't keep the categories in place with only the dragged skill moved",
+  );
+  const announced = [...document.querySelectorAll('[id^="DndLiveRegion"][aria-live]')].map((region) => region.textContent ?? "");
+  assert.ok(!announced.some((text) => text.includes("category")), `a category drag was announced: ${announced.join(" | ")}`);
+  // Also runs out dnd-kit's 50ms timer that stops blocking clicks after a drag, so later tests can click.
+  await wait(AUTOSAVE_DELAY_MS);
+  await unmount();
+});
+
 // The text of the preview's skills line for the category labelled `label`, or undefined when there is none.
 const skillsLine = (container: HTMLElement, label: string) => {
   const preview = container.querySelector('section[aria-label="Preview"]');
