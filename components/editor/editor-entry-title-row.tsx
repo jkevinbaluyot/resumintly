@@ -8,6 +8,10 @@ export type EntryTitleRowProps = {
   /** What the buttons call the entry, such as the collapsed row's name. Blank is "untitled entry". */
   name: string;
   onMove: (direction: MoveDirection) => void;
+  /** Disables the up button, as on the first entry. */
+  moveUpDisabled?: boolean;
+  /** Disables the down button, as on the last entry. */
+  moveDownDisabled?: boolean;
   onCollapse: () => void;
   onRemove: () => void;
 };
@@ -15,7 +19,7 @@ export type EntryTitleRowProps = {
 const iconButton = "inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground";
 
 /** An expanded entry's title row: drag handle, heading, then up, down, the collapse chevron and remove. */
-export function EntryTitleRow({ heading, name, onMove, onCollapse, onRemove }: EntryTitleRowProps) {
+export function EntryTitleRow({ heading, name, onMove, moveUpDisabled, moveDownDisabled, onCollapse, onRemove }: EntryTitleRowProps) {
   const text = heading.trim();
   const buttonName = name.trim() || "untitled entry";
   return (
@@ -31,7 +35,7 @@ export function EntryTitleRow({ heading, name, onMove, onCollapse, onRemove }: E
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-muted italic">Untitled entry</h3>
       )}
       <div className="ml-1 flex shrink-0 items-center gap-0.5">
-        <MoveButtons itemName={buttonName} onMove={onMove} />
+        <MoveButtons itemName={buttonName} onMove={onMove} moveUpDisabled={moveUpDisabled} moveDownDisabled={moveDownDisabled} />
         <button
           type="button"
           aria-label={`Collapse ${buttonName}`}

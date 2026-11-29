@@ -70,6 +70,8 @@ export function BuilderEducationEditor() {
                 setExpandedId(undefined);
               }}
               onMove={(direction) => onMove(expandedItem.id, direction)}
+              moveUpDisabled={expandedItem === items[0]}
+              moveDownDisabled={expandedItem === items.at(-1)}
             />
           )
         }

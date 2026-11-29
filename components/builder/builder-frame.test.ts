@@ -1048,7 +1048,16 @@ test("the Editor pane's Education card has the same markup as the Education card
         rows: educationRows(education.items),
         expandedId: expanded?.id,
         expandedSlot:
-          expanded && createElement(EducationEntryForm, { item: expanded, onFieldChange: noop, onCollapse: noop, onRemove: noop, onMove: noop }),
+          expanded && createElement(EducationEntryForm, {
+            item: expanded,
+            onFieldChange: noop,
+            onCollapse: noop,
+            onRemove: noop,
+            onMove: noop,
+            // As the wired form's ends are disabled.
+            moveUpDisabled: expanded === education.items[0],
+            moveDownDisabled: expanded === education.items.at(-1),
+          }),
         // Sortable as the wired card is, so its rows have the same drag buttons.
         sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "education entry" }), onMove: noop },
         onToggleVisible: noop,
@@ -1295,18 +1304,23 @@ test("moving the open education entry with its form's buttons reorders it and ke
   const { container, resume, diliman, ateneo, unmount } = await renderWithTwoSchools();
   await act(async () => educationButton(container, "Expand Ateneo de Manila University").click());
   await settle();
+  assert.ok(educationButton(container, "Move Ateneo de Manila University down").disabled, "the open last entry can move down");
 
-  await act(async () => educationButton(container, "Move Ateneo de Manila University up").click());
+  const up = educationButton(container, "Move Ateneo de Manila University up");
+  up.focus();
+  await act(async () => up.click());
   await settle();
 
   assert.deepEqual(resume()?.education.items, [ateneo, diliman], "the store didn't move the open entry up");
   assert.ok(previewShowsAbove(container, ateneo, diliman), "the preview didn't move the open entry up");
   assert.equal(educationInput(container, "School").value, ateneo.school, "the open form isn't the moved entry's");
 
-  // At the top already: the form's up button, never disabled, leaves the order alone.
-  await act(async () => educationButton(container, "Move Ateneo de Manila University up").click());
-  await settle();
-  assert.deepEqual(resume()?.education.items, [ateneo, diliman], "moving the top entry up changed the order");
+  // At the top now: the form's up button is disabled and hands focus to its down button.
+  assert.ok(up.disabled, "the open entry moved to the top can still move up");
+  assert.ok(
+    document.activeElement === educationButton(container, "Move Ateneo de Manila University down"),
+    "focus didn't move to the open entry's move down button",
+  );
   await unmount();
 });
 
@@ -1427,6 +1441,8 @@ test("the Editor pane's Experience card and open Northwind Labs form have the sa
     onCollapse: noop,
     onRemove: noop,
     onMove: noop,
+    // The first entry, so its up button is disabled as in the wired form.
+    moveUpDisabled: true,
   });
   const expanded = await render(createElement(ExperienceEditorCard, { ...experienceEditorFixture, ...events, expandedId: item.id, expandedSlot: form }));
   assert.ok(
@@ -1606,10 +1622,56 @@ test("moving the open experience entry with its form's buttons reorders it and k
     "the open form lost the moved entry's bullets",
   );
 
-  // At the top already: the form's up button, never disabled, leaves the order alone.
-  await act(async () => experienceButton(container, "Move Brightline Studio up").click());
+  assert.ok(experienceButton(container, "Move Brightline Studio up").disabled, "the open entry moved to the top can still move up");
+  await unmount();
+});
+
+// Moves away from the ends, which disable no button: focus stays on the clicked button as its entry moves.
+test("moving an experience entry down with its row's button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline && others.length > 0, "the store doesn't start with three experience entries");
+  const down = experienceButton(container, `Move ${NORTHWIND_ROW} down`);
+
+  down.focus();
+  await act(async () => down.click());
   await settle();
-  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "moving the top entry up changed the order");
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the entry down");
+  assert.ok(document.activeElement === down, "focus left the moved entry's move down button");
+  await unmount();
+});
+
+test("moving the open experience entry down with its form's button, not to the bottom, keeps focus on that button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const [northwind, brightline, ...others] = resume()?.experience.items ?? [];
+  assert.ok(northwind && brightline && others.length > 0, "the store doesn't start with three experience entries");
+  await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
+  await settle();
+  const down = experienceButton(container, "Move Northwind Labs down");
+
+  down.focus();
+  await act(async () => down.click());
+  await settle();
+
+  assert.deepEqual(resume()?.experience.items, [brightline, northwind, ...others], "the store didn't move the open entry down");
+  assert.ok(document.activeElement === down, "focus left the open entry's move down button");
+  await unmount();
+});
+
+test("moving an education entry to the top with its row's button hands focus to its move down button", async () => {
+  const { container, unmount } = await renderWithTwoSchools();
+  const up = educationButton(container, "Move Ateneo de Manila University up");
+
+  up.focus();
+  await act(async () => up.click());
+  await settle();
+
+  assert.ok(up.disabled, "the entry moved to the top can still move up");
+  assert.ok(
+    document.activeElement === educationButton(container, "Move Ateneo de Manila University down"),
+    "focus didn't move to the moved entry's move down button",
+  );
   await unmount();
 });
 

@@ -270,6 +270,10 @@ export type ExperienceEntryProps = ExperienceEntryEvents & {
   item: ExperienceItem;
   /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
   onMove: (direction: MoveDirection) => void;
+  /** Disables the title row's up button, as on the first entry. */
+  moveUpDisabled?: boolean;
+  /** Disables the title row's down button, as on the last entry. */
+  moveDownDisabled?: boolean;
 };
 
 const [northwind] = exampleResume.experience.items;
@@ -357,6 +361,10 @@ export type EducationEntryProps = EducationEntryEvents & {
   item: EducationItem;
   /** The up and down buttons of its title row: the entry list's `onMove`, for this entry. */
   onMove: (direction: MoveDirection) => void;
+  /** Disables the title row's up button, as on the first entry. */
+  moveUpDisabled?: boolean;
+  /** Disables the title row's down button, as on the last entry. */
+  moveDownDisabled?: boolean;
 };
 
 const [diliman] = exampleResume.education.items;

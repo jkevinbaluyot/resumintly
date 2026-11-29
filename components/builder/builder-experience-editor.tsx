@@ -77,6 +77,8 @@ export function BuilderExperienceEditor() {
                 setExpandedId(undefined);
               }}
               onMove={(direction) => onMove(expandedItem.id, direction)}
+              moveUpDisabled={expandedItem === items[0]}
+              moveDownDisabled={expandedItem === items.at(-1)}
             />
           )
         }
