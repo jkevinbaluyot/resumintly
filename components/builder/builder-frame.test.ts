@@ -1984,7 +1984,7 @@ test("dragging the open experience entry's title grip onto the next entry swaps 
   assert.ok(northwind && brightline, "the store doesn't start with two experience entries");
   await act(async () => experienceButton(container, `Expand ${NORTHWIND_ROW}`).click());
   await settle();
-  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]')];
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "])')];
   assert.equal(handles.length, 4, "the open entry's title row has no drag handle");
   handles.forEach((candidate, index) => {
     const row = candidate.closest("li");
@@ -2162,10 +2162,13 @@ test("while a bullet is dragged with the keyboard, an accent line shows where it
 });
 
 // Also stacks the closed experience entry rows 44px apart below the first, over the bullet rows, so a bullet dragged
-// down crosses Brightline Studio's row. The open entry has no drag handle.
+// down crosses Brightline Studio's row. The open entry's title grip is left out: its row holds the bullet rows.
 const openNorthwindOverEntryRows = async (container: HTMLElement) => {
   await openNorthwindWithBulletRows(container);
-  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "])')];
+  const bullet = experienceButton(container, "Drag bullet 1");
+  const handles = [...experienceCard(container).querySelectorAll('button[aria-label^="Drag "]:not([aria-label^="Drag bullet "])')].filter(
+    (handle) => !handle.closest("li")?.contains(bullet),
+  );
   assert.equal(handles.length, 3, "the closed entries don't each have a drag handle");
   handles.forEach((handle, index) => {
     const row = handle.closest("li");
