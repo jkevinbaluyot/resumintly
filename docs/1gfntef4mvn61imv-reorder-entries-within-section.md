@@ -8,7 +8,7 @@ base: main
 
 ## What changed
 
-Education and experience entries can be reordered within their own section with the same four inputs header links have: mouse drag, touch drag, Space plus the arrow keys, and the up/down buttons on each collapsed row. In the sortable list, up is disabled on the first row and down on the last. The open entry also moves with its form's title-row buttons. Every move goes through the store's existing `moveItem(section, from, to)`, which moves the whole item, so bullets stay with their entry and the preview and saved resume follow. Moves are announced in a live region ("Moved education entry 2 to position 1 of 2.").
+Education and experience entries can be reordered within their own section with the same four inputs header links have: mouse drag, touch drag, Space plus the arrow keys, and the up/down buttons on each collapsed row. In the sortable list, up is disabled on the first row and down on the last. The open entry also moves with its form's title-row buttons, disabled at the ends the same way. Every move goes through the store's existing `moveItem(section, from, to)`, which moves the whole item, so bullets stay with their entry and the preview and saved resume follow. Moves are announced in a live region ("Moved education entry 2 to position 1 of 2.").
 
 ## Why it's built this way
 
@@ -29,7 +29,6 @@ Education and experience entries can be reordered within their own section with 
 ## Watch out for
 
 - In `builder-frame.test.ts`, a keyboard pickup after typing needs the autosave timer flushed first (`AUTOSAVE_DELAY_MS`). dnd-kit attaches its keydown listener with a no-delay `setTimeout`, and node:test's mock timers don't fire one while another timer is pending. Real browsers aren't affected.
-- The open form's own up/down buttons aren't disabled at the ends. Pressing one there does nothing.
 - During another row's drag, a tall open entry gets the transform too. This hasn't been checked in a real browser.
 - The page now has several dnd-kit live regions (header, education, experience). In tests, don't query the first one.
 - Bullet reordering is still a no-op (`onMoveBullet`), left to its own ticket.
