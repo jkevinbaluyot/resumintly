@@ -2,8 +2,13 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
-import { referenceRows, referencesEditorFixture, referencesEditorOnRequestFixture } from "../../lib/editor-fixture.ts";
+import { act, createElement, Fragment, type FunctionComponent } from "react";
+import {
+  referenceRows,
+  referencesEditorFixture,
+  referencesEditorOnRequestFixture,
+  type SortableListProps,
+} from "../../lib/editor-fixture.ts";
 import { exampleResume } from "../../lib/example-resume.ts";
 import type { ReferencesEditorProps } from "./editor-references-card.tsx";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
@@ -138,5 +143,28 @@ test("a reference with a blank name and company shows \"Untitled entry\" and is 
     ["Untitled entry", "Engineering Manager"],
   );
   assert.equal(row.querySelector('button[aria-label="Expand untitled entry"]')?.tagName, "BUTTON");
+  await unmount();
+});
+
+test("a sortable list gets the reference ids and the card's move handler, and turns each grip into a drag button", async () => {
+  const received: { ids: readonly string[]; onMove: unknown }[] = [];
+  // Stands in for the dnd-kit list: it draws its own <ul> and renders every row in it with a binding of its own.
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove, renderItem, listClassName }) => {
+    received.push({ ids, onMove });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) => createElement(Fragment, { key: id }, renderItem(id, index, { handleProps: {} }))),
+    );
+  };
+  const onMove = (from: number, to: number) => void [from, to];
+  const { container, unmount } = await renderCard({ sortable: { List, onMove } });
+  const last = received.at(-1);
+  assert.deepEqual(last?.ids, ["reference-maria", "reference-david"]);
+  assert.ok(last?.onMove === onMove, "the list didn't get the card's move handler");
+  assert.deepEqual(
+    [...container.querySelectorAll("li > button:first-child")].map((button) => button.getAttribute("aria-label")),
+    ["Drag Maria Santos · Northwind Labs", "Drag David Chen · Brightline Studio"],
+  );
   await unmount();
 });

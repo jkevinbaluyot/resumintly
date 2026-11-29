@@ -1,6 +1,16 @@
-import { ChevronUp, GripVertical, X } from "lucide-react";
+"use client";
+
+import { createContext, useContext } from "react";
+import { ChevronUp, X } from "lucide-react";
+import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
-import type { MoveDirection } from "@/lib/editor-fixture";
+import type { MoveDirection, SortableRowBinding } from "@/lib/editor-fixture";
+
+/**
+ * The binding of the expanded entry's row in a sortable list, so its title row's grip is that row's drag button.
+ * Context, because the entry list draws the expanded form as a slot it can't pass props into.
+ */
+export const EntryTitleRowSortable = createContext<SortableRowBinding | undefined>(undefined);
 
 export type EntryTitleRowProps = {
   /** The heading's text, such as the school. Blank shows "Untitled entry", styled as a placeholder. */
@@ -22,10 +32,10 @@ const iconButton = "inline-flex size-6 items-center justify-center rounded-lg te
 export function EntryTitleRow({ heading, name, onMove, moveUpDisabled, moveDownDisabled, onCollapse, onRemove }: EntryTitleRowProps) {
   const text = heading.trim();
   const buttonName = name.trim() || "untitled entry";
+  const sortable = useContext(EntryTitleRowSortable);
   return (
     <div className="flex h-6 items-center gap-2">
-      {/* Decorative until entries can be dragged: up and down move them for now. */}
-      <GripVertical aria-hidden="true" className="size-4 shrink-0 text-subtle" />
+      <DragHandle itemName={buttonName} handleProps={sortable?.handleProps} setHandleNode={sortable?.setHandleNode} />
       {/* Truncates; the title shows the full text on hover. A placeholder looks unlike typed text, as in the collapsed row. */}
       {text ? (
         <h3 title={text} className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">

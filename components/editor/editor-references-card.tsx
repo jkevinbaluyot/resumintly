@@ -8,6 +8,7 @@ import {
   type ReferencesEditorEvents,
   type ReferencesSectionData,
   type SectionTitleRowEvents,
+  type SortableItems,
 } from "@/lib/editor-fixture";
 
 /** The data the References card shows, and what it reports. It is fixed at the bottom, so it can be hidden but not moved. */
@@ -16,6 +17,8 @@ export type ReferencesEditorProps = Pick<SectionTitleRowEvents, "onToggleVisible
   ReferencesSectionData & {
     /** The expanded row's form, shown in place of the row whose id is `expandedId`. */
     expandedSlot?: ReactNode;
+    /** Makes the references draggable. Without it they render as a plain list. */
+    sortable?: SortableItems;
   };
 
 /**
@@ -33,6 +36,7 @@ export function ReferencesEditorCard({
   onExpand,
   onMove,
   onAdd,
+  sortable,
 }: ReferencesEditorProps) {
   return (
     <SectionCard
@@ -53,6 +57,7 @@ export function ReferencesEditorCard({
           onExpand={onExpand}
           onMove={onMove}
           onAdd={onAdd}
+          sortable={sortable}
         />
       )}
     </SectionCard>

@@ -118,6 +118,7 @@ test("a sortable row puts its grip in a named drag button and takes the list's r
   assert.equal(handle.type, "button");
   assert.equal(handle.getAttribute("aria-label"), "Drag Brightline Studio · Software Engineer");
   assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+  assert.ok(handle.classList.contains("touch-none"), `the drag button lets touch scroll: ${handle.className}`);
   // Unwrapped and without its transform, the row is the plain row.
   const clone = row.cloneNode(true);
   assert.ok(clone instanceof window.HTMLLIElement);

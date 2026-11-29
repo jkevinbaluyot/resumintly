@@ -1,8 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EntryListRow } from "@/components/editor/editor-entry-row";
+import { OpenEntry } from "@/components/editor/editor-open-entry";
 import type {
   EntryListEvents,
   EntryRow,
@@ -12,9 +13,6 @@ import type {
   SortableRowBinding,
 } from "@/lib/editor-fixture";
 
-// The rows' <ul>, drawn by the list or, when the entries are sortable, by the sortable list.
-const entriesListClass = "flex flex-col gap-2";
-
 export type EntryListProps = EntryListEvents & {
   rows: EntryRow[];
   /** The add button's text, such as "Add education". */
@@ -23,7 +21,7 @@ export type EntryListProps = EntryListEvents & {
   expandedId?: string;
   /** The expanded row's form. */
   expandedSlot?: ReactNode;
-  /** Makes the entries draggable. Without it they render as a plain list. */
+  /** Makes the rows draggable, the expanded one by its title row's grip. Without it they render as a plain list. */
   sortable?: SortableItems;
 };
 
@@ -41,6 +39,8 @@ export type EntrySectionEditorProps = SectionTitleRowEvents &
 const focusableField = 'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled)';
 /** Any control that can take focus, for a form with no text field. */
 const focusableControl = `${focusableField}, select:not(:disabled), button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])`;
+// The rows' <ul>, drawn by the list or, when the rows are sortable, by the sortable list.
+const rowsListClass = "flex flex-col gap-2";
 
 /**
  * The rows of an entry section, collapsed except the expanded one, then its add button.
@@ -58,6 +58,9 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, sortable, 
   const openEntryRef = useRef<HTMLLIElement>(null);
   const chevronsRef = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const setOpenEntry = useCallback((node: HTMLLIElement | null) => {
+    openEntryRef.current = node;
+  }, []);
 
   useLayoutEffect(() => {
     const previousOpenId = previousOpenIdRef.current;
@@ -72,24 +75,15 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, sortable, 
     }
   }, [openId]);
 
-  // An entry's row; a sortable list passes the binding that lets it drag.
-  const renderEntry = (id: string, index: number, binding?: SortableRowBinding) => {
+  // A row, collapsed or expanded; a sortable list passes the binding that lets it drag.
+  const renderRow = (id: string, index: number, binding?: SortableRowBinding) => {
     const row = rows.find((candidate) => candidate.id === id);
     if (!row) return null;
     if (row.id === openId) {
-      const setNode = binding?.setNode;
-      // Moves with the list as other rows drag past it, but has no drag handle: its title row's buttons move it.
       return (
-        <li
-          key={row.id}
-          ref={(node) => {
-            openEntryRef.current = node;
-            setNode?.(node);
-          }}
-          style={binding?.style}
-        >
+        <OpenEntry key={row.id} onNode={setOpenEntry} sortable={binding}>
           {expandedSlot}
-        </li>
+        </OpenEntry>
       );
     }
     return (
@@ -119,12 +113,12 @@ export function EntryList({ rows, addLabel, expandedId, expandedSlot, sortable, 
         (sortable ? (
           <sortable.List
             ids={rows.map((row) => row.id)}
-            listClassName={entriesListClass}
+            listClassName={rowsListClass}
             onMove={sortable.onMove}
-            renderItem={renderEntry}
+            renderItem={renderRow}
           />
         ) : (
-          <ul className={entriesListClass}>{rows.map((row, index) => renderEntry(row.id, index))}</ul>
+          <ul className={rowsListClass}>{rows.map((row, index) => renderRow(row.id, index))}</ul>
         ))}
       <AddButton ref={addButtonRef} label={addLabel} onClick={onAdd} />
     </div>
