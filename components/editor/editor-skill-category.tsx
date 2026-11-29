@@ -111,7 +111,7 @@ export function SkillCategoryBlock({
         key={skill.id}
         inputName={`${name} skill ${index + 1}`}
         removeName={`Remove ${skillNames[index]} from ${name}`}
-        dragName={`Drag ${skillNames[index]} in ${name}`}
+        dragItemName={`${skillNames[index]} in ${name}`}
         value={skill.text}
         onChange={(text) => onSkillChange(skill.id, text)}
         onRemove={() => {

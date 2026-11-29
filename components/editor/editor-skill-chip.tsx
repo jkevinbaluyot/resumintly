@@ -1,4 +1,5 @@
-import { GripVertical, X } from "lucide-react";
+import { X } from "lucide-react";
+import { DragHandle } from "@/components/editor/editor-drag-handle";
 import type { SortableRowBinding } from "@/lib/editor-fixture";
 
 export type SkillChipProps = {
@@ -6,8 +7,8 @@ export type SkillChipProps = {
   inputName: string;
   /** What the chip's remove button is called, such as "Remove TypeScript from Languages". */
   removeName: string;
-  /** What the chip's drag button is called, such as "Drag TypeScript in Languages", in a sortable list. */
-  dragName: string;
+  /** What the chip's drag button calls it, such as "TypeScript in Languages" in "Drag TypeScript in Languages". */
+  dragItemName: string;
   value: string;
   onChange: (text: string) => void;
   onRemove: () => void;
@@ -16,25 +17,17 @@ export type SkillChipProps = {
 };
 
 /** A skill of a category, in its <ul>: a small pill with a drag handle, the skill's input and a remove button. */
-export function SkillChip({ inputName, removeName, dragName, value, onChange, onRemove, sortable }: SkillChipProps) {
+export function SkillChip({ inputName, removeName, dragItemName, value, onChange, onRemove, sortable }: SkillChipProps) {
   const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
-  const grip = <GripVertical aria-hidden="true" className="size-3 shrink-0 text-accent/70" />;
   return (
     <li ref={setNode} style={style} className="inline-flex h-6.5 items-center gap-0.5 rounded-full bg-accent/15 pr-px pl-2 text-sm text-accent">
-      {/* Decorative in a plain list; in a sortable one, a drag button with no chrome of its own, as a row's DragHandle. */}
-      {handleProps ? (
-        <button
-          {...handleProps}
-          ref={setHandleNode}
-          type="button"
-          aria-label={dragName}
-          className="inline-flex shrink-0 cursor-grab touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {grip}
-        </button>
-      ) : (
-        grip
-      )}
+      {/* A smaller grip than a list row's, to fit the pill. */}
+      <DragHandle
+        itemName={dragItemName}
+        handleProps={handleProps}
+        setHandleNode={setHandleNode}
+        gripClassName="size-3 shrink-0 text-accent/70"
+      />
       {/* Sized to its text; `size` does it in browsers without field-sizing, and keeps an empty chip a character wide. */}
       <input
         type="text"
