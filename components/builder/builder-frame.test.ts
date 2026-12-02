@@ -3333,6 +3333,36 @@ test("the Preview tab shows the preview and hides the editor, which keeps its ed
   await unmount();
 });
 
+test("going to Preview and back by click keeps the editor's scroll position and refocuses its last field", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  const fullNameInput = editor.querySelector("input");
+  assert.ok(fullNameInput, "the editor has no field");
+  fullNameInput.focus();
+  editor.scrollTop = 240;
+  await act(async () => previewTab.click());
+  // A browser blurs the field as its pane goes invisible, and the click focuses the tab.
+  await act(async () => editTab.focus());
+  await act(async () => editTab.click());
+  assert.equal(editor.scrollTop, 240, "the editor's scroll position was reset");
+  assert.ok(document.activeElement === fullNameInput, "the editor's last focused field didn't get focus back");
+  await unmount();
+});
+
+test("going back to Edit with the arrow keys leaves focus on the Edit tab", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  editor.querySelector("input")?.focus();
+  await act(async () => previewTab.click());
+  await act(async () => previewTab.focus());
+  await act(async () => {
+    previewTab.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowLeft" }));
+  });
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(document.activeElement === editTab, "arrow-key navigation moved focus out of the tablist");
+  await unmount();
+});
+
 test("edits made on the Edit tab are split into pages while the preview is hidden, ready when Preview opens", async () => {
   pageCount = 3;
   const { container, type, unmount } = await renderFrame();

@@ -11,7 +11,8 @@ const tabId = (tab: BuilderTab) => `builder-${tab}-tab`;
 
 export type BuilderTabsProps = {
   selected: BuilderTab;
-  onSelect: (tab: BuilderTab) => void;
+  /** `by` says whether the tab was clicked (pointer, Enter or Space) or reached with the keys. */
+  onSelect: (tab: BuilderTab, by: "click" | "key") => void;
 };
 
 /** The Edit and Preview tabs that switch the builder between its two panes on small screens. */
@@ -29,7 +30,7 @@ export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
     const next = moves[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    onSelect(tabs[next].id);
+    onSelect(tabs[next].id, "key");
     document.getElementById(tabId(tabs[next].id))?.focus();
   }
 
@@ -51,7 +52,7 @@ export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
             aria-selected={active}
             aria-controls={panelId}
             tabIndex={active ? 0 : -1}
-            onClick={() => onSelect(id)}
+            onClick={() => onSelect(id, "click")}
             className={`flex-1 rounded-xl py-2 text-sm ${
               active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
             }`}

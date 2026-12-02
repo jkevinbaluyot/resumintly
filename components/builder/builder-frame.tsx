@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
@@ -106,7 +107,20 @@ export function BuilderFrame() {
   const [restoreUnsaved, setRestoreUnsaved] = useState(false);
   // The pane shown below the lg breakpoint, where the two don't fit side by side.
   const [tab, setTab] = useState<BuilderTab>("edit");
+  // The editor's last focused element, given focus back when the Edit tab is clicked.
+  const editorFocusRef = useRef<HTMLElement | null>(null);
   useBuilderPrintTitle();
+
+  function selectTab(next: BuilderTab, by: "click" | "key") {
+    // Arrow keys keep focus in the tablist, as WAI-ARIA tabs do; a click means the user wants to edit.
+    if (next !== "edit" || by !== "click") {
+      setTab(next);
+      return;
+    }
+    // The pane must be visible before its field can take focus.
+    flushSync(() => setTab(next));
+    if (editorFocusRef.current?.isConnected) editorFocusRef.current.focus();
+  }
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
   function replaceForImport(resume: Resume): boolean {
@@ -408,11 +422,14 @@ export function BuilderFrame() {
       <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
         <main className="relative flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
-          <BuilderTabs selected={tab} onSelect={setTab} />
+          <BuilderTabs selected={tab} onSelect={selectTab} />
           <section
             id="builder-editor-panel"
             role="tabpanel"
             aria-label="Editor"
+            onFocus={(event) => {
+              editorFocusRef.current = event.target;
+            }}
             className={`flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
               tab === "edit" ? "" : inactivePane
             }`}
