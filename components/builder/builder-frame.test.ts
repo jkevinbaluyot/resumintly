@@ -3432,11 +3432,32 @@ test("at desktop widths, both panes show side by side whichever tab was last sel
   await unmount();
 });
 
-test("with working storage, the header says the resume is saved to this browser", async () => {
+test("on a first visit, with nothing written yet, the header says the resume is not saved yet", async () => {
+  const { container, unmount } = await renderFrame();
+  const header = container.querySelector("header");
+  assert.match(textOf(header), /Not saved yet/);
+  assert.doesNotMatch(textOf(header), /Saved to this browser/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the unsaved status has a check icon");
+  await unmount();
+});
+
+test("when a saved resume is restored, the header says it is saved to this browser", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: createEmptyResume() }, version: RESUME_STORE_VERSION }));
   const { container, unmount } = await renderFrame();
   const header = textOf(container.querySelector("header"));
   assert.match(header, /Saved to this browser/);
   assert.doesNotMatch(header, /Not saved/);
+  await unmount();
+});
+
+test("when the saved resume can't be restored, the header says a copy is kept, not that it is saved", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+  const { container, unmount } = await renderFrame();
+  const header = container.querySelector("header");
+  assert.match(textOf(header), /Couldn't open your saved resume\. A copy is kept\./);
+  assert.doesNotMatch(textOf(header), /Saved to this browser/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the recovered status has a check icon");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), "not json");
   await unmount();
 });
 
@@ -3463,8 +3484,7 @@ test("when an autosave can't write to storage, the header says so, as the storag
   const notice = "Changes aren't being saved in this browser.";
   const { container, type, unmount } = await renderFrame();
   const header = () => container.querySelector("header");
-  assert.match(textOf(header()), /Saved to this browser/);
-  assert.ok(header()?.querySelector(".lucide-check"), "the saved status has no check icon");
+  assert.match(textOf(header()), /Not saved yet/);
   assert.ok(!textOf(container).includes(notice), "the notice showed before a write failed");
 
   await type("Ada");

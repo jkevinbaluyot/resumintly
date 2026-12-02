@@ -15,9 +15,11 @@ export const AUTOSAVE_DELAY_MS = 500;
 
 /**
  * Whether the resume is saved: "ok" when nothing is waiting to be written, "saving" while an edit
- * waits for the autosave, "unavailable" when localStorage is missing, blocked or full.
+ * waits for the autosave, "unsaved" when a read found no saved resume and nothing is written yet,
+ * "recovered" when a saved value couldn't be restored and was copied to the recovery key,
+ * "unavailable" when localStorage is missing, blocked or full.
  */
-export type StorageStatus = "ok" | "saving" | "unavailable";
+export type StorageStatus = "ok" | "saving" | "unsaved" | "recovered" | "unavailable";
 
 /** The slice of store state that is persisted. */
 export const PersistedResumeSchema = z.object({ resume: ResumeSchema });
@@ -235,7 +237,9 @@ export function createResumeStorage(
     }
     // A failed copy only marks storage unavailable: better than failing to open the builder.
     // It is retried before the next write to the main key.
-    copyToRecovery(lastRead);
+    if (copyToRecovery(lastRead)) {
+      setStatus("recovered");
+    }
   }
 
   return {
@@ -244,12 +248,13 @@ export function createResumeStorage(
       // is stale; writing it later would overwrite the value read here.
       cancel();
       pending = undefined;
-      if (status === "saving") {
-        setStatus("ok");
-      }
       const read = attempt((storage) => ({ raw: storage.getItem(name) }));
       unreadName = read === undefined ? name : undefined;
       lastRead = read?.raw ?? null;
+      // "unavailable" stays until a write works. A value that can't be restored becomes "recovered" in keepForRecovery.
+      if (read !== undefined && status !== "unavailable") {
+        setStatus(lastRead === null ? "unsaved" : "ok");
+      }
       if (lastRead === null) {
         return null;
       }

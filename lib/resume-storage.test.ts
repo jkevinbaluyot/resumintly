@@ -651,7 +651,44 @@ test("a read drops a pending edit and its saving status", async () => {
   store.getState().updateHeader({ fullName: "Ada" });
   assert.equal(storage.getStatus(), "saving");
   await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "unsaved");
+});
+
+test("a read that finds no saved resume sets the status to unsaved until a write works", async () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "unsaved");
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
+  assert.notEqual(local.getItem(RESUME_STORAGE_KEY), null);
+});
+
+test("a read that restores the saved resume sets the status to ok", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 }));
+  const storage = createResumeStorage(local);
+  await createResumeStore({ storage }).persist.rehydrate();
+  assert.equal(storage.getStatus(), "ok");
+});
+
+test("a saved value that can't be restored sets the status to recovered until the next write works", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+  assert.equal(storage.getStatus(), "recovered");
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "ok");
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
 });
 
 test("a failed write is retried by the next flush, with no new edit", () => {

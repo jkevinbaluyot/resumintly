@@ -57,6 +57,10 @@ export function BuilderHeader({
           </p>
         ) : saveStatus === "saving" ? (
           <p className="mr-2 text-sm text-muted">Saving…</p>
+        ) : saveStatus === "unsaved" ? (
+          <p className="mr-2 text-sm text-muted">Not saved yet</p>
+        ) : saveStatus === "recovered" ? (
+          <p className="mr-2 text-sm text-danger">Couldn&apos;t open your saved resume. A copy is kept.</p>
         ) : (
           <p className="mr-2 text-sm text-danger">Not saved: storage unavailable</p>
         )}

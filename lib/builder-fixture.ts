@@ -13,7 +13,7 @@ export const SECTION_IDS = [
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** Whether edits are saved: "unavailable" when this browser's storage can't be written. */
-export type SaveStatus = "saved" | "saving" | "unavailable";
+export type SaveStatus = "saved" | "saving" | "unsaved" | "recovered" | "unavailable";
 
 /** The data the builder frame shows. */
 export type BuilderFrameData = {
