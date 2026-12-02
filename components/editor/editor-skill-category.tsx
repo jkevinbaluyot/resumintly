@@ -103,9 +103,9 @@ export function SkillCategoryBlock({
     return inputs?.[inputs.length - 1];
   };
   // A skill's chip; a sortable list passes the binding that lets it drag.
-  const renderChip = (id: string, index: number, binding?: SortableRowBinding) => {
-    const skill = category.items.find((candidate) => candidate.id === id);
-    if (!skill) return null;
+  // The list's ids are this category's skill ids, in order, so the index finds the skill.
+  const renderChip = (_id: string, index: number, binding?: SortableRowBinding) => {
+    const skill = category.items[index];
     return (
       <SkillChip
         key={skill.id}
