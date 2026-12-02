@@ -3551,6 +3551,68 @@ test("when localStorage is blocked at load, the header and the notice say so wit
   }
 });
 
+// Fails when the header and the storage notice disagree: the notice shows exactly when the header says storage is unavailable,
+// and the header never claims a save, done or under way, while the notice shows.
+const assertHeaderAgreesWithNotice = (container: HTMLElement, step: string) => {
+  const header = textOf(container.querySelector("header"));
+  const notice = textOf(container).includes("Changes aren't being saved in this browser.");
+  assert.equal(/Not saved: storage unavailable/.test(header), notice, `${step}: the header says "${header}" and the notice is ${notice ? "shown" : "hidden"}`);
+  if (notice) assert.doesNotMatch(header, /Saved to this browser|Saving…/, `${step}: the header claims a save the notice denies`);
+};
+
+// Makes writes to localStorage throw while `full()` is true, as a full quota does.
+const mockFullStorage = (full: () => boolean) => {
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (full()) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+};
+
+test("the header and the storage notice agree through a first visit, a pending edit, a failed write, its retries and a working write", async () => {
+  let full = false;
+  mockFullStorage(() => full);
+  const { container, type, unmount } = await renderFrame();
+  assertHeaderAgreesWithNotice(container, "first visit");
+
+  await type("Ada");
+  assertHeaderAgreesWithNotice(container, "edit pending");
+  await wait(500);
+  assertHeaderAgreesWithNotice(container, "edit written");
+
+  full = true;
+  await type("Ada L");
+  await wait(500);
+  assertHeaderAgreesWithNotice(container, "write failed");
+  assert.match(textOf(container.querySelector("header")), /Not saved: storage unavailable/);
+
+  await type("Ada Lo");
+  await wait(499);
+  assertHeaderAgreesWithNotice(container, "retry pending");
+  await wait(1);
+  assertHeaderAgreesWithNotice(container, "retry failed");
+
+  full = false;
+  await type("Ada Lovelace");
+  await wait(499);
+  assertHeaderAgreesWithNotice(container, "last retry pending");
+  await wait(1);
+  assertHeaderAgreesWithNotice(container, "retry written");
+  assert.match(textOf(container.querySelector("header")), /Saved to this browser/);
+  await unmount();
+});
+
+for (const full of [false, true]) {
+  test(`the header and the storage notice agree when a saved resume can't be restored and its copy ${full ? "can't be" : "is"} kept`, async () => {
+    localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+    mockFullStorage(() => full);
+    const { container, unmount } = await renderFrame();
+    assertHeaderAgreesWithNotice(container, "restore failed");
+    assert.match(textOf(container.querySelector("header")), full ? /Not saved: storage unavailable/ : /Couldn't open your saved resume/);
+    await unmount();
+  });
+}
+
 test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
   pageCount = 3;
   const { container, type, unmount } = await renderFrame();
