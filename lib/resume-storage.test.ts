@@ -568,7 +568,7 @@ test("a full localStorage does not throw from the autosave timer and keeps the e
   assert.doesNotThrow(() => mock.timers.tick(500));
 
   assert.equal(storage.getStatus(), "unavailable");
-  assert.deepEqual(statuses, ["unavailable"]);
+  assert.deepEqual(statuses, ["saving", "unavailable"]);
   assert.equal(store.getState().resume.header.fullName, "Ada Lovelace");
   assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
 });
@@ -597,7 +597,7 @@ test("a later successful write sets the status back to ok", () => {
   mock.timers.tick(500);
 
   assert.equal(storage.getStatus(), "ok");
-  assert.deepEqual(statuses, ["unavailable", "ok"]);
+  assert.deepEqual(statuses, ["saving", "unavailable", "ok"]);
   assert.deepEqual(storedValue(local), {
     state: { resume: store.getState().resume },
     version: 1,
@@ -607,7 +607,51 @@ test("a later successful write sets the status back to ok", () => {
   local.full = true;
   store.getState().updateHeader({ fullName: "Ada" });
   mock.timers.tick(500);
-  assert.deepEqual(statuses, ["unavailable", "ok"]);
+  assert.deepEqual(statuses, ["saving", "unavailable", "ok"]);
+});
+
+test("an edit waiting to be written sets the status to saving, and the write sets it back to ok", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  const statuses: string[] = [];
+  storage.subscribe(() => statuses.push(storage.getStatus()));
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(499);
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(1);
+  assert.equal(storage.getStatus(), "ok");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "saving");
+  storage.flush();
+  assert.equal(storage.getStatus(), "ok");
+  assert.deepEqual(statuses, ["saving", "ok", "saving", "ok"]);
+});
+
+test("after a failed write, the status stays unavailable while the next edit waits to be written", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "unavailable");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "unavailable");
+});
+
+test("a read drops a pending edit and its saving status", async () => {
+  const storage = createResumeStorage(createFakeStorage());
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "ok");
 });
 
 test("a failed write is retried by the next flush, with no new edit", () => {

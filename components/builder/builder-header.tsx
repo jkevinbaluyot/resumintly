@@ -55,6 +55,8 @@ export function BuilderHeader({
             <Check aria-hidden="true" className="size-4" />
             Saved to this browser
           </p>
+        ) : saveStatus === "saving" ? (
+          <p className="mr-2 text-sm text-muted">Saving…</p>
         ) : (
           <p className="mr-2 text-sm text-danger">Not saved: storage unavailable</p>
         )}

@@ -3440,6 +3440,21 @@ test("with working storage, the header says the resume is saved to this browser"
   await unmount();
 });
 
+test("an edit not yet written shows Saving… in the header, then Saved to this browser once written", async () => {
+  const { container, type, unmount } = await renderFrame();
+  const header = () => container.querySelector("header");
+
+  await type("Ada");
+  await wait(499);
+  assert.match(textOf(header()), /Saving…/);
+  assert.doesNotMatch(textOf(header()), /Saved to this browser/);
+
+  await wait(1);
+  assert.match(textOf(header()), /Saved to this browser/);
+  assert.doesNotMatch(textOf(header()), /Saving…/);
+  await unmount();
+});
+
 test("when an autosave can't write to storage, the header says so, as the storage notice does", async () => {
   // Patched on the prototype: assigning to a real Storage's setItem would only store an item.
   const setItem = mock.method(window.Storage.prototype, "setItem", () => {
@@ -3454,7 +3469,9 @@ test("when an autosave can't write to storage, the header says so, as the storag
 
   await type("Ada");
   await wait(499);
-  assert.match(textOf(header()), /Saved to this browser/, "the status changed before the autosave");
+  assert.match(textOf(header()), /Saving…/, "the header doesn't say the edit is waiting to be saved");
+  assert.doesNotMatch(textOf(header()), /Saved to this browser/, "the header says an unwritten edit is saved");
+  assert.equal(header()?.querySelector(".lucide-check"), null, "the saving status has a check icon");
   assert.ok(!textOf(container).includes(notice), "the notice showed before the autosave");
   assert.equal(setItem.mock.callCount(), 0);
 

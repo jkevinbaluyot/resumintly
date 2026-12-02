@@ -13,8 +13,11 @@ export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
 export const AUTOSAVE_DELAY_MS = 500;
 
-/** Whether the resume is being saved: "unavailable" when localStorage is missing, blocked or full. */
-export type StorageStatus = "ok" | "unavailable";
+/**
+ * Whether the resume is saved: "ok" when nothing is waiting to be written, "saving" while an edit
+ * waits for the autosave, "unavailable" when localStorage is missing, blocked or full.
+ */
+export type StorageStatus = "ok" | "saving" | "unavailable";
 
 /** The slice of store state that is persisted. */
 export const PersistedResumeSchema = z.object({ resume: ResumeSchema });
@@ -49,7 +52,7 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * False before any read, with no storage, and after the resume is deleted.
    */
   hasSavedResume: () => boolean;
-  /** Whether the last access to localStorage worked. */
+  /** Whether the last access to localStorage worked, and whether an edit is still waiting to be written. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
   subscribe: (listener: () => void) => () => void;
@@ -241,6 +244,9 @@ export function createResumeStorage(
       // is stale; writing it later would overwrite the value read here.
       cancel();
       pending = undefined;
+      if (status === "saving") {
+        setStatus("ok");
+      }
       const read = attempt((storage) => ({ raw: storage.getItem(name) }));
       unreadName = read === undefined ? name : undefined;
       lastRead = read?.raw ?? null;
@@ -251,6 +257,10 @@ export function createResumeStorage(
     },
     setItem: (name, value) => {
       pending = { name, value };
+      // "unavailable" stays until a write works, so the storage notice doesn't flicker during a retry.
+      if (status !== "unavailable") {
+        setStatus("saving");
+      }
       cancel();
       timer = setTimeout(flush, delayMs);
     },
