@@ -6,8 +6,7 @@ import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-but
 import { ExperienceEditorCard } from "@/components/editor/editor-experience-card";
 import { ExperienceEntryForm } from "@/components/editor/editor-experience-form";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { experienceRows, type ExperienceEditorField, type SortableListProps } from "@/lib/editor-fixture";
-import { noop } from "@/lib/noop";
+import { experienceRows, type ExperienceEditorField, type SectionTitleRowEvents, type SortableListProps } from "@/lib/editor-fixture";
 import type { ExperienceItem } from "@/lib/resume-schema";
 
 // The sortable list for the entries, so a drag is announced as moving an experience entry.
@@ -30,9 +29,9 @@ const SortableBulletList = (props: SortableListProps) => <SortableList {...props
  * Its show/hide switch updates the store, so the preview and the autosave follow. The open
  * entry's bullets move one place with their up and down buttons, read out by a second live
  * region, or drop where they are let go when dragged by their handle, in a sortable list of
- * their own inside the entry's row.
+ * their own inside the entry's row. The section's up and down buttons report through `onMoveSection`.
  */
-export function BuilderExperienceEditor() {
+export function BuilderExperienceEditor({ onMoveSection }: Pick<SectionTitleRowEvents, "onMoveSection">) {
   const visible = useResumeStore((state) => state.resume.experience.visible);
   const items = useResumeStore((state) => state.resume.experience.items);
   const addItem = useResumeStore((state) => state.addItem);
@@ -100,7 +99,7 @@ export function BuilderExperienceEditor() {
         }
         sortable={{ List: SortableExperienceList, onMove: moveEntry }}
         onToggleVisible={(next) => setSectionVisible("experience", next)}
-        onMoveSection={noop}
+        onMoveSection={onMoveSection}
         onExpand={setExpandedId}
         onMove={onMove}
         onAdd={() => setExpandedId(addItem("experience"))}

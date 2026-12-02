@@ -3,17 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
-import { BuilderEducationEditor } from "@/components/builder/builder-education-editor";
-import { BuilderExperienceEditor } from "@/components/builder/builder-experience-editor";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
 import { BuilderImportDialog } from "@/components/builder/builder-import-dialog";
 import { BuilderPreview } from "@/components/builder/builder-preview";
 import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-toolbar";
 import { BuilderReferencesEditor } from "@/components/builder/builder-references-editor";
-import { BuilderSkillsEditor } from "@/components/builder/builder-skills-editor";
+import { BuilderSectionList } from "@/components/builder/builder-section-list";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
-import { BuilderSummaryEditor } from "@/components/builder/builder-summary-editor";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
@@ -407,13 +404,8 @@ export function BuilderFrame() {
           >
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
-            <BuilderSummaryEditor />
-            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open.
-                Each keyed card needs its own key: siblings with the same key are a React duplicate-key error.
-                Skills has no key: it keeps no UI state that a new resume should reset. */}
-            <BuilderEducationEditor key={`education-${replacements}`} />
-            <BuilderExperienceEditor key={`experience-${replacements}`} />
-            <BuilderSkillsEditor />
+            <BuilderSectionList />
+            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
             <BuilderReferencesEditor key={`references-${replacements}`} />
           </section>
           <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">

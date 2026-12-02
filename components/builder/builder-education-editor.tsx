@@ -6,8 +6,7 @@ import { useBuilderMoveButtons } from "@/components/builder/use-builder-move-but
 import { EducationEditorCard } from "@/components/editor/editor-education-card";
 import { EducationEntryForm } from "@/components/editor/editor-education-form";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
-import { educationRows, type EducationEditorField, type SortableListProps } from "@/lib/editor-fixture";
-import { noop } from "@/lib/noop";
+import { educationRows, type EducationEditorField, type SectionTitleRowEvents, type SortableListProps } from "@/lib/editor-fixture";
 import type { EducationItem } from "@/lib/resume-schema";
 
 // The sortable list for the entries, so a drag is announced as moving an education entry.
@@ -25,9 +24,10 @@ const SortableEducationList = (props: SortableListProps) => <SortableList {...pr
  * Editor pane's one loading status. An entry's up and down buttons, on its row or its open form,
  * move it one place and dragging its handle drops it where it is let go; a move made with the
  * buttons is read out by a live region, as dnd-kit reads out a drag. Its show/hide
- * switch updates the store, so the preview and the autosave follow.
+ * switch updates the store, so the preview and the autosave follow. The section's up and down
+ * buttons report through `onMoveSection`.
  */
-export function BuilderEducationEditor() {
+export function BuilderEducationEditor({ onMoveSection }: Pick<SectionTitleRowEvents, "onMoveSection">) {
   const visible = useResumeStore((state) => state.resume.education.visible);
   const items = useResumeStore((state) => state.resume.education.items);
   const addItem = useResumeStore((state) => state.addItem);
@@ -78,7 +78,7 @@ export function BuilderEducationEditor() {
         }
         sortable={{ List: SortableEducationList, onMove: moveEntry }}
         onToggleVisible={(next) => setSectionVisible("education", next)}
-        onMoveSection={noop}
+        onMoveSection={onMoveSection}
         onExpand={setExpandedId}
         onMove={onMove}
         onAdd={() => setExpandedId(addItem("education"))}

@@ -1,16 +1,17 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { act, createElement, type FunctionComponent } from "react";
+import { act, createElement, type Context, type FunctionComponent } from "react";
 import { sectionTitleRowFixtures, type SectionTitleRow, type SectionTitleRowEvents } from "../../lib/editor-fixture.ts";
 import { closeDom, loadComponents, render, textOf } from "../test-dom.ts";
-import type { SectionCardProps } from "./editor-section-card.tsx";
+import type { SectionCardProps, SectionTitleRowSortableValue } from "./editor-section-card.tsx";
 
 const modules = await loadComponents(
-  ["editor-section-card.tsx", "editor-switch.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)),
+  ["editor-section-card.tsx", "editor-drag-handle.tsx", "editor-switch.tsx", "editor-move-buttons.tsx"].map((file) => join(import.meta.dirname, file)),
 );
 // Without children in its props, as createElement takes them as its own argument.
 const SectionCard = modules["editor-section-card"].SectionCard as FunctionComponent<Omit<SectionCardProps, "children">>;
+const SectionTitleRowSortable = modules["editor-section-card"].SectionTitleRowSortable as Context<SectionTitleRowSortableValue | undefined>;
 
 after(closeDom);
 
@@ -168,10 +169,122 @@ test("a row fixed at the bottom has the eye and the switch, but no drag handle o
   await unmount();
 });
 
+test("a row fixed at the top has no drag handle, no up and down buttons and no switch", async () => {
+  const { container, unmount } = await render(createElement(SectionCard, { title: "Header", icon: null, fixed: "top" }, createElement("input")));
+  const row = titleRow(container);
+  assert.ok(!row.querySelector("svg.lucide-grip-vertical"), "the row has a drag handle");
+  assert.equal(row.querySelectorAll("button").length, 0, "the row has buttons");
+  await unmount();
+});
+
 test("a movable row has no lock or badge", async () => {
   const { container, unmount } = await renderCard(sectionTitleRowFixtures.withCount);
   const row = titleRow(container);
   assert.equal(row.querySelector("svg.lucide-lock"), null, "the row has a lock");
   assert.doesNotMatch(textOf(row), /Fixed/);
   await unmount();
+});
+
+// Renders the Summary card as a row of a sortable list would: inside the title row's sortable context.
+const renderSortableCard = (value: SectionTitleRowSortableValue) =>
+  render(
+    createElement(
+      SectionTitleRowSortable.Provider,
+      { value },
+      createElement(SectionCard, { ...sectionTitleRowFixtures.withoutCount, icon: null, onToggleVisible: noop, onMoveSection: noop }, createElement("input")),
+    ),
+  );
+
+test('a movable row in a sortable list has a "Drag <title>" button with the grip; without one it has no drag button', async () => {
+  const handles: (HTMLButtonElement | null)[] = [];
+  const sortable = await renderSortableCard({ handleProps: { "aria-roledescription": "sortable" }, setHandleNode: (node) => void handles.push(node) });
+  const handle = control(sortable.container, "Drag Summary");
+  assert.ok(handle.querySelector("svg.lucide-grip-vertical"), "the drag button doesn't show the grip");
+  assert.equal(handle.getAttribute("aria-roledescription"), "sortable", "the drag button lacks the binding's handle props");
+  assert.ok(handles[0] === handle, "the binding wasn't handed the drag button");
+  await sortable.unmount();
+
+  const plain = await renderCard(sectionTitleRowFixtures.withoutCount);
+  const names = [...titleRow(plain.container).querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+  assert.ok(!names.includes("Drag Summary"), `the plain row has a drag button: ${names.join(", ")}`);
+  await plain.unmount();
+});
+
+test("a movable row in a sortable list disables its up and down buttons as the list asks", async () => {
+  const first = await renderSortableCard({ moveUpDisabled: true });
+  assert.equal(control(first.container, "Move Summary up").disabled, true, "up isn't disabled on the first section");
+  assert.equal(control(first.container, "Move Summary down").disabled, false, "down is disabled on the first section");
+  await first.unmount();
+  const last = await renderSortableCard({ moveDownDisabled: true });
+  assert.equal(control(last.container, "Move Summary up").disabled, false, "up is disabled on the last section");
+  assert.equal(control(last.container, "Move Summary down").disabled, true, "down isn't disabled on the last section");
+  await last.unmount();
+});
+
+// The title row's elements in document order, as `tag.class "aria-label"` indented by depth; what icons and buttons hold is left out.
+const rowShape = (row: Element, depth = 0): string[] =>
+  [...row.children].flatMap((child) => {
+    const tag = child.tagName.toLowerCase();
+    const label = child.getAttribute("aria-label");
+    const own = `${"  ".repeat(depth)}${tag}.${child.getAttribute("class")}${label ? ` "${label}"` : ""}`;
+    return tag === "svg" || tag === "button" ? [own] : [own, ...rowShape(child, depth + 1)];
+  });
+
+const moveClass =
+  "inline-flex size-6 items-center justify-center rounded-lg border border-subtle/40 text-muted hover:border-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-subtle/40 disabled:hover:text-muted";
+const switchClass =
+  "inline-flex h-4.5 w-8 shrink-0 items-center rounded-full bg-subtle/40 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent";
+
+test("a movable row outside a sortable list keeps the Summary card UI's title row: decorative grip, icon, heading, count, moves, eye, switch", async () => {
+  const { container, unmount } = await renderCard(sectionTitleRowFixtures.withCount);
+  const row = titleRow(container);
+  assert.equal(row.getAttribute("class"), "mb-2 flex h-6 items-center gap-2");
+  assert.deepEqual(rowShape(row), [
+    "svg.lucide lucide-grip-vertical size-4 shrink-0 text-subtle",
+    "svg.section-icon",
+    "h2.font-display text-lg",
+    "div.ml-auto flex items-center gap-2",
+    "  p.text-xs leading-4 text-muted",
+    "  div.flex items-center gap-0.5",
+    `    button.${moveClass} "Move Experience up"`,
+    `    button.${moveClass} "Move Experience down"`,
+    "  svg.lucide lucide-eye size-4 text-accent",
+    `  button.${switchClass} "Show Experience"`,
+  ]);
+  assert.equal(row.firstElementChild?.getAttribute("aria-hidden"), "true", "the grip isn't decorative");
+  assert.equal(row.querySelectorAll("button:disabled").length, 0, "a title row button is disabled");
+  await unmount();
+});
+
+test("in a sortable list, a movable row's grip becomes its drag button and the rest of the title row is unchanged", async () => {
+  const props = {
+    ...sectionTitleRowFixtures.withCount,
+    icon: createElement("svg", { "aria-hidden": "true", class: "section-icon" }),
+    onToggleVisible: noop,
+    onMoveSection: noop,
+  };
+  const sortable = await render(
+    createElement(
+      SectionTitleRowSortable.Provider,
+      { value: { handleProps: { "aria-roledescription": "sortable" }, setHandleNode: noop } },
+      createElement(SectionCard, props, createElement("input", { "aria-label": "Content" })),
+    ),
+  );
+  const plain = await renderCard(sectionTitleRowFixtures.withCount);
+  const bound = titleRow(sortable.container);
+  const unbound = titleRow(plain.container);
+  const handle = bound.firstElementChild;
+  assert.ok(handle && handle.matches('button[aria-label="Drag Experience"]'), "the bound row's grip isn't its drag button");
+  assert.ok(handle.firstElementChild?.matches('svg.lucide-grip-vertical[aria-hidden="true"]'), "the drag button doesn't show the decorative grip");
+  assert.ok(unbound.firstElementChild?.matches("svg.lucide-grip-vertical"), "the plain row doesn't start with the grip");
+  assert.equal(bound.getAttribute("class"), unbound.getAttribute("class"), "the row's container classes differ");
+  // The row without its first element, the grip; useId hands each root its own heading id.
+  const withoutGrip = (row: Element) => {
+    const copy = row.cloneNode(true) as Element;
+    copy.firstElementChild?.remove();
+    return copy.outerHTML.replace(/ id="[^"]*"/g, "");
+  };
+  assert.equal(withoutGrip(bound), withoutGrip(unbound), "the title rows differ past the grip");
+  await sortable.unmount();
+  await plain.unmount();
 });
