@@ -686,6 +686,7 @@ test("a saved value that can't be restored sets the status to recovered until th
   assert.equal(storage.getStatus(), "recovered");
 
   store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "recovered", "an edit not yet written cleared the recovery status");
   mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");

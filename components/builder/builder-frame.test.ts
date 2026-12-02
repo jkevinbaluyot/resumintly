@@ -3461,6 +3461,22 @@ test("when the saved resume can't be restored, the header says a copy is kept, n
   await unmount();
 });
 
+test("after a failed restore, the header keeps saying a copy is kept until an edit is written", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+  const { container, type, unmount } = await renderFrame();
+  const header = () => textOf(container.querySelector("header"));
+
+  await type("Ada");
+  await wait(499);
+  assert.match(header(), /Couldn't open your saved resume\. A copy is kept\./);
+  assert.doesNotMatch(header(), /Saved to this browser|Saving…/);
+
+  await wait(1);
+  assert.match(header(), /Saved to this browser/);
+  assert.doesNotMatch(header(), /Couldn't open/);
+  await unmount();
+});
+
 test("an edit not yet written shows Saving… in the header, then Saved to this browser once written", async () => {
   const { container, type, unmount } = await renderFrame();
   const header = () => container.querySelector("header");

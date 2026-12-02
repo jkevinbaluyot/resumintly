@@ -12,7 +12,11 @@ export const SECTION_IDS = [
 /** A builder section the rail can select. */
 export type SectionId = (typeof SECTION_IDS)[number];
 
-/** Whether edits are saved: "unavailable" when this browser's storage can't be written. */
+/**
+ * What the header says about saving: "pending" before the store hydrates, "saved" once the resume on screen is written,
+ * "saving" while an edit waits for autosave, "unsaved" before the first edit, "recovered" after a saved resume that
+ * couldn't be restored was copied (until a write works), and "unavailable" when this browser's storage can't be written.
+ */
 export type SaveStatus = "pending" | "saved" | "saving" | "unsaved" | "recovered" | "unavailable";
 
 /** The data the builder frame shows. */

@@ -262,8 +262,9 @@ export function createResumeStorage(
     },
     setItem: (name, value) => {
       pending = { name, value };
-      // "unavailable" stays until a write works, so the storage notice doesn't flicker during a retry.
-      if (status !== "unavailable") {
+      // "unavailable" and "recovered" stay until a write works: the storage notice doesn't flicker during a retry,
+      // and the recovery message isn't dropped before the edit is written.
+      if (status !== "unavailable" && status !== "recovered") {
         setStatus("saving");
       }
       cancel();
@@ -280,6 +281,7 @@ export function createResumeStorage(
         storage.removeItem(name);
         storage.removeItem(RESUME_RECOVERY_KEY);
         storage.removeItem(RESUME_BACKUP_KEY);
+        // "ok" without a write: the only caller, clearResume, flushes the empty resume right after.
         setStatus("ok");
       });
     },
