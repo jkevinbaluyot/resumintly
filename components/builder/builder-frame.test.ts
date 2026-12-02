@@ -3497,6 +3497,34 @@ test("at desktop widths, both panes show side by side whichever tab was last sel
   await unmount();
 });
 
+test("the builder page's headings run Resume editor, a card each, then the resume's name and its sections", async () => {
+  // A split that never ends, so the preview shows the unsplit resume: the mocked pages are empty.
+  mock.method(Previewer.prototype, "preview", () => new Promise(() => {}));
+  const { container, unmount } = await renderFrame();
+  // Both h1s are kept by decision: the resume's name heads its own printed document.
+  const headings = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((heading) => !heading.closest("dialog:not([open]), .hidden"));
+  assert.deepEqual(
+    headings.map((heading) => [heading.tagName, textOf(heading)]),
+    [
+      ["H1", "Resume editor"],
+      ["H2", "Header"],
+      ["H2", "Summary"],
+      ["H2", "Education"],
+      ["H2", "Experience"],
+      ["H2", "Skills"],
+      ["H2", "References"],
+      ["H2", "Style · Accent colour"],
+      ["H1", "Alex Rivera"],
+      ["H2", "Summary"],
+      ["H2", "Education"],
+      ["H2", "Experience"],
+      ["H2", "Skills"],
+      ["H2", "References"],
+    ],
+  );
+  await unmount();
+});
+
 test("on a first visit, with nothing written yet, the header says the resume is not saved yet", async () => {
   const { container, unmount } = await renderFrame();
   const header = container.querySelector("header");
