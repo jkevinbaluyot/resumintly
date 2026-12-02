@@ -421,49 +421,52 @@ export function BuilderFrame() {
       />
       <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
-        <main className="relative flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
+        <main className="flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
           <BuilderTabs selected={tab} onSelect={selectTab} />
-          <section
-            id="builder-editor-panel"
-            role="tabpanel"
-            aria-label="Editor"
-            onFocus={(event) => {
-              editorFocusRef.current = event.target;
-            }}
-            className={`flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
-              tab === "edit" ? "" : inactivePane
-            }`}
-          >
-            <h1 className="sr-only">Resume editor</h1>
-            <BuilderHeaderEditor />
-            <BuilderSectionList />
-            {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
-            <BuilderReferencesEditor key={`references-${replacements}`} />
-          </section>
-          <section
-            id="builder-preview-panel"
-            role="tabpanel"
-            aria-label="Preview"
-            className={`min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${
-              tab === "preview" ? "" : inactivePane
-            }`}
-          >
-            {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
-            <div
-              className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"
-              style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
+          {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}
+          <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+            <section
+              id="builder-editor-panel"
+              role="tabpanel"
+              aria-label="Editor"
+              onFocus={(event) => {
+                editorFocusRef.current = event.target;
+              }}
+              className={`flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
+                tab === "edit" ? "" : inactivePane
+              }`}
             >
-              {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
-                  than the pane, so the zoom controls stay in view when the sheet overflows. */}
-              <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full print:hidden">
-                <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} onZoomIn={noop} onZoomOut={noop} />
+              <h1 className="sr-only">Resume editor</h1>
+              <BuilderHeaderEditor />
+              <BuilderSectionList />
+              {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
+              <BuilderReferencesEditor key={`references-${replacements}`} />
+            </section>
+            <section
+              id="builder-preview-panel"
+              role="tabpanel"
+              aria-label="Preview"
+              className={`min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${
+                tab === "preview" ? "" : inactivePane
+              }`}
+            >
+              {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
+              <div
+                className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"
+                style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
+              >
+                {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
+                    than the pane, so the zoom controls stay in view when the sheet overflows. */}
+                <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full print:hidden">
+                  <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} onZoomIn={noop} onZoomOut={noop} />
+                </div>
+                {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
+                <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">
+                  <BuilderPreview onPageCountChange={setPageCount} />
+                </div>
               </div>
-              {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
-              <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">
-                <BuilderPreview onPageCountChange={setPageCount} />
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </main>
       </div>
       <input {...importPicker.inputProps} />

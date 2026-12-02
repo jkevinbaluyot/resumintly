@@ -3385,6 +3385,18 @@ test("edits made on the Edit tab are split into pages while the preview is hidde
   await unmount();
 });
 
+test("below the lg breakpoint, the hidden pane covers the shown pane's box, not the tabs above it", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list } = tabbedPanes(container);
+  // The hidden pane is `absolute inset-0`, so it fills its nearest `relative` ancestor. Were the
+  // tabs inside it, the hidden editor would be a tab bar taller and lose scroll on the way back.
+  const box = editor.parentElement?.closest<HTMLElement>(".relative");
+  assert.ok(box, "the panes have no positioned ancestor");
+  assert.ok(preview.parentElement?.closest(".relative") === box, "the panes are positioned against different boxes");
+  assert.ok(!box.contains(list), "the panes' positioned box also holds the tabs");
+  await unmount();
+});
+
 test("at desktop widths, both panes show side by side whichever tab was last selected", async () => {
   const { container, unmount } = await renderFrame();
   const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
