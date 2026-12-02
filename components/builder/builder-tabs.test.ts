@@ -3,17 +3,15 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { act, createElement, type FunctionComponent } from "react";
 import { closeDom, loadComponents, render } from "../test-dom.ts";
+import type { BuilderTab, BuilderTabsProps } from "./builder-tabs.tsx";
 
-type BuilderTab = "edit" | "preview";
+type Selection = Parameters<BuilderTabsProps["onSelect"]>;
 const modules = await loadComponents([join(import.meta.dirname, "builder-tabs.tsx")]);
-const BuilderTabs = modules["builder-tabs"].BuilderTabs as FunctionComponent<{
-  selected: BuilderTab;
-  onSelect: (tab: BuilderTab) => void;
-}>;
+const BuilderTabs = modules["builder-tabs"].BuilderTabs as FunctionComponent<BuilderTabsProps>;
 
 after(closeDom);
 
-const renderTabs = (selected: BuilderTab, onSelect: (tab: BuilderTab) => void = () => {}) =>
+const renderTabs = (selected: BuilderTab, onSelect: BuilderTabsProps["onSelect"] = () => {}) =>
   render(createElement(BuilderTabs, { selected, onSelect }));
 
 const tabs = (container: HTMLElement) => [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -52,15 +50,15 @@ test("only the selected tab is aria-selected and in the tab order", async () => 
   }
 });
 
-test("clicking a tab selects it", async () => {
-  const calls: BuilderTab[] = [];
-  const { container, unmount } = await renderTabs("edit", (tab) => calls.push(tab));
+test("clicking a tab selects it, by click", async () => {
+  const calls: Selection[] = [];
+  const { container, unmount } = await renderTabs("edit", (...call) => calls.push(call));
   await act(async () => tabs(container)[1].click());
-  assert.deepEqual(calls, ["preview"]);
+  assert.deepEqual(calls, [["preview", "click"]]);
   await unmount();
 });
 
-test("arrow keys, Home and End select and focus the other tab", async () => {
+test("arrow keys, Home and End select and focus the other tab, by key", async () => {
   const cases: [BuilderTab, string, BuilderTab][] = [
     ["edit", "ArrowRight", "preview"],
     ["preview", "ArrowRight", "edit"],
@@ -70,15 +68,15 @@ test("arrow keys, Home and End select and focus the other tab", async () => {
     ["edit", "End", "preview"],
   ];
   for (const [from, key, to] of cases) {
-    const calls: BuilderTab[] = [];
-    const { container, unmount } = await renderTabs(from, (tab) => calls.push(tab));
+    const calls: Selection[] = [];
+    const { container, unmount } = await renderTabs(from, (...call) => calls.push(call));
     const [edit, preview] = tabs(container);
     const current = from === "edit" ? edit : preview;
     current.focus();
     await act(async () => {
       current.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
     });
-    assert.deepEqual(calls, [to], `${key} from ${from}`);
+    assert.deepEqual(calls, [[to, "key"]], `${key} from ${from}`);
     const target = to === "edit" ? edit : preview;
     assert.ok(document.activeElement === target, `${key} from ${from} does not focus the ${to} tab`);
     await unmount();
@@ -86,8 +84,8 @@ test("arrow keys, Home and End select and focus the other tab", async () => {
 });
 
 test("other keys select nothing", async () => {
-  const calls: BuilderTab[] = [];
-  const { container, unmount } = await renderTabs("edit", (tab) => calls.push(tab));
+  const calls: Selection[] = [];
+  const { container, unmount } = await renderTabs("edit", (...call) => calls.push(call));
   await act(async () => {
     tabs(container)[0].dispatchEvent(new window.KeyboardEvent("keydown", { key: "a", bubbles: true }));
   });
