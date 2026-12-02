@@ -4191,6 +4191,28 @@ test("when sessionStorage is blocked, the delete dialog's Delete still removes t
   }
 });
 
+test("the delete dialog's Delete empties the Header card and the preview, and they stay empty after a reload", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  const expectEmpty = (container: HTMLElement, when: string) => {
+    assert.deepEqual(headerFieldValues(container), ["", "", "", ""], `the Header card's fields aren't empty ${when}`);
+    assert.ok(container.querySelector('input[aria-label^="Link "]') === null, `the Header card still has a link row ${when}`);
+    const { sheets } = previewSheets(container);
+    assert.ok(sheets.length > 0, `the preview shows no resume ${when}`);
+    for (const sheet of sheets) assert.equal(textOf(sheet), "", `the preview isn't empty ${when}`);
+  };
+  const first = await renderFrame();
+  assert.match(textOf(previewSheets(first.container).preview), /Saved Name/, "the preview didn't show the saved resume");
+  await confirmDelete(first.container);
+  expectEmpty(first.container, "after Delete");
+  await first.unmount();
+
+  const reloaded = await renderFrame();
+  expectEmpty(reloaded.container, "after a reload");
+  await reloaded.unmount();
+});
+
 test("the delete dialog's Export & delete starts the download, then removes the saved resume, then goes to /", async () => {
   const saved = createExampleResume();
   saved.header.fullName = "Saved Name";
