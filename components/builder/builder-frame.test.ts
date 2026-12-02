@@ -1,4 +1,4 @@
-import { after, afterEach, beforeEach, mock, test } from "node:test";
+import { after, afterEach, beforeEach, mock, test, type Mock } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -3330,6 +3330,28 @@ test("the Preview tab shows the preview and hides the editor, which keeps its ed
   assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden after going back to Edit");
   assert.ok(editor.querySelector("input") === fullNameInput, "the editor was remounted on switching tabs");
   assert.match(textOf(preview), /Ada Tabbed/, "the preview lost the edit");
+  await unmount();
+});
+
+test("edits made on the Edit tab are split into pages while the preview is hidden, ready when Preview opens", async () => {
+  pageCount = 3;
+  const { container, type, unmount } = await renderFrame();
+  const { preview, previewTab } = tabbedPanes(container);
+  const pagesIn = (pane: HTMLElement) => pane.querySelectorAll('[role="article"]').length;
+  assert.equal(pagesIn(preview), 3);
+
+  pageCount = 2;
+  await type("Ada Paged");
+  await wait(300);
+  assert.ok(hiddenOnSmallScreens(preview), "the Preview pane shows with the Edit tab selected");
+  assert.equal(pagesIn(preview), 2, "the hidden preview wasn't split again after the edit");
+  const calls = (Previewer.prototype.preview as unknown as Mock<Previewer["preview"]>).mock.calls;
+  assert.match(textOf(calls.at(-1)?.arguments[0] ?? null), /Ada Paged/, "the split didn't use the latest edit");
+
+  await act(async () => previewTab.click());
+  assert.ok(!hiddenOnSmallScreens(preview), "the Preview pane is hidden with the Preview tab selected");
+  assert.equal(pagesIn(preview), 2);
+  assert.equal(counter(container), "Page 1 of 2");
   await unmount();
 });
 
