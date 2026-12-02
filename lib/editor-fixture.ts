@@ -1,10 +1,14 @@
 import type { ButtonHTMLAttributes, ComponentType, CSSProperties, ReactNode } from "react";
+import { ACCENT_PRESETS, type AccentPreset } from "./accent-presets.ts";
 import { exampleResume } from "./example-resume.ts";
 import type { EducationItem, ExperienceItem, HeaderLink, ReferenceItem, ReferencesMode, Resume } from "./resume-schema.ts";
 
 /** The References modes, re-exported so editor components need not import the schema module. */
 export { REFERENCES_MODES } from "./resume-schema.ts";
 export type { ReferencesMode };
+
+/** The accent colour presets, re-exported so editor components need not import their module. */
+export { ACCENT_PRESETS, type AccentPreset } from "./accent-presets.ts";
 
 /** A Header card field that holds plain text. */
 export type HeaderEditorField = Exclude<keyof Resume["header"], "links">;
@@ -417,3 +421,26 @@ export const referenceEntryFixtures = {
   /** A new reference, not typed yet. */
   empty: { id: "reference-new", name: "", title: "", company: "", email: "", phone: "" },
 } satisfies Record<string, ReferenceItem>;
+
+/** What the Style · Accent colour card reports: a preset picked, Custom picked, or the hex field typed in. */
+export type AccentColorEditorEvents = {
+  onSelectPreset: (hex: string) => void;
+  onCustom: () => void;
+  onHexChange: (text: string) => void;
+};
+
+/** The data the Style · Accent colour card shows: the preset swatches and the selected colour's hex. */
+export type AccentColorEditorData = {
+  presets: readonly AccentPreset[];
+  selected: string;
+};
+
+export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditorData;
+
+/** Dummy data for the Style · Accent colour card until it is wired to the resume store. */
+export const accentColorEditorFixtures = {
+  /** As in the design: Navy selected. */
+  navy: { presets: ACCENT_PRESETS, selected: exampleResume.settings.accentColor },
+  /** A colour no preset has, so Custom is selected. */
+  custom: { presets: ACCENT_PRESETS, selected: "#0E7490" },
+} satisfies Record<string, AccentColorEditorData>;

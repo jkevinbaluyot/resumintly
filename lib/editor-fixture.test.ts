@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  accentColorEditorFixtures,
+  ACCENT_PRESETS,
   educationEditorFixture,
   educationEntryFixtures,
   educationName,
@@ -222,4 +224,23 @@ test("the References card's fixtures are the design's two rows, in full mode and
   const rows = referenceRows(exampleResume.references.items);
   assert.deepEqual(referencesEditorFixture, { visible: true, mode: "full", rows });
   assert.deepEqual(referencesEditorOnRequestFixture, { visible: true, mode: "onRequest", rows });
+});
+
+test("the accent presets are the ticket's five colours, in the design's order", () => {
+  assert.deepEqual(ACCENT_PRESETS, [
+    { name: "Black", hex: "#000000" },
+    { name: "Navy", hex: "#1F3A5F" },
+    { name: "Burgundy", hex: "#800020" },
+    { name: "Forest", hex: "#1E5631" },
+    { name: "Slate", hex: "#475569" },
+  ]);
+});
+
+test("the accent colour card's fixtures have Navy selected, and a colour no preset has", () => {
+  const { navy, custom } = accentColorEditorFixtures;
+  assert.deepEqual(navy, { presets: ACCENT_PRESETS, selected: "#1F3A5F" });
+  assert.equal(navy.selected, exampleResume.settings.accentColor);
+  assert.ok(custom.presets === ACCENT_PRESETS, "the custom fixture has its own presets");
+  assert.match(custom.selected, /^#[0-9A-F]{6}$/);
+  assert.ok(!ACCENT_PRESETS.some((preset) => preset.hex === custom.selected), "the custom colour is a preset");
 });
