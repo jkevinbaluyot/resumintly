@@ -3333,6 +3333,25 @@ test("the Preview tab shows the preview and hides the editor, which keeps its ed
   await unmount();
 });
 
+test("at desktop widths, both panes show side by side whichever tab was last selected", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
+  assert.ok(list.classList.contains("lg:hidden"), "the tabs show at desktop widths");
+  for (const tab of [previewTab, editTab]) {
+    await act(async () => tab.click());
+    for (const pane of [editor, preview]) {
+      // Hiding a pane is scoped below lg (or to print), so widening the window restores the split.
+      const hiding = ["invisible", "hidden", "absolute", "lg:invisible", "lg:hidden", "lg:absolute"].filter((name) =>
+        pane.classList.contains(name),
+      );
+      assert.deepEqual(hiding, [], `the ${pane.getAttribute("aria-label")} pane is hidden at desktop widths with ${textOf(tab)} selected`);
+      assert.ok(!pane.hidden && !pane.inert, `the ${pane.getAttribute("aria-label")} pane is hidden or inert with ${textOf(tab)} selected`);
+    }
+    assert.ok(editor.classList.contains("w-150"), `the Editor pane loses its desktop width with ${textOf(tab)} selected`);
+  }
+  await unmount();
+});
+
 test("with working storage, the header says the resume is saved to this browser", async () => {
   const { container, unmount } = await renderFrame();
   const header = textOf(container.querySelector("header"));
