@@ -616,6 +616,7 @@ test("sortable skills render each category's chips through the list, with \"+ Ad
       assert.equal(handle.getAttribute("aria-label"), `Drag ${skill.text} in ${category.label}`);
       assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
       assert.ok(handle.classList.contains("touch-none"), `a touch on ${skill.text}'s grip would scroll the page`);
+      assert.ok(handle.classList.contains("after:size-6"), `${skill.text}'s grip has no 24px touch target`);
       // Without its transform, and the grip taken out of its button, the chip is the plain list's chip.
       const clone = chip.cloneNode(true);
       assert.ok(clone instanceof window.HTMLLIElement);
