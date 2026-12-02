@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { User } from "lucide-react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
 import { SectionCard } from "@/components/editor/editor-section-card";
+import { useFocusAfterChange } from "@/components/editor/editor-skill-category";
 import { TextField } from "@/components/editor/editor-text-field";
 import type { HeaderEditorProps, SortableRowBinding } from "@/lib/editor-fixture";
 
@@ -22,6 +23,15 @@ export function HeaderEditorCard({
   sortableLinks,
 }: HeaderEditorProps) {
   const linksHeadingId = useId();
+  const expectFocus = useFocusAfterChange(header.links);
+  const addLinkRef = useRef<HTMLButtonElement>(null);
+  // After a removal: the Remove button now at the removed row's place, else the last row's, else "Add link".
+  const removeFocusTarget = (index: number) => () => {
+    const removeButtons = addLinkRef.current?.parentElement?.querySelectorAll<HTMLButtonElement>(
+      ':scope > ul button[aria-label^="Remove link "]',
+    );
+    return removeButtons?.[Math.min(index, removeButtons.length - 1)] ?? addLinkRef.current;
+  };
   // A link's row; a sortable list passes the binding that lets it drag.
   const renderLink = (id: string, index: number, binding?: SortableRowBinding) => {
     const link = header.links.find((candidate) => candidate.id === id);
@@ -34,7 +44,10 @@ export function HeaderEditorCard({
         itemName={`link ${index + 1}`}
         onMoveUp={() => onMoveLink(link.id, "up")}
         onMoveDown={() => onMoveLink(link.id, "down")}
-        onRemove={() => onRemoveLink(link.id)}
+        onRemove={() => {
+          expectFocus("remove", removeFocusTarget(index));
+          onRemoveLink(link.id);
+        }}
         moveUpDisabled={index === 0}
         moveDownDisabled={index === header.links.length - 1}
         sortable={binding}
@@ -99,7 +112,7 @@ export function HeaderEditorCard({
             ) : (
               <ul className={linksListClass}>{header.links.map((link, index) => renderLink(link.id, index))}</ul>
             ))}
-          <AddButton label="Add link" onClick={onAddLink} />
+          <AddButton ref={addLinkRef} label="Add link" onClick={onAddLink} />
         </div>
       </div>
     </SectionCard>

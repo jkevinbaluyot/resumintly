@@ -533,6 +533,70 @@ test("moving a link up with its button, not to the top, keeps focus on that butt
   await unmount();
 });
 
+// The Editor pane's button labelled `label`.
+const editorButton = (editor: Element, label: string) => {
+  const button = editor.querySelector(`button[aria-label="${label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, `the Editor pane has no "${label}" button`);
+  return button;
+};
+
+test("removing a middle link with its focused Remove button moves focus to the next link's Remove button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const remove = editorButton(editor, "Remove link 2");
+  const next = editorButton(editor, "Remove link 3");
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(next.getAttribute("aria-label"), "Remove link 2", "the next link didn't take the removed link's place");
+  assert.ok(document.activeElement === next, "focus didn't move to the next link's Remove button");
+  await unmount();
+});
+
+test("removing the last link with its focused Remove button moves focus to the previous link's Remove button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const remove = editorButton(editor, `Remove link ${count}`);
+  const previous = editorButton(editor, `Remove link ${count - 1}`);
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(resume()?.header.links.length, count - 1, "the last link wasn't removed");
+  assert.ok(document.activeElement === previous, "focus didn't move to the previous link's Remove button");
+  await unmount();
+});
+
+test('removing the only link with its focused Remove button moves focus to "Add link"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  while ((resume()?.header.links.length ?? 0) > 1) {
+    const extra = editorButton(editor, "Remove link 2");
+    await act(async () => extra.click());
+    await settle();
+  }
+  const remove = editorButton(editor, "Remove link 1");
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(resume()?.header.links.length, 0, "the only link wasn't removed");
+  const add = [...editor.querySelectorAll("button")].find((button) => button.textContent?.includes("Add link"));
+  assert.ok(add, 'the Editor pane has no "Add link" button');
+  assert.ok(document.activeElement === add, 'focus didn\'t move to "Add link"');
+  await unmount();
+});
+
 test("moving a link with its button is announced in a live region", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
