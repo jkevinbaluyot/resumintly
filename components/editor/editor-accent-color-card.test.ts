@@ -116,3 +116,51 @@ test("with a custom colour selected, the hex field shows it", async () => {
   assert.equal(hexField(container).value, accentColorEditorFixtures.custom.selected);
   await unmount();
 });
+
+// Each swatch button's name (its label text, the dot holds none) and aria-pressed, in order.
+const pressedStates = (container: HTMLElement) =>
+  [...container.querySelectorAll("button")].map((button) => [textOf(button), button.getAttribute("aria-pressed")]);
+
+// The names of the pressed swatches.
+const pressedNames = (container: HTMLElement) =>
+  pressedStates(container).filter(([, pressed]) => pressed === "true").map(([name]) => name);
+
+test("each swatch is a button named by its label, with only Navy pressed", async () => {
+  const { container, unmount } = await renderCard();
+  assert.deepEqual(pressedStates(container), [
+    ["Black", "false"],
+    ["Navy", "true"],
+    ["Burgundy", "false"],
+    ["Forest", "false"],
+    ["Slate", "false"],
+    ["Custom", "false"],
+  ]);
+  for (const button of container.querySelectorAll("button")) assert.equal(button.type, "button");
+  await unmount();
+});
+
+test("with a colour no preset has, only Custom is pressed", async () => {
+  const { container, unmount } = await renderCard(accentColorEditorFixtures.custom);
+  assert.deepEqual(pressedNames(container), ["Custom"]);
+  await unmount();
+});
+
+test("a preset is pressed whatever the case of the selected hex", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, selected: "#1f3a5f" });
+  assert.deepEqual(pressedNames(container), ["Navy"]);
+  await unmount();
+});
+
+// jsdom draws nothing, so the dot's classes are the only check of the ring.
+test("the pressed swatch's dot is ringed in the foreground colour", async () => {
+  const { container, unmount } = await renderCard();
+  for (const button of container.querySelectorAll("button")) {
+    assert.ok(button.classList.contains("group"), `the ${textOf(button)} swatch is not a group`);
+    const dot = button.querySelector("span");
+    assert.ok(dot, `the ${textOf(button)} swatch has no dot`);
+    for (const name of ["group-aria-pressed:ring-2", "group-aria-pressed:ring-foreground"]) {
+      assert.ok(dot.classList.contains(name), `the ${textOf(button)} dot has no ${name}`);
+    }
+  }
+  await unmount();
+});
