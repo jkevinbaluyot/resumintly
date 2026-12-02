@@ -25,7 +25,7 @@ export function useBuilderMoveButtons(itemName: string, ids: readonly string[], 
     const moved = [...ids];
     moved.splice(to, 0, ...moved.splice(from, 1));
     // The same move twice would leave the live region's text unchanged and unread: a trailing no-break space changes it.
-    setStatus((previous) => ({ text: previous.text === next ? `${next} ` : next, order: moved.join("\n") }));
+    setStatus((previous) => ({ text: previous.text === next ? `${next}\u00A0` : next, order: moved.join("\n") }));
   };
   return { moveStatus: status.text, onMove };
 }

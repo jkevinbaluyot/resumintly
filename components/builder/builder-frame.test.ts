@@ -663,6 +663,7 @@ test("removing a link clears the status of an earlier button move, and the next 
   await moveFirstLinkDown(editor);
   const count = resume()?.header.links.length ?? 0;
   assert.ok(buttonMoveStatuses(editor).includes(`Moved link 1 to position 2 of ${count}.`), "the next button move wasn't announced");
+  await wait(AUTOSAVE_DELAY_MS);
   await unmount();
 });
 
