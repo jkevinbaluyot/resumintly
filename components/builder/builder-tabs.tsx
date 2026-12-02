@@ -1,0 +1,65 @@
+import type { KeyboardEvent } from "react";
+
+export type BuilderTab = "edit" | "preview";
+
+const tabs: { id: BuilderTab; label: string; panelId: string }[] = [
+  { id: "edit", label: "Edit", panelId: "builder-editor-panel" },
+  { id: "preview", label: "Preview", panelId: "builder-preview-panel" },
+];
+
+const tabId = (tab: BuilderTab) => `builder-${tab}-tab`;
+
+export type BuilderTabsProps = {
+  selected: BuilderTab;
+  onSelect: (tab: BuilderTab) => void;
+};
+
+/** The Edit and Preview tabs that switch the builder between its two panes on small screens. */
+export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
+  // Arrow keys move to the other tab (there are two, so either way wraps), Home to the first and
+  // End to the last; the tab is selected as focus moves to it.
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = tabs.findIndex((tab) => tab.id === selected);
+    const moves: Partial<Record<string, number>> = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    onSelect(tabs[next].id);
+    document.getElementById(tabId(tabs[next].id))?.focus();
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Builder view"
+      onKeyDown={handleKeyDown}
+      className="flex shrink-0 gap-1 border-b border-border bg-surface px-3 py-2 lg:hidden print:hidden"
+    >
+      {tabs.map(({ id, label, panelId }) => {
+        const active = id === selected;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={tabId(id)}
+            aria-selected={active}
+            aria-controls={panelId}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onSelect(id)}
+            className={`flex-1 rounded-xl py-2 text-sm ${
+              active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

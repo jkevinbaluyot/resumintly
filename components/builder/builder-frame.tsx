@@ -11,6 +11,7 @@ import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-tool
 import { BuilderReferencesEditor } from "@/components/builder/builder-references-editor";
 import { BuilderSectionList } from "@/components/builder/builder-section-list";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
+import { BuilderTabs, type BuilderTab } from "@/components/builder/builder-tabs";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
@@ -49,7 +50,14 @@ type UndoableImport = {
   id: number;
 };
 
-/** The builder's frame: section rail, then the editor and preview panes, each scrolling on its own. */
+// Below the lg breakpoint, the pane of the tab not selected is hidden but still laid out (never
+// display: none, so Paged.js can measure the preview), out of the flow under the selected one.
+const inactivePane = "max-lg:invisible max-lg:absolute max-lg:inset-0";
+
+/**
+ * The builder's frame: section rail, then the editor and preview panes, each scrolling on its own.
+ * Below the lg breakpoint, Edit and Preview tabs show one pane at a time.
+ */
 export function BuilderFrame() {
   const data = builderFrameFixture;
   const toolbar = previewToolbarFixture;
@@ -96,6 +104,8 @@ export function BuilderFrame() {
   // Set when Undo put the previous resume back but couldn't save it. Its backup is then kept, as the
   // only saved copy, until a later save of the resume works.
   const [restoreUnsaved, setRestoreUnsaved] = useState(false);
+  // The pane shown below the lg breakpoint, where the two don't fit side by side.
+  const [tab, setTab] = useState<BuilderTab>("edit");
   useBuilderPrintTitle();
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
@@ -397,10 +407,15 @@ export function BuilderFrame() {
       />
       <div className="flex min-h-0 flex-1 print:block">
         <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
-        <main className="flex min-h-0 min-w-0 flex-1 print:block">
+        <main className="relative flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
+          <BuilderTabs selected={tab} onSelect={setTab} />
           <section
+            id="builder-editor-panel"
+            role="tabpanel"
             aria-label="Editor"
-            className="flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 print:hidden"
+            className={`flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
+              tab === "edit" ? "" : inactivePane
+            }`}
           >
             <h1 className="sr-only">Resume editor</h1>
             <BuilderHeaderEditor />
@@ -408,7 +423,14 @@ export function BuilderFrame() {
             {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
             <BuilderReferencesEditor key={`references-${replacements}`} />
           </section>
-          <section aria-label="Preview" className="min-w-0 flex-1 overflow-y-auto bg-dot-grid print:overflow-visible print:bg-none">
+          <section
+            id="builder-preview-panel"
+            role="tabpanel"
+            aria-label="Preview"
+            className={`min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${
+              tab === "preview" ? "" : inactivePane
+            }`}
+          >
             {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
             <div
               className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"

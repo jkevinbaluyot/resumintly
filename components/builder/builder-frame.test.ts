@@ -50,7 +50,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -3277,6 +3277,59 @@ test("the Editor pane opens with a heading only screen readers get", async () =>
   assert.equal(heading.tagName, "H1");
   assert.equal(textOf(heading), "Resume editor");
   assert.ok(heading.classList.contains("sr-only"), "the heading shows on screen, which the design doesn't");
+  await unmount();
+});
+
+// The Editor and Preview panes, and the Edit and Preview tabs that switch between them below the lg breakpoint.
+const tabbedPanes = (container: HTMLElement) => {
+  const editor = container.querySelector<HTMLElement>('section[aria-label="Editor"]');
+  const preview = container.querySelector<HTMLElement>('section[aria-label="Preview"]');
+  const list = container.querySelector<HTMLElement>('[role="tablist"]');
+  const [editTab, previewTab] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  assert.ok(editor && preview, "the frame has no Editor or Preview pane");
+  assert.ok(list && editTab && previewTab, "the frame has no Edit and Preview tabs");
+  return { editor, preview, list, editTab, previewTab };
+};
+
+// Whether `pane` is hidden below the lg breakpoint, as the inactive tab's pane is.
+const hiddenOnSmallScreens = (pane: HTMLElement) => pane.classList.contains("max-lg:invisible");
+
+test("below the lg breakpoint, Edit and Preview tabs show in place of the split panes, Edit first", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
+  assert.ok(list.classList.contains("lg:hidden"), "the tabs show at desktop widths, where both panes do");
+  assert.ok(list.classList.contains("print:hidden"), "the tabs print");
+  assert.ok(container.querySelector("main")?.contains(list), "the tabs are outside <main>");
+  for (const [tab, pane] of [
+    [editTab, editor],
+    [previewTab, preview],
+  ] as const) {
+    assert.equal(pane.getAttribute("role"), "tabpanel");
+    assert.equal(tab.getAttribute("aria-controls"), pane.id, `${textOf(tab)} doesn't control its pane`);
+    // The hidden pane stays laid out, so Paged.js can still measure the preview.
+    assert.ok(!pane.hidden && !pane.classList.contains("hidden"), `the ${textOf(tab)} pane uses display: none`);
+  }
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden with the Edit tab selected");
+  assert.ok(hiddenOnSmallScreens(preview), "the Preview pane shows with the Edit tab selected");
+  assert.ok(preview.classList.contains("print:visible"), "the Preview pane doesn't print with the Edit tab selected");
+  await unmount();
+});
+
+test("the Preview tab shows the preview and hides the editor, which keeps its edits", async () => {
+  const { container, unmount, type } = await renderFrame();
+  await type("Ada Tabbed");
+  const { editor, preview, editTab, previewTab } = tabbedPanes(container);
+  const fullNameInput = editor.querySelector("input");
+  await act(async () => previewTab.click());
+  assert.equal(previewTab.getAttribute("aria-selected"), "true");
+  assert.equal(editTab.getAttribute("aria-selected"), "false");
+  assert.ok(hiddenOnSmallScreens(editor), "the Editor pane shows with the Preview tab selected");
+  assert.ok(!hiddenOnSmallScreens(preview), "the Preview pane is hidden with the Preview tab selected");
+  await act(async () => editTab.click());
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden after going back to Edit");
+  assert.ok(editor.querySelector("input") === fullNameInput, "the editor was remounted on switching tabs");
+  assert.match(textOf(preview), /Ada Tabbed/, "the preview lost the edit");
   await unmount();
 });
 
