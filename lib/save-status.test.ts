@@ -10,6 +10,10 @@ for (const [storageStatus, status] of [
   ["unavailable", "unavailable"],
 ] as const) {
   test(`saveStatus(${JSON.stringify(storageStatus)}) is ${JSON.stringify(status)}`, () => {
-    assert.equal(saveStatus(storageStatus), status);
+    assert.equal(saveStatus(storageStatus, true), status);
+  });
+
+  test(`saveStatus(${JSON.stringify(storageStatus)}) is "pending" before the store hydrates`, () => {
+    assert.equal(saveStatus(storageStatus, false), "pending");
   });
 }

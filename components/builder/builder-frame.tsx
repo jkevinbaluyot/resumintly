@@ -411,7 +411,7 @@ export function BuilderFrame() {
     <div ref={frameRef} className="flex min-h-0 flex-1 flex-col print:block">
       <BuilderHeader
         appName={data.appName}
-        saveStatus={saveStatus(storageStatus)}
+        saveStatus={saveStatus(storageStatus, hydrated)}
         importError={
           importError ?? (restoreUnsaved ? "Your previous resume is back, but it couldn't be saved in this browser." : null)
         }

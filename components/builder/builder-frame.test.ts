@@ -4726,6 +4726,16 @@ test("importing a file over 1 MB is refused with an alert, leaving the resume al
   await unmount();
 });
 
+test("before the store hydrates, the header makes no claim about saving", async () => {
+  const BuilderHeader = modules["builder-header"].BuilderHeader as FunctionComponent<Record<string, unknown>>;
+  const props = { appName: "Resumintly", saveStatus: "pending", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };
+  const { container, unmount } = await renderInRouter(createElement(BuilderHeader, props));
+  const header = container.querySelector("header");
+  assert.doesNotMatch(textOf(header), /Saved|Saving|Not saved|Couldn't open|copy is kept/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the pending status has a check icon");
+  await unmount();
+});
+
 test("the Import JSON button's markup doesn't change with an import error, and no alert shows without one", async () => {
   const BuilderHeader = modules["builder-header"].BuilderHeader as FunctionComponent<Record<string, unknown>>;
   const props = { appName: "Resumintly", saveStatus: "saved", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };

@@ -50,7 +50,7 @@ export function BuilderHeader({
             {importError}
           </p>
         ) : null}
-        {saveStatus === "saved" ? (
+        {saveStatus === "pending" ? null : saveStatus === "saved" ? (
           <p className="mr-2 flex items-center gap-1.5 text-sm text-accent">
             <Check aria-hidden="true" className="size-4" />
             Saved to this browser
