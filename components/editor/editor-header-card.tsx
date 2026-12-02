@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { User } from "lucide-react";
 import { AddButton } from "@/components/editor/editor-add-button";
+import { fieldLabelClass } from "@/components/editor/editor-field";
 import { EditorInput } from "@/components/editor/editor-input";
 import { ListRow } from "@/components/editor/editor-list-row";
 import { SectionCard } from "@/components/editor/editor-section-card";
@@ -97,7 +98,7 @@ export function HeaderEditorCard({
         onChange={(value) => onFieldChange("location", value)}
       />
       <div role="group" aria-labelledby={linksHeadingId}>
-        <p id={linksHeadingId} className="mb-1 text-xs leading-4 font-medium text-muted">
+        <p id={linksHeadingId} className={`mb-1 ${fieldLabelClass}`}>
           Links
         </p>
         <div className="flex flex-col gap-2">
