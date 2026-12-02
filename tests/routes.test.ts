@@ -280,8 +280,8 @@ test("/builder header and section rail are hidden in print", () => {
 });
 
 test("/builder prints only the resume, in the page's flow rather than the scrolling panes", () => {
-  assert.match(builderMain(), /<section aria-label="Editor" class="[^"]*\bprint:hidden\b/, "the editor pane prints");
-  const preview = builderMain().match(/<section aria-label="Preview" class="([^"]*)"/)?.[1].split(/\s+/) ?? [];
+  assert.match(builderMain(), /<section\b[^>]*aria-label="Editor" class="[^"]*\bprint:hidden\b/, "the editor pane prints");
+  const preview = builderMain().match(/<section\b[^>]*aria-label="Preview" class="([^"]*)"/)?.[1].split(/\s+/) ?? [];
   assert.ok(preview.includes("print:overflow-visible"), "the preview pane clips what it prints");
   assert.ok(preview.includes("print:bg-none"), "the preview pane's dot grid prints");
 });
