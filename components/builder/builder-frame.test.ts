@@ -2651,7 +2651,7 @@ test("the Editor pane's Skills card has the same markup as the Skills card drawn
       skills,
       // Sortable as the wired card is, so its categories have the same drag buttons.
       sortable: { List: (props: object) => createElement(SortableList, { ...props, itemName: "category" }), onMove: noop },
-      sortableSkills: { List: (props: object) => createElement(SortableList, { ...props, itemName: "skill", wrap: true }), onMove: noop },
+      sortableSkills: { List: (props: object) => createElement(SortableList, { ...props, itemName: "skill", dropIndicator: true }), onMove: noop },
       onToggleVisible: noop,
       onMoveSection: noop,
       onLabelChange: noop,

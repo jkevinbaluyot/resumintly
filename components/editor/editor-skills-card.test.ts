@@ -666,6 +666,44 @@ test("with sortable skills, \"+ Add\" focuses the new chip, and removing a chip 
   await removing.unmount();
 });
 
+for (const [side, edge] of [
+  ["before", "-left-1.25"],
+  ["after", "-right-1.25"],
+] as const) {
+  test(`a skill chip told the drop lands ${side} it draws a decorative upright accent line on that side`, async () => {
+    // Tells the first chip of each category where the drop lands, as the list does for the chip a drag is over.
+    const List: FunctionComponent<SortableListProps> = ({ ids, renderItem, listClassName }) =>
+      createElement(
+        "ul",
+        { className: listClassName },
+        ids.map((id, index) => createElement(Fragment, { key: id }, renderItem(id, index, index === 0 ? { dropIndicator: side } : {}))),
+      );
+    const { container, unmount } = await renderCard(skillsEditorFixtures.design, { sortableSkills: { List, onMove: noop } });
+    const [first, second] = chips(categories(container)[0]);
+    // jsdom applies no styles, so the line is checked by its classes.
+    assert.ok(first.classList.contains("relative"), `the chip doesn't place the line: ${first.className}`);
+    const line = first.querySelector(":scope > span.bg-accent");
+    assert.ok(line, "the chip draws no accent line");
+    assert.equal(line.getAttribute("aria-hidden"), "true");
+    for (const name of ["absolute", "inset-y-0", "w-1", "pointer-events-none", edge]) {
+      assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+    }
+    assert.equal(second.querySelector(":scope > span.bg-accent"), null, "a chip the drag isn't over draws a line");
+    await unmount();
+  });
+}
+
+test("with sortable skills, a category with no skills still ends with \"+ Add\" in its <ul>", async () => {
+  const { List, received } = fakeChipList();
+  const skills = { ...skillsEditorFixtures.design, items: [{ id: "c", label: "Tools", items: [] }] };
+  const { container, unmount } = await renderCard(skills, { sortableSkills: { List, onMove: noop } });
+  assert.ok(received.has(""), "the empty category's chips didn't go through the list");
+  const items = chips(categories(container)[0]);
+  assert.equal(items.length, 1);
+  assert.ok(items[0].querySelector('button[aria-label="Add skill to Tools"]'), "the only item isn't \"+ Add\"");
+  await unmount();
+});
+
 test("the Skills card and its pieces import no store or storage", () => {
   // Only the presentational pieces: React, the icons, the other editor components, types and the naming helper.
   const allowed = /^(react|lucide-react|@\/components\/editor\/editor-[\w-]+|@\/lib\/(editor-fixture|unique-names))$/;

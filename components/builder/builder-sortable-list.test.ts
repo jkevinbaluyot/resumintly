@@ -7,7 +7,7 @@ import { closeDom, loadComponents, render } from "../test-dom.ts";
 
 const modules = await loadComponents(["builder-sortable-list", "builder-sortable-row"].map((name) => join(import.meta.dirname, `${name}.tsx`)));
 const SortableList = modules["builder-sortable-list"].SortableList as FunctionComponent<
-  SortableListProps & { itemName?: string; dropIndicator?: boolean; wrap?: boolean }
+  SortableListProps & { itemName?: string; dropIndicator?: boolean }
 >;
 
 after(closeDom);
@@ -367,9 +367,7 @@ test("without the drop line, the rows make room for the dragged row and none is 
   await press(handle, "Escape");
 });
 
-const ROW_WIDTH = 60;
-
-test("with wrap on, rows laid out side by side make room sideways for the dragged row, and a move reports its indexes", async () => {
+test("with the drop line, rows of different widths side by side stay in place, unscaled, and a move reports its indexes", async () => {
   const moves: [number, number][] = [];
   const { container } = await render(
     createElement(SortableList, {
@@ -377,12 +375,14 @@ test("with wrap on, rows laid out side by side make room sideways for the dragge
       onMove: (from, to) => moves.push([from, to]),
       renderItem: renderRow,
       listClassName: LIST_CLASS,
-      wrap: true,
+      dropIndicator: true,
     }),
   );
-  // Side by side, as chips on one line.
+  // Side by side, as skill chips of different lengths on one line.
+  const widths = [30, 90, 50];
   container.querySelectorAll("li").forEach((row, index) => {
-    row.getBoundingClientRect = () => new window.DOMRect(index * ROW_WIDTH, 0, ROW_WIDTH, ROW_HEIGHT);
+    const left = widths.slice(0, index).reduce((sum, width) => sum + width + 6, 0);
+    row.getBoundingClientRect = () => new window.DOMRect(left, 0, widths[index], ROW_HEIGHT);
   });
   const handle = container.querySelector('button[aria-label="Drag row 1"]');
   assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
@@ -391,7 +391,11 @@ test("with wrap on, rows laid out side by side make room sideways for the dragge
   await press(handle, "Space");
   await press(handle, "ArrowRight");
 
-  assert.match(container.querySelectorAll("li")[1].style.transform, /^translate3d\(-60px, 0px/, "the second row didn't move left");
+  const rows = [...container.querySelectorAll("li")];
+  for (const row of rows.slice(1)) {
+    assert.doesNotMatch(row.style.transform, /translate|scale/, `row ${row.dataset.id} moved or was resized during the drag`);
+  }
+  assert.equal(rows[1].dataset.dropIndicator, "after", "the row the drag is over isn't told the drop side");
   await press(handle, "Space");
   assert.deepEqual(moves, [[0, 1]]);
 });

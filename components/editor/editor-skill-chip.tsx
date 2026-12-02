@@ -18,9 +18,13 @@ export type SkillChipProps = {
 
 /** A skill of a category, in its <ul>: a small pill with a drag handle, the skill's input and a remove button. */
 export function SkillChip({ inputName, removeName, dragItemName, value, onChange, onRemove, sortable }: SkillChipProps) {
-  const { setNode, style, handleProps, setHandleNode } = sortable ?? {};
+  const { setNode, style, handleProps, setHandleNode, dropIndicator } = sortable ?? {};
   return (
-    <li ref={setNode} style={style} className="inline-flex h-6.5 items-center gap-0.5 rounded-full bg-accent/15 pr-px pl-2 text-sm text-accent">
+    <li
+      ref={setNode}
+      style={style}
+      className={`inline-flex h-6.5 items-center gap-0.5 rounded-full bg-accent/15 pr-px pl-2 text-sm text-accent${dropIndicator ? " relative" : ""}`}
+    >
       {/* A smaller grip than a list row's, to fit the pill. */}
       <DragHandle
         itemName={dragItemName}
@@ -46,6 +50,13 @@ export function SkillChip({ inputName, removeName, dragItemName, value, onChange
       >
         <X aria-hidden="true" className="size-3" />
       </button>
+      {/* The drop line, upright in the 6px gap before or after the chip, by the side the dragged chip will drop on. */}
+      {dropIndicator && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 w-1 rounded-full bg-accent ${dropIndicator === "before" ? "-left-1.25" : "-right-1.25"}`}
+        />
+      )}
     </li>
   );
 }

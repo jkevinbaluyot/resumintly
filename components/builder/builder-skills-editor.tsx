@@ -8,8 +8,9 @@ import type { SectionTitleRowEvents, SortableListProps } from "@/lib/editor-fixt
 
 // The sortable list for the categories, so a drag is announced as moving a category.
 const SortableCategoryList = (props: SortableListProps) => <SortableList {...props} itemName="category" />;
-// A category's sortable chips, moving sideways as well as up and down as they wrap, announced as moving a skill.
-const SortableSkillList = (props: SortableListProps) => <SortableList {...props} itemName="skill" wrap />;
+// A category's sortable chips, announced as moving a skill. With the drop line, the chips stay in place during a drag:
+// they differ in width and wrap, so moving them aside would stretch or overlap them.
+const SortableSkillList = (props: SortableListProps) => <SortableList {...props} itemName="skill" dropIndicator />;
 
 /**
  * The Skills editor card, drawn from the store's resume skills. "Add category" appends a category

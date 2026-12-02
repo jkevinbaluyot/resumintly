@@ -15,7 +15,6 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import {
-  rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
@@ -44,7 +43,6 @@ const keepRowsInPlace: SortingStrategy = () => null;
  * A live region announces the pickup, each move and the drop, naming rows by `itemName` ("Moved link 2 to position 1 of 3.").
  * With `dropIndicator`, the other rows stay in place during a drag and the row it is over is told which side
  * the dragged row will drop on, to draw a line there; without it, they move out of the dragged row's way.
- * With `wrap`, for rows that wrap across lines as chips do, they move out of its way sideways as well as up and down.
  * Its `children` follow the rows inside the <ul>, as the "+ Add" chip follows a category's skills.
  */
 export function SortableList({
@@ -54,9 +52,8 @@ export function SortableList({
   renderItem,
   itemName = "item",
   dropIndicator = false,
-  wrap = false,
   children,
-}: SortableListProps & { itemName?: string; dropIndicator?: boolean; wrap?: boolean }) {
+}: SortableListProps & { itemName?: string; dropIndicator?: boolean }) {
   // The card hands a new array on every render; keyed on its contents, the ids, and the announcements built on them,
   // change only when the rows do, so dnd-kit doesn't resubscribe its live region on every keystroke.
   // JSON, so any id round-trips, even an empty one or one holding a separator character.
@@ -121,7 +118,7 @@ export function SortableList({
       onDragEnd={handleDragEnd}
       accessibility={{ announcements, screenReaderInstructions: { draggable: SORTABLE_INSTRUCTIONS } }}
     >
-      <SortableContext items={ids} strategy={dropIndicator ? keepRowsInPlace : wrap ? rectSortingStrategy : verticalListSortingStrategy}>
+      <SortableContext items={ids} strategy={dropIndicator ? keepRowsInPlace : verticalListSortingStrategy}>
         {/* Inside the context, so the live region and instructions dnd-kit adds are the list's siblings, not its items. */}
         <ul className={listClassName}>
           {ids.map((rowId, index) => (
