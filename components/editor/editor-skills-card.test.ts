@@ -291,10 +291,11 @@ test("typing in a label or a chip calls onLabelChange or onSkillChange", async (
 });
 
 // The card over its own copy of the design's skills, where removing a skill takes it out.
-function CardRemovingSkills() {
+function CardRemovingSkills({ sortableSkills }: Pick<SkillsEditorProps, "sortableSkills">) {
   const [skills, setSkills] = useState(skillsEditorFixtures.design);
   return createElement(SkillsEditorCard, {
     skills,
+    sortableSkills,
     onToggleVisible: noop,
     onMoveSection: noop,
     onLabelChange: noop,
@@ -400,7 +401,7 @@ test("removing a category leaves focus on a control that is still there", async 
 
 // The card over its own copy of the design's skills, where "+ Add" appends an empty skill, as the store
 // does, and a button outside the card appends "Go" to Languages, as an update from elsewhere would.
-function CardAddingSkills() {
+function CardAddingSkills({ sortableSkills }: Pick<SkillsEditorProps, "sortableSkills">) {
   const [skills, setSkills] = useState(skillsEditorFixtures.design);
   const append = (id: string, skill: { id: string; text: string }) =>
     setSkills((current) => ({
@@ -412,6 +413,7 @@ function CardAddingSkills() {
     null,
     createElement(SkillsEditorCard, {
       skills,
+      sortableSkills,
       onToggleVisible: noop,
       onMoveSection: noop,
       onLabelChange: noop,
@@ -548,6 +550,158 @@ test("in a sortable list, clicking \"Add category\" still focuses the new catego
   const label = container.querySelector('input[aria-label="Category 4 label"]');
   assert.ok(label instanceof window.HTMLInputElement, "no label input for the new category");
   assert.ok(document.activeElement === label, "focus isn't on the new category's label");
+  await unmount();
+});
+
+// Stands in for the dnd-kit list of a category's chips: as `fakeSortableList`, and it draws its children after the rows.
+const fakeChipList = () => {
+  const received = new Map<string, { onMove: (from: number, to: number) => void; listClassName: string }>();
+  const rowRefs = new Map<string, Element | null>();
+  const handleRefs = new Map<string, Element | null>();
+  const List: FunctionComponent<SortableListProps> = ({ ids, onMove, renderItem, listClassName, children }) => {
+    received.set(ids.join(), { onMove, listClassName });
+    return createElement(
+      "ul",
+      { className: listClassName },
+      ids.map((id, index) =>
+        createElement(
+          Fragment,
+          { key: id },
+          renderItem(id, index, {
+            setNode: (node) => void rowRefs.set(id, node),
+            style: { transform: `translate3d(${index}px, 0px, 0)` },
+            setHandleNode: (node) => void handleRefs.set(id, node),
+            handleProps: { "aria-roledescription": "sortable" },
+          }),
+        ),
+      ),
+      children,
+    );
+  };
+  return { List, received, rowRefs, handleRefs };
+};
+
+test("sortable skills render each category's chips through the list, with \"+ Add\" after them in the same <ul>", async () => {
+  const plain = await renderCard();
+  const plainCategories = categories(plain.container).map((category) => ({
+    listClass: category.querySelector("ul")?.className,
+    chips: chips(category).map((chip) => chip.outerHTML),
+  }));
+  await plain.unmount();
+
+  const { List, received, rowRefs, handleRefs } = fakeChipList();
+  const moves: [string, number, number][] = [];
+  const { container, unmount } = await renderCard(skillsEditorFixtures.design, {
+    sortableSkills: { List, onMove: (categoryId, from, to) => moves.push([categoryId, from, to]) },
+  });
+  const rendered = categories(container);
+  assert.equal(rendered.length, 3);
+  skillsEditorFixtures.design.items.forEach((category, categoryIndex) => {
+    const given = received.get(category.items.map((skill) => skill.id).join());
+    assert.ok(given, `${category.label}'s chips didn't go through the list`);
+    assert.equal(given.listClassName, plainCategories[categoryIndex].listClass, `${category.label}'s chip <ul> changed class`);
+    given.onMove(0, 2);
+    assert.deepEqual(moves.at(-1), [category.id, 0, 2], `${category.label}'s move doesn't name its category`);
+
+    const items = chips(rendered[categoryIndex]);
+    assert.equal(items.length, category.items.length + 1, `${category.label} doesn't end with "+ Add" in its <ul>`);
+    assert.equal(items.at(-1)?.outerHTML, plainCategories[categoryIndex].chips.at(-1), `${category.label}'s "+ Add" changed`);
+    category.items.forEach((skill, index) => {
+      const chip = items[index];
+      assert.ok(rowRefs.get(skill.id) === chip, `${skill.text}'s ref is not its chip`);
+      assert.equal(chip.getAttribute("style"), `transform: translate3d(${index}px, 0px, 0);`);
+      const handle = chip.firstElementChild;
+      assert.ok(handle instanceof window.HTMLButtonElement, `${skill.text}'s grip is not a button`);
+      assert.ok(handleRefs.get(skill.id) === handle, `${skill.text}'s handle ref is not its drag button`);
+      assert.equal(handle.getAttribute("aria-label"), `Drag ${skill.text} in ${category.label}`);
+      assert.equal(handle.getAttribute("aria-roledescription"), "sortable");
+      assert.ok(handle.classList.contains("touch-none"), `a touch on ${skill.text}'s grip would scroll the page`);
+      assert.ok(handle.classList.contains("after:size-6"), `${skill.text}'s grip has no 24px touch target`);
+      // Without its transform, and the grip taken out of its button, the chip is the plain list's chip.
+      const clone = chip.cloneNode(true);
+      assert.ok(clone instanceof window.HTMLLIElement);
+      clone.removeAttribute("style");
+      const button = clone.firstElementChild;
+      const grip = button?.querySelector("svg");
+      assert.ok(button && grip, `${skill.text} has no grip`);
+      button.replaceWith(grip);
+      assert.equal(clone.outerHTML, plainCategories[categoryIndex].chips[index], `${skill.text}'s chip changed`);
+    });
+  });
+  await unmount();
+});
+
+test("repeated skills get distinct drag button names", async () => {
+  const { List } = fakeChipList();
+  const skills = { ...skillsEditorFixtures.design, items: [{ id: "c", label: "Tools", items: skillsOf("Git", "Git") }] };
+  const { container, unmount } = await renderCard(skills, { sortableSkills: { List, onMove: noop } });
+  const names = [...container.querySelectorAll('button[aria-label^="Drag "]')].map((button) => button.getAttribute("aria-label"));
+  const removeNames = [...container.querySelectorAll('button[aria-label^="Remove "][aria-label$=" from Tools"]')].map((button) =>
+    button.getAttribute("aria-label")?.replace(/^Remove (.*) from Tools$/, "Drag $1 in Tools"),
+  );
+  assert.equal(new Set(names).size, 2, "two drag buttons share a name");
+  assert.deepEqual(names, removeNames, "the drag buttons don't name the skills as the remove buttons do");
+  await unmount();
+});
+
+test("with sortable skills, \"+ Add\" focuses the new chip, and removing a chip by its × focuses \"+ Add\"", async () => {
+  const adding = await render(createElement(CardAddingSkills, { sortableSkills: { List: fakeChipList().List, onMove: noop } }));
+  const tools = categories(adding.container)[2];
+  const add = tools.querySelector('button[aria-label="Add skill to Tools"]');
+  assert.ok(add instanceof window.HTMLButtonElement, "Tools has no \"+ Add\" button");
+  await act(async () => add.click());
+  const inputs = tools.querySelectorAll(":scope ul input");
+  const added = inputs[inputs.length - 1];
+  assert.ok(added instanceof window.HTMLInputElement, "Tools has no chip inputs");
+  assert.equal(added.value, "", "the last chip isn't the new empty one");
+  assert.ok(document.activeElement === added, "focus isn't on the new chip");
+  await adding.unmount();
+
+  const removing = await render(createElement(CardRemovingSkills, { sortableSkills: { List: fakeChipList().List, onMove: noop } }));
+  const remove = removing.container.querySelector('button[aria-label="Remove JavaScript from Languages"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "no button removes JavaScript");
+  remove.focus();
+  await act(async () => remove.click());
+  assert.deepEqual(inputValues(categories(removing.container)[0]), ["Languages", "TypeScript", "Python", "SQL"]);
+  assert.equal(document.activeElement?.getAttribute("aria-label"), "Add skill to Languages");
+  await removing.unmount();
+});
+
+for (const [side, edge] of [
+  ["before", "-left-1.25"],
+  ["after", "-right-1.25"],
+] as const) {
+  test(`a skill chip told the drop lands ${side} it draws a decorative upright accent line on that side`, async () => {
+    // Tells the first chip of each category where the drop lands, as the list does for the chip a drag is over.
+    const List: FunctionComponent<SortableListProps> = ({ ids, renderItem, listClassName }) =>
+      createElement(
+        "ul",
+        { className: listClassName },
+        ids.map((id, index) => createElement(Fragment, { key: id }, renderItem(id, index, index === 0 ? { dropIndicator: side } : {}))),
+      );
+    const { container, unmount } = await renderCard(skillsEditorFixtures.design, { sortableSkills: { List, onMove: noop } });
+    const [first, second] = chips(categories(container)[0]);
+    // jsdom applies no styles, so the line is checked by its classes.
+    assert.ok(first.classList.contains("relative"), `the chip doesn't place the line: ${first.className}`);
+    const line = first.querySelector(":scope > span.bg-accent");
+    assert.ok(line, "the chip draws no accent line");
+    assert.equal(line.getAttribute("aria-hidden"), "true");
+    for (const name of ["absolute", "inset-y-0", "w-1", "pointer-events-none", edge]) {
+      assert.ok(line.classList.contains(name), `the line has no ${name} class: ${line.className}`);
+    }
+    assert.equal(second.querySelector(":scope > span.bg-accent"), null, "a chip the drag isn't over draws a line");
+    await unmount();
+  });
+}
+
+test("with sortable skills, a category with no skills still ends with \"+ Add\" in its <ul>", async () => {
+  const { List, received } = fakeChipList();
+  const skills = { ...skillsEditorFixtures.design, items: [{ id: "c", label: "Tools", items: [] }] };
+  const { container, unmount } = await renderCard(skills, { sortableSkills: { List, onMove: noop } });
+  assert.ok(received.has(""), "the empty category's chips didn't go through the list");
+  const items = chips(categories(container)[0]);
+  assert.equal(items.length, 1);
+  assert.ok(items[0].querySelector('button[aria-label="Add skill to Tools"]'), "the only item isn't \"+ Add\"");
   await unmount();
 });
 

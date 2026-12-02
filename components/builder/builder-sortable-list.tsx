@@ -43,6 +43,7 @@ const keepRowsInPlace: SortingStrategy = () => null;
  * A live region announces the pickup, each move and the drop, naming rows by `itemName` ("Moved link 2 to position 1 of 3.").
  * With `dropIndicator`, the other rows stay in place during a drag and the row it is over is told which side
  * the dragged row will drop on, to draw a line there; without it, they move out of the dragged row's way.
+ * Its `children` follow the rows inside the <ul>, as the "+ Add" chip follows a category's skills.
  */
 export function SortableList({
   ids: givenIds,
@@ -51,6 +52,7 @@ export function SortableList({
   renderItem,
   itemName = "item",
   dropIndicator = false,
+  children,
 }: SortableListProps & { itemName?: string; dropIndicator?: boolean }) {
   // The card hands a new array on every render; keyed on its contents, the ids, and the announcements built on them,
   // change only when the rows do, so dnd-kit doesn't resubscribe its live region on every keystroke.
@@ -122,6 +124,7 @@ export function SortableList({
           {ids.map((rowId, index) => (
             <SortableRow key={rowId} id={rowId} index={index} renderItem={renderItem} dropIndicator={dropIndicator} />
           ))}
+          {children}
         </ul>
       </SortableContext>
     </DndContext>

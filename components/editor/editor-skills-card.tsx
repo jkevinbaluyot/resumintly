@@ -16,7 +16,8 @@ const categoriesListClass = "flex flex-col gap-2";
  *
  * "Add category" focuses the new category's label once it appears. Removing a category whose ×
  * had focus moves focus to "Add category" (see `useFocusAfterChange`). With `sortable`, the
- * categories render through its list, and each category's grip becomes its drag button.
+ * categories render through its list, and each category's grip becomes its drag button. With
+ * `sortableSkills`, each category's chips render through a list of their own, and each chip's grip becomes its drag button.
  */
 export function SkillsEditorCard({
   skills,
@@ -30,6 +31,7 @@ export function SkillsEditorCard({
   onRemoveCategory,
   onMoveCategory,
   sortable,
+  sortableSkills,
 }: SkillsEditorProps) {
   const names = uniqueNames(
     skills.items.map(({ label }) => label),
@@ -63,6 +65,9 @@ export function SkillsEditorCard({
         moveUpDisabled={index === 0}
         moveDownDisabled={index === skills.items.length - 1}
         sortable={binding}
+        sortableSkills={
+          sortableSkills && { List: sortableSkills.List, onMove: (from, to) => sortableSkills.onMove(category.id, from, to) }
+        }
       />
     );
   };

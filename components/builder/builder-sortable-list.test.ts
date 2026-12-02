@@ -366,3 +366,48 @@ test("without the drop line, the rows make room for the dragged row and none is 
   assert.equal(container.querySelectorAll("li")[0].style.background, "", "the dragged row got a background without the drop line");
   await press(handle, "Escape");
 });
+
+test("with the drop line, rows of different widths side by side stay in place, unscaled, and a move reports its indexes", async () => {
+  const moves: [number, number][] = [];
+  const { container } = await render(
+    createElement(SortableList, {
+      ids: ["a", "b", "c"],
+      onMove: (from, to) => moves.push([from, to]),
+      renderItem: renderRow,
+      listClassName: LIST_CLASS,
+      dropIndicator: true,
+    }),
+  );
+  // Side by side, as skill chips of different lengths on one line.
+  const widths = [30, 90, 50];
+  container.querySelectorAll("li").forEach((row, index) => {
+    const left = widths.slice(0, index).reduce((sum, width) => sum + width + 6, 0);
+    row.getBoundingClientRect = () => new window.DOMRect(left, 0, widths[index], ROW_HEIGHT);
+  });
+  const handle = container.querySelector('button[aria-label="Drag row 1"]');
+  assert.ok(handle instanceof window.HTMLButtonElement, "the first row has no handle");
+  handle.focus();
+
+  await press(handle, "Space");
+  await press(handle, "ArrowRight");
+
+  const rows = [...container.querySelectorAll("li")];
+  for (const row of rows.slice(1)) {
+    assert.doesNotMatch(row.style.transform, /translate|scale/, `row ${row.dataset.id} moved or was resized during the drag`);
+  }
+  assert.equal(rows[1].dataset.dropIndicator, "after", "the row the drag is over isn't told the drop side");
+  await press(handle, "Space");
+  assert.deepEqual(moves, [[0, 1]]);
+});
+
+test("what the list is given as children follows the rows inside its <ul>", async () => {
+  const { container } = await render(
+    createElement(
+      SortableList,
+      { ids: ["a", "b"], onMove: () => {}, renderItem: renderRow, listClassName: LIST_CLASS },
+      createElement("li", { "data-id": "trailing" }),
+    ),
+  );
+  const items = [...(container.querySelector("ul")?.children ?? [])].map((item) => item.getAttribute("data-id"));
+  assert.deepEqual(items, ["a", "b", "trailing"]);
+});

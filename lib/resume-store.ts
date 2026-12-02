@@ -62,6 +62,11 @@ export type ResumeState = {
   /** Removes a skill from a skill category. Unknown ids do nothing. */
   removeSkill: (categoryId: string, skillId: string) => void;
   /**
+   * Moves the skill at index `from` to index `to` in the skill category with the given id. An
+   * unknown category or invalid or equal indexes do nothing.
+   */
+  moveSkill: (categoryId: string, from: number, to: number) => void;
+  /**
    * Adds a blank bullet to the experience entry with the given id, right after the bullet
    * `afterBulletId` when it is in that entry, else at the end, and returns its id. An unknown entry
    * does nothing and returns undefined.
@@ -343,6 +348,9 @@ export function createResumeStore(options: ResumeStoreOptions = {}) {
               skills.some((skill) => skill.id === skillId) ? skills.filter((skill) => skill.id !== skillId) : undefined,
             ),
           ),
+
+        moveSkill: (categoryId, from, to) =>
+          set((state) => withSkills(state, categoryId, (skills) => moved(skills, from, to))),
 
         addBullet: (itemId, afterBulletId) => {
           // Set only when the entry exists, so an unknown one returns no id.
