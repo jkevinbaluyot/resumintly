@@ -132,6 +132,22 @@ export function BuilderFrame() {
     if (editorFocusRef.current?.isConnected) editorFocusRef.current.focus({ preventScroll: true });
   }
 
+  /** Shows the section's editor card from the rail: the Edit tab, the card scrolled into view, focus on its first field. */
+  function jumpToSection(section: SectionId) {
+    setActiveSection(section);
+    // The pane must be visible before the card can scroll into view or take focus.
+    flushSync(() => setTab("edit"));
+    // Looked up at click time: cards remount and move, and the section list renders nothing until hydrated.
+    const wrapper = frameRef.current?.querySelector(`[data-section="${section}"]`);
+    // The wrapper may be a `contents` box with no layout of its own, so scroll its card.
+    const card = wrapper?.querySelector("section");
+    if (!card) return;
+    card.scrollIntoView({ block: "start" });
+    // A field when the card shows one, else its first button (a collapsed list's rows).
+    const control = card.querySelector<HTMLElement>("input, textarea, select") ?? card.querySelector<HTMLElement>("button");
+    control?.focus({ preventScroll: true });
+  }
+
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
   function replaceForImport(resume: Resume): boolean {
     replacingRef.current = true;
@@ -430,7 +446,7 @@ export function BuilderFrame() {
         onStartBlank={() => setStartBlankOpen(true)}
       />
       <div className="flex min-h-0 flex-1 print:block">
-        <SectionRail activeSection={activeSection}onSelectSection={noop} />
+        <SectionRail activeSection={activeSection} onSelectSection={jumpToSection} />
         <main className="flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
           <BuilderTabs selected={tab} onSelect={selectTab} />
           {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}

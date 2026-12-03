@@ -3469,6 +3469,62 @@ const tabbedPanes = (container: HTMLElement) => {
 // Whether `pane` is hidden below the lg breakpoint, as the inactive tab's pane is.
 const hiddenOnSmallScreens = (pane: HTMLElement) => pane.classList.contains("max-lg:invisible");
 
+// Clicks the section rail's item labelled `label`, with scrollIntoView() mocked, as jsdom has none.
+// Returns the elements it was called on.
+const clickRail = async (container: HTMLElement, label: string) => {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('nav[aria-label="Sections"] button')].find(
+    (candidate) => textOf(candidate) === label,
+  );
+  assert.ok(button, `the section rail has no ${label} item`);
+  const scrollIntoView = mock.fn(function (this: Element) {});
+  window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  try {
+    await act(async () => button.click());
+  } finally {
+    delete (window.HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  }
+  return scrollIntoView.mock.calls.map((call) => call.this);
+};
+
+// Checks that a rail click on `label` scrolled the card titled `title` into view, focused inside it and marked it current.
+const assertJumpedTo = (container: HTMLElement, scrolled: unknown[], label: string, title: string) => {
+  const card = editorCard(container, title);
+  assert.equal(scrolled.length, 1, `clicking ${label} scrolled ${scrolled.length} times`);
+  assert.ok(scrolled[0] === card, `clicking ${label} didn't scroll the ${title} card into view`);
+  assert.ok(card.contains(document.activeElement), `clicking ${label} didn't move focus into the ${title} card`);
+  assert.deepEqual(railCurrent(container), [label], `clicking ${label} didn't mark it current`);
+};
+
+test("clicking a section in the rail scrolls its card into view, focuses it and marks it current", async () => {
+  const { container, unmount } = await renderFrame();
+  assertJumpedTo(container, await clickRail(container, "Experience"), "Experience", "Experience");
+  assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
+  assertJumpedTo(container, await clickRail(container, "Style"), "Style", "Style · Accent colour");
+  assertJumpedTo(container, await clickRail(container, "Header"), "Header", "Header");
+  await unmount();
+});
+
+test("the rail jumps to a section card after the sections are reordered", async () => {
+  const { container, setSettings, unmount } = await renderFrame();
+  await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });
+  await settle();
+  assertJumpedTo(container, await clickRail(container, "Summary"), "Summary", "Summary");
+  await unmount();
+});
+
+test("below the lg breakpoint, clicking a section in the rail with Preview selected switches to Edit and jumps to it", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  await act(async () => previewTab.click());
+  assert.ok(hiddenOnSmallScreens(editor), "the Editor pane shows with the Preview tab selected");
+
+  const scrolled = await clickRail(container, "Skills");
+  assert.equal(editTab.getAttribute("aria-selected"), "true", "the rail click didn't select the Edit tab");
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden after the rail click");
+  assertJumpedTo(container, scrolled, "Skills", "Skills");
+  await unmount();
+});
+
 test("below the lg breakpoint, Edit and Preview tabs show in place of the split panes, Edit first", async () => {
   const { container, unmount } = await renderFrame();
   const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
