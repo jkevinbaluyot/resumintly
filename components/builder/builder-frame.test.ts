@@ -50,7 +50,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-preview-zoom", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-accent-color-editor", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-preview-zoom", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -5757,5 +5757,43 @@ test("when a second file is chosen while the first is read, Replace imports the 
   await settle();
   await clickReplaceImport();
   assert.equal(fullName(), "Grace Hopper");
+  await unmount();
+});
+
+test("choosing the Navy swatch turns the preview's name, headings and rules navy and keeps body text black", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const swatch = (name: string) => {
+    const buttons = container.querySelectorAll<HTMLButtonElement>('section[aria-label="Editor"] button[aria-pressed]');
+    const button = [...buttons].find((b) => textOf(b) === name);
+    assert.ok(button, `the Style card has no ${name} swatch`);
+    return button;
+  };
+  // The example resume starts navy, so another preset goes first.
+  await act(async () => swatch("Burgundy").click());
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#800020", "Burgundy didn't reach the store");
+  await act(async () => swatch("Navy").click());
+  await settle();
+
+  assert.equal(resume()?.settings.accentColor, "#1F3A5F", "Navy didn't reach the store");
+  for (const name of ["Black", "Navy", "Burgundy", "Forest", "Slate", "Custom"]) {
+    assert.equal(swatch(name).getAttribute("aria-pressed"), String(name === "Navy"), `${name}'s pressed state is wrong`);
+  }
+  const { preview, sheets } = previewSheets(container);
+  assert.ok(sheets.length > 0, "the preview shows no resume");
+  for (const sheet of sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), "#1F3A5F");
+  const name = preview.querySelector("header h1");
+  assert.ok(name, "the preview has no name");
+  assert.match(name.className, /\btext-resume-accent\b/, "the name is not in the accent colour");
+  const heading = preview.querySelector("section h2");
+  assert.ok(heading, "the preview has no section heading");
+  assert.match(heading.className, /\btext-resume-accent\b/, "the heading is not in the accent colour");
+  assert.match(heading.className, /\bborder-resume-accent\b/, "the heading's rule is not in the accent colour");
+  const body = heading.nextElementSibling;
+  assert.ok(body, "the section has no body");
+  // Body text takes its colour from the nearest coloured ancestor: the resume's black ink.
+  const coloured = body.closest('[class*="text-ink"], [class*="text-resume-accent"]');
+  assert.ok(coloured, "the body text has no colour");
+  assert.match(coloured.className, /\btext-ink\b/, "the body text is not black");
   await unmount();
 });
