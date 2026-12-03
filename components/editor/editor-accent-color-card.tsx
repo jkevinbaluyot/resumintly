@@ -24,8 +24,8 @@ export function AccentColorEditorCard({ presets, selected, onSelectPreset, onCus
         </h2>
         <p className="ml-auto text-xs leading-4 text-muted">Name, headings and rules</p>
       </div>
-      <div className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-4">
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-surface p-4">
+        <div className="flex flex-wrap gap-2">
           {presets.map((preset) => (
             <button
               key={preset.name}

@@ -164,3 +164,13 @@ test("the pressed swatch's dot is ringed in the foreground colour", async () => 
   }
   await unmount();
 });
+
+// jsdom has no layout, so the classes are the only check that a narrow pane wraps the swatches instead of overflowing.
+test("the swatches and the hex field wrap in a narrow pane", async () => {
+  const { container, unmount } = await renderCard();
+  const row = swatch(container, "Black").parentElement;
+  assert.ok(row, "the swatch has no row");
+  assert.ok(row.classList.contains("flex-wrap"), "the swatch row does not wrap");
+  assert.ok(row.parentElement?.classList.contains("flex-wrap"), "the card does not wrap the hex field under the swatches");
+  await unmount();
+});
