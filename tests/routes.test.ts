@@ -245,7 +245,6 @@ test("/builder header shows its items left to right with their icons", () => {
   const order = [
     "Resumintly",
     "by kevzz.dev",
-    "Saved to this browser",
     "Delete",
     "Import JSON",
     "Export JSON",
@@ -263,7 +262,9 @@ test("/builder header shows its items left to right with their icons", () => {
   const divider = header.search(/<hr\b|role="separator"/);
   assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf("Import JSON"), "no divider between Delete and Import JSON");
 
-  assert.match(header, /lucide-check\b/, "the saved status has no check icon");
+  // The prerendered HTML can't know whether this browser can save, so it claims nothing.
+  assert.doesNotMatch(text, /Saved|Saving|Not saved|Couldn't open|copy is kept/);
+  assert.doesNotMatch(header, /lucide-check\b/, "the prerendered header has a saved check icon");
   for (const [label, icon] of [
     ["Import JSON", "arrow-up-to-line"],
     ["Export JSON", "download"],

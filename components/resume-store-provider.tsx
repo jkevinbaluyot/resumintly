@@ -79,7 +79,10 @@ export function useResumeStoreHydrated(): boolean {
 
 const okOnServer = (): StorageStatus => "ok";
 
-/** "unavailable" while edits can't be saved to localStorage. Always "ok" during prerender. */
+/**
+ * The storage status: "ok", "saving", "unsaved", "recovered" or "unavailable" (see `createResumeStorage`).
+ * Always "ok" during prerender; the header ignores it until the store hydrates.
+ */
 export function useStorageStatus(): StorageStatus {
   const { storage } = useResumeStoreContext();
   return useSyncExternalStore(storage.subscribe, storage.getStatus, okOnServer);

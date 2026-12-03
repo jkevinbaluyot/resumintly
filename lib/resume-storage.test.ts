@@ -395,6 +395,10 @@ test("while the raw value can't be copied to recovery, autosave does not overwri
     state: { resume: store.getState().resume },
     version: 1,
   });
+  assert.equal(storage.getStatus(), "recovered", "the copy made by a later write was never reported");
+
+  store.getState().updateHeader({ fullName: "Ada King" });
+  mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
 });
 
@@ -568,7 +572,7 @@ test("a full localStorage does not throw from the autosave timer and keeps the e
   assert.doesNotThrow(() => mock.timers.tick(500));
 
   assert.equal(storage.getStatus(), "unavailable");
-  assert.deepEqual(statuses, ["unavailable"]);
+  assert.deepEqual(statuses, ["saving", "unavailable"]);
   assert.equal(store.getState().resume.header.fullName, "Ada Lovelace");
   assert.equal(local.getItem(RESUME_STORAGE_KEY), null);
 });
@@ -597,7 +601,7 @@ test("a later successful write sets the status back to ok", () => {
   mock.timers.tick(500);
 
   assert.equal(storage.getStatus(), "ok");
-  assert.deepEqual(statuses, ["unavailable", "ok"]);
+  assert.deepEqual(statuses, ["saving", "unavailable", "ok"]);
   assert.deepEqual(storedValue(local), {
     state: { resume: store.getState().resume },
     version: 1,
@@ -607,7 +611,122 @@ test("a later successful write sets the status back to ok", () => {
   local.full = true;
   store.getState().updateHeader({ fullName: "Ada" });
   mock.timers.tick(500);
-  assert.deepEqual(statuses, ["unavailable", "ok"]);
+  assert.deepEqual(statuses, ["saving", "unavailable", "ok"]);
+});
+
+test("an edit waiting to be written sets the status to saving, and the write sets it back to ok", () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  const statuses: string[] = [];
+  storage.subscribe(() => statuses.push(storage.getStatus()));
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(499);
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(1);
+  assert.equal(storage.getStatus(), "ok");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "saving");
+  storage.flush();
+  assert.equal(storage.getStatus(), "ok");
+  assert.deepEqual(statuses, ["saving", "ok", "saving", "ok"]);
+});
+
+test("after a failed write, the status stays unavailable while the next edit waits to be written", () => {
+  const local = createFullStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "unavailable");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "unavailable");
+});
+
+test("a read drops a pending edit and its saving status", async () => {
+  const storage = createResumeStorage(createFakeStorage());
+  const store = createResumeStore({ storage });
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "unsaved");
+});
+
+test("a read that finds no saved resume sets the status to unsaved until a write works", async () => {
+  const local = createFakeStorage();
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "unsaved");
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "saving");
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "ok");
+  assert.notEqual(local.getItem(RESUME_STORAGE_KEY), null);
+});
+
+test("a read that restores the saved resume sets the status to ok", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: createEmptyResume() }, version: 1 }));
+  const storage = createResumeStorage(local);
+  await createResumeStore({ storage }).persist.rehydrate();
+  assert.equal(storage.getStatus(), "ok");
+});
+
+test("a saved value that can't be restored sets the status to recovered until the next write works", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+  assert.equal(storage.getStatus(), "recovered");
+
+  store.getState().updateHeader({ fullName: "Ada" });
+  assert.equal(storage.getStatus(), "recovered", "an edit not yet written cleared the recovery status");
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "ok");
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+});
+
+test("a saved value that can't be restored, whose first write fails, goes from recovered to unavailable", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "recovered");
+
+  local.setItem = () => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  };
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), "not json");
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+});
+
+test("after clearResume, a write reports ok even if a recovery copy was made before it", async () => {
+  const local = createUnreadableStorage("saved resume");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  local.readsFail = false;
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "recovered");
+
+  store.getState().clearResume();
+  assert.equal(storage.getStatus(), "ok");
 });
 
 test("a failed write is retried by the next flush, with no new edit", () => {
@@ -664,6 +783,11 @@ test("a save after a failed read copies the unread saved resume to recovery befo
     state: { resume: store.getState().resume },
     version: 1,
   });
+  assert.equal(storage.getStatus(), "recovered", "the copy of the unread resume was never reported");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "recovered", "an edit not yet written cleared the recovery status");
+  mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
 });
 

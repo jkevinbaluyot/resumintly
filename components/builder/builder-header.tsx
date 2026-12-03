@@ -50,11 +50,17 @@ export function BuilderHeader({
             {importError}
           </p>
         ) : null}
-        {saveStatus === "saved" ? (
+        {saveStatus === "pending" ? null : saveStatus === "saved" ? (
           <p className="mr-2 flex items-center gap-1.5 text-sm text-accent">
             <Check aria-hidden="true" className="size-4" />
             Saved to this browser
           </p>
+        ) : saveStatus === "saving" ? (
+          <p className="mr-2 text-sm text-muted">Saving…</p>
+        ) : saveStatus === "unsaved" ? (
+          <p className="mr-2 text-sm text-muted">Not saved yet</p>
+        ) : saveStatus === "recovered" ? (
+          <p role="alert" className="mr-2 text-sm text-danger">Couldn&apos;t open your saved resume. A copy is kept.</p>
         ) : (
           <p className="mr-2 text-sm text-danger">Not saved: storage unavailable</p>
         )}

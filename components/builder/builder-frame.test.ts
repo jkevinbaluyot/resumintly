@@ -3432,11 +3432,64 @@ test("at desktop widths, both panes show side by side whichever tab was last sel
   await unmount();
 });
 
-test("with working storage, the header says the resume is saved to this browser", async () => {
+test("on a first visit, with nothing written yet, the header says the resume is not saved yet", async () => {
+  const { container, unmount } = await renderFrame();
+  const header = container.querySelector("header");
+  assert.match(textOf(header), /Not saved yet/);
+  assert.doesNotMatch(textOf(header), /Saved to this browser/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the unsaved status has a check icon");
+  await unmount();
+});
+
+test("when a saved resume is restored, the header says it is saved to this browser", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: createEmptyResume() }, version: RESUME_STORE_VERSION }));
   const { container, unmount } = await renderFrame();
   const header = textOf(container.querySelector("header"));
   assert.match(header, /Saved to this browser/);
   assert.doesNotMatch(header, /Not saved/);
+  await unmount();
+});
+
+test("when the saved resume can't be restored, the header says a copy is kept, not that it is saved", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+  const { container, unmount } = await renderFrame();
+  const header = container.querySelector("header");
+  assert.match(textOf(header), /Couldn't open your saved resume\. A copy is kept\./);
+  assert.doesNotMatch(textOf(header), /Saved to this browser/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the recovered status has a check icon");
+  assert.match(textOf(header?.querySelector('[role="alert"]') ?? null), /A copy is kept/, "the recovery message isn't announced");
+  assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), "not json");
+  await unmount();
+});
+
+test("after a failed restore, the header keeps saying a copy is kept until an edit is written", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+  const { container, type, unmount } = await renderFrame();
+  const header = () => textOf(container.querySelector("header"));
+
+  await type("Ada");
+  await wait(499);
+  assert.match(header(), /Couldn't open your saved resume\. A copy is kept\./);
+  assert.doesNotMatch(header(), /Saved to this browser|Saving…/);
+
+  await wait(1);
+  assert.match(header(), /Saved to this browser/);
+  assert.doesNotMatch(header(), /Couldn't open/);
+  await unmount();
+});
+
+test("an edit not yet written shows Saving… in the header, then Saved to this browser once written", async () => {
+  const { container, type, unmount } = await renderFrame();
+  const header = () => container.querySelector("header");
+
+  await type("Ada");
+  await wait(499);
+  assert.match(textOf(header()), /Saving…/);
+  assert.doesNotMatch(textOf(header()), /Saved to this browser/);
+
+  await wait(1);
+  assert.match(textOf(header()), /Saved to this browser/);
+  assert.doesNotMatch(textOf(header()), /Saving…/);
   await unmount();
 });
 
@@ -3448,13 +3501,14 @@ test("when an autosave can't write to storage, the header says so, as the storag
   const notice = "Changes aren't being saved in this browser.";
   const { container, type, unmount } = await renderFrame();
   const header = () => container.querySelector("header");
-  assert.match(textOf(header()), /Saved to this browser/);
-  assert.ok(header()?.querySelector(".lucide-check"), "the saved status has no check icon");
+  assert.match(textOf(header()), /Not saved yet/);
   assert.ok(!textOf(container).includes(notice), "the notice showed before a write failed");
 
   await type("Ada");
   await wait(499);
-  assert.match(textOf(header()), /Saved to this browser/, "the status changed before the autosave");
+  assert.match(textOf(header()), /Saving…/, "the header doesn't say the edit is waiting to be saved");
+  assert.doesNotMatch(textOf(header()), /Saved to this browser/, "the header says an unwritten edit is saved");
+  assert.equal(header()?.querySelector(".lucide-check"), null, "the saving status has a check icon");
   assert.ok(!textOf(container).includes(notice), "the notice showed before the autosave");
   assert.equal(setItem.mock.callCount(), 0);
 
@@ -3513,6 +3567,68 @@ test("when localStorage is blocked at load, the header and the notice say so wit
     Object.defineProperty(globalThis, "localStorage", original);
   }
 });
+
+// Fails when the header and the storage notice disagree: the notice shows exactly when the header says storage is unavailable,
+// and the header never claims a save, done or under way, while the notice shows.
+const assertHeaderAgreesWithNotice = (container: HTMLElement, step: string) => {
+  const header = textOf(container.querySelector("header"));
+  const notice = textOf(container).includes("Changes aren't being saved in this browser.");
+  assert.equal(/Not saved: storage unavailable/.test(header), notice, `${step}: the header says "${header}" and the notice is ${notice ? "shown" : "hidden"}`);
+  if (notice) assert.doesNotMatch(header, /Saved to this browser|Saving…/, `${step}: the header claims a save the notice denies`);
+};
+
+// Makes writes to localStorage throw while `full()` is true, as a full quota does.
+const mockFullStorage = (full: () => boolean) => {
+  const setItem = window.Storage.prototype.setItem;
+  mock.method(window.Storage.prototype, "setItem", function (this: Storage, key: string, value: string) {
+    if (full()) throw new DOMException("full", "QuotaExceededError");
+    setItem.call(this, key, value);
+  });
+};
+
+test("the header and the storage notice agree through a first visit, a pending edit, a failed write, its retries and a working write", async () => {
+  let full = false;
+  mockFullStorage(() => full);
+  const { container, type, unmount } = await renderFrame();
+  assertHeaderAgreesWithNotice(container, "first visit");
+
+  await type("Ada");
+  assertHeaderAgreesWithNotice(container, "edit pending");
+  await wait(500);
+  assertHeaderAgreesWithNotice(container, "edit written");
+
+  full = true;
+  await type("Ada L");
+  await wait(500);
+  assertHeaderAgreesWithNotice(container, "write failed");
+  assert.match(textOf(container.querySelector("header")), /Not saved: storage unavailable/);
+
+  await type("Ada Lo");
+  await wait(499);
+  assertHeaderAgreesWithNotice(container, "retry pending");
+  await wait(1);
+  assertHeaderAgreesWithNotice(container, "retry failed");
+
+  full = false;
+  await type("Ada Lovelace");
+  await wait(499);
+  assertHeaderAgreesWithNotice(container, "last retry pending");
+  await wait(1);
+  assertHeaderAgreesWithNotice(container, "retry written");
+  assert.match(textOf(container.querySelector("header")), /Saved to this browser/);
+  await unmount();
+});
+
+for (const full of [false, true]) {
+  test(`the header and the storage notice agree when a saved resume can't be restored and its copy ${full ? "can't be" : "is"} kept`, async () => {
+    localStorage.setItem(RESUME_STORAGE_KEY, "not json");
+    mockFullStorage(() => full);
+    const { container, unmount } = await renderFrame();
+    assertHeaderAgreesWithNotice(container, "restore failed");
+    assert.match(textOf(container.querySelector("header")), full ? /Not saved: storage unavailable/ : /Couldn't open your saved resume/);
+    await unmount();
+  });
+}
 
 test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
   pageCount = 3;
@@ -4686,6 +4802,16 @@ test("importing a file over 1 MB is refused with an alert, leaving the resume al
   await chooseFile(container, new File([new Uint8Array(1024 * 1024 + 1)], "resume.json"));
   assert.match(alertText(container) ?? "", /1 MB/);
   assert.deepEqual(resume(), before, "the resume changed");
+  await unmount();
+});
+
+test("before the store hydrates, the header makes no claim about saving", async () => {
+  const BuilderHeader = modules["builder-header"].BuilderHeader as FunctionComponent<Record<string, unknown>>;
+  const props = { appName: "Resumintly", saveStatus: "pending", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };
+  const { container, unmount } = await renderInRouter(createElement(BuilderHeader, props));
+  const header = container.querySelector("header");
+  assert.doesNotMatch(textOf(header), /Saved|Saving|Not saved|Couldn't open|copy is kept/);
+  assert.equal(header?.querySelector(".lucide-check"), null, "the pending status has a check icon");
   await unmount();
 });
 

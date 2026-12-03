@@ -13,8 +13,14 @@ export const RESUME_STORE_VERSION = 1;
 /** Milliseconds without edits before the resume is written. */
 export const AUTOSAVE_DELAY_MS = 500;
 
-/** Whether the resume is being saved: "unavailable" when localStorage is missing, blocked or full. */
-export type StorageStatus = "ok" | "unavailable";
+/**
+ * Whether the resume is saved: "ok" when nothing is waiting to be written, "saving" while an edit
+ * waits for the autosave, "unsaved" when a read found no saved resume and nothing is written yet,
+ * "recovered" when a saved value couldn't be restored (or read) and was copied to the recovery key, until
+ * the next write after the copy works,
+ * "unavailable" when localStorage is missing, blocked or full.
+ */
+export type StorageStatus = "ok" | "saving" | "unsaved" | "recovered" | "unavailable";
 
 /** The slice of store state that is persisted. */
 export const PersistedResumeSchema = z.object({ resume: ResumeSchema });
@@ -49,7 +55,7 @@ export type ResumeStorage = PersistStorage<unknown> & {
    * False before any read, with no storage, and after the resume is deleted.
    */
   hasSavedResume: () => boolean;
-  /** Whether the last access to localStorage worked. */
+  /** Whether the last access to localStorage worked, and whether an edit is still waiting to be written. */
   getStatus: () => StorageStatus;
   /** Calls `listener` when the status changes. Returns a function that stops it. */
   subscribe: (listener: () => void) => () => void;
@@ -123,6 +129,8 @@ export function createResumeStorage(
   let recoveryPending: string | undefined;
   // The key whose read failed. Until a read of it works, the main key is not overwritten.
   let unreadName: string | undefined;
+  // A recovery copy made by a flush: the write that follows reports "recovered", not "ok", so the user is told.
+  let recoveryUntold = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let status: StorageStatus = storage === undefined ? "unavailable" : "ok";
   const listeners = new Set<() => void>();
@@ -166,16 +174,20 @@ export function createResumeStorage(
       // Keep the edit pending in memory: writing it now could lose a value never read.
       return false;
     }
-    if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
-      // Keep the edit pending in memory: writing it now would lose the raw value.
-      return false;
+    if (recoveryPending !== undefined) {
+      if (!copyToRecovery(recoveryPending)) {
+        // Keep the edit pending in memory: writing it now would lose the raw value.
+        return false;
+      }
+      recoveryUntold = true;
     }
     const { name, value } = pending;
     attempt((storage) => {
       storage.setItem(name, JSON.stringify(value));
       // Only now: an edit whose write failed stays pending, so the next flush retries it.
       pending = undefined;
-      setStatus("ok");
+      setStatus(recoveryUntold ? "recovered" : "ok");
+      recoveryUntold = false;
     });
     return pending === undefined;
   }
@@ -232,7 +244,9 @@ export function createResumeStorage(
     }
     // A failed copy only marks storage unavailable: better than failing to open the builder.
     // It is retried before the next write to the main key.
-    copyToRecovery(lastRead);
+    if (copyToRecovery(lastRead)) {
+      setStatus("recovered");
+    }
   }
 
   return {
@@ -244,6 +258,10 @@ export function createResumeStorage(
       const read = attempt((storage) => ({ raw: storage.getItem(name) }));
       unreadName = read === undefined ? name : undefined;
       lastRead = read?.raw ?? null;
+      // "unavailable" stays until a write works. A value that can't be restored becomes "recovered" in keepForRecovery.
+      if (read !== undefined && status !== "unavailable") {
+        setStatus(lastRead === null ? "unsaved" : "ok");
+      }
       if (lastRead === null) {
         return null;
       }
@@ -251,6 +269,11 @@ export function createResumeStorage(
     },
     setItem: (name, value) => {
       pending = { name, value };
+      // "unavailable" and "recovered" stay until a write works: the storage notice doesn't flicker during a retry,
+      // and the recovery message isn't dropped before the edit is written.
+      if (status !== "unavailable" && status !== "recovered") {
+        setStatus("saving");
+      }
       cancel();
       timer = setTimeout(flush, delayMs);
     },
@@ -260,11 +283,13 @@ export function createResumeStorage(
       pending = undefined;
       lastRead = null;
       recoveryPending = undefined;
+      recoveryUntold = false;
       unreadName = undefined;
       attempt((storage) => {
         storage.removeItem(name);
         storage.removeItem(RESUME_RECOVERY_KEY);
         storage.removeItem(RESUME_BACKUP_KEY);
+        // "ok" without a write: the only caller, clearResume, flushes the empty resume right after.
         setStatus("ok");
       });
     },
