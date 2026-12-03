@@ -112,14 +112,17 @@ export function BuilderFrame() {
   useBuilderPrintTitle();
 
   function selectTab(next: BuilderTab, by: "click" | "key") {
+    // A tap on the selected tab changes nothing, so focus stays on the tab.
+    if (next === tab) return;
     // Arrow keys keep focus in the tablist, as WAI-ARIA tabs do; a click means the user wants to edit.
     if (next !== "edit" || by !== "click") {
       setTab(next);
       return;
     }
-    // The pane must be visible before its field can take focus.
+    // The pane must be visible before its field can take focus. preventScroll: the field may be
+    // scrolled out of view, and the editor keeps the scroll position it had.
     flushSync(() => setTab(next));
-    if (editorFocusRef.current?.isConnected) editorFocusRef.current.focus();
+    if (editorFocusRef.current?.isConnected) editorFocusRef.current.focus({ preventScroll: true });
   }
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */

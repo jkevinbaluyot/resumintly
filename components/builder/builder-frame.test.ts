@@ -3343,9 +3343,25 @@ test("going to Preview and back by click keeps the editor's scroll position and 
   await act(async () => previewTab.click());
   // A browser blurs the field as its pane goes invisible, and the click focuses the tab.
   await act(async () => editTab.focus());
+  // jsdom never scrolls on focus(), so check the field is focused without scrolling the editor.
+  const focus = mock.method(window.HTMLElement.prototype, "focus");
   await act(async () => editTab.click());
+  const refocus = focus.mock.calls.find((call) => call.this === fullNameInput);
+  focus.mock.restore();
+  assert.deepEqual(refocus?.arguments, [{ preventScroll: true }], "refocusing the field scrolls the editor to it");
   assert.equal(editor.scrollTop, 240, "the editor's scroll position was reset");
   assert.ok(document.activeElement === fullNameInput, "the editor's last focused field didn't get focus back");
+  await unmount();
+});
+
+test("clicking the Edit tab while it is selected leaves focus on the tab", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab } = tabbedPanes(container);
+  editor.querySelector("input")?.focus();
+  await act(async () => editTab.focus());
+  await act(async () => editTab.click());
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(document.activeElement === editTab, "clicking the selected tab moved focus into the editor");
   await unmount();
 });
 
