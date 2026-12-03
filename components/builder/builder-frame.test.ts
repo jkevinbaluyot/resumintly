@@ -3509,6 +3509,8 @@ test("clicking a section in the rail scrolls its card into view, focuses it and 
   assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
   assertJumpedTo(container, await clickRail(container, "Style"), "Style", "Style · Accent colour");
   assertJumpedTo(container, await clickRail(container, "Header"), "Header", "Header");
+  // A card scrolled to the top keeps the pane's padding above its title.
+  assert.ok(tabbedPanes(container).editor.classList.contains("scroll-pt-6"), "the Editor pane has no scroll padding");
   await unmount();
 });
 

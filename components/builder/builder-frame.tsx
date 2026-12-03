@@ -468,7 +468,7 @@ export function BuilderFrame() {
                 const section = SECTION_IDS.find((id) => id === tagged);
                 if (section) setActiveSection(section);
               }}
-              className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
+              className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto scroll-pt-6 border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
                 tab === "edit" ? "" : inactivePane
               }`}
             >
