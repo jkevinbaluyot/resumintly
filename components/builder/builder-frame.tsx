@@ -12,7 +12,7 @@ import { BuilderPreviewToolbar } from "@/components/builder/builder-preview-tool
 import { BuilderReferencesEditor } from "@/components/builder/builder-references-editor";
 import { BuilderSectionList } from "@/components/builder/builder-section-list";
 import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blank-dialog";
-import { BuilderTabs, type BuilderTab } from "@/components/builder/builder-tabs";
+import { BuilderTabs, builderPanelIds, type BuilderTab } from "@/components/builder/builder-tabs";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
@@ -429,7 +429,7 @@ export function BuilderFrame() {
           {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
             <section
-              id="builder-editor-panel"
+              id={builderPanelIds.edit}
               role="tabpanel"
               aria-label="Editor"
               onFocus={(event) => {
@@ -446,7 +446,7 @@ export function BuilderFrame() {
               <BuilderReferencesEditor key={`references-${replacements}`} />
             </section>
             <section
-              id="builder-preview-panel"
+              id={builderPanelIds.preview}
               role="tabpanel"
               aria-label="Preview"
               className={`min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${

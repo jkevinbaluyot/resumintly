@@ -2,9 +2,12 @@ import type { KeyboardEvent } from "react";
 
 export type BuilderTab = "edit" | "preview";
 
+/** The ids of the panes the tabs control, set on them by the builder frame. */
+export const builderPanelIds = { edit: "builder-editor-panel", preview: "builder-preview-panel" } as const;
+
 const tabs: { id: BuilderTab; label: string; panelId: string }[] = [
-  { id: "edit", label: "Edit", panelId: "builder-editor-panel" },
-  { id: "preview", label: "Preview", panelId: "builder-preview-panel" },
+  { id: "edit", label: "Edit", panelId: builderPanelIds.edit },
+  { id: "preview", label: "Preview", panelId: builderPanelIds.preview },
 ];
 
 const tabId = (tab: BuilderTab) => `builder-${tab}-tab`;
