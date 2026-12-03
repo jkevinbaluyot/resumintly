@@ -165,6 +165,13 @@ test("the pressed swatch's dot is ringed in the foreground colour", async () => 
   await unmount();
 });
 
+test("a half-typed hex shows in the field while the selected colour's swatch stays pressed", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#1F" });
+  assert.equal(hexField(container).value, "#1F");
+  assert.deepEqual(pressedNames(container), ["Navy"]);
+  await unmount();
+});
+
 // jsdom has no layout, so the classes are the only check that a narrow pane wraps the swatches instead of overflowing.
 test("the swatches and the hex field wrap in a narrow pane", async () => {
   const { container, unmount } = await renderCard();

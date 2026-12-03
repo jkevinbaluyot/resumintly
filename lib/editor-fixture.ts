@@ -429,10 +429,14 @@ export type AccentColorEditorEvents = {
   onHexChange: (text: string) => void;
 };
 
-/** The data the Style · Accent colour card shows: the preset swatches and the selected colour's hex. */
+/**
+ * The data the Style · Accent colour card shows: the preset swatches, the selected colour's hex (which swatch is pressed)
+ * and the hex field's text, kept apart so a half-typed hex never has to be stored as the colour.
+ */
 export type AccentColorEditorData = {
   presets: readonly AccentPreset[];
   selected: string;
+  hexText: string;
 };
 
 export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditorData;
@@ -440,7 +444,7 @@ export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditor
 /** Dummy data for the Style · Accent colour card until it is wired to the resume store. */
 export const accentColorEditorFixtures = {
   /** As in the design: Navy selected. */
-  navy: { presets: ACCENT_PRESETS, selected: exampleResume.settings.accentColor },
+  navy: { presets: ACCENT_PRESETS, selected: exampleResume.settings.accentColor, hexText: exampleResume.settings.accentColor },
   /** A colour no preset has, so Custom is selected. */
-  custom: { presets: ACCENT_PRESETS, selected: "#0E7490" },
+  custom: { presets: ACCENT_PRESETS, selected: "#0E7490", hexText: "#0E7490" },
 } satisfies Record<string, AccentColorEditorData>;

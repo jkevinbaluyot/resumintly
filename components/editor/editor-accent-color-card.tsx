@@ -11,7 +11,7 @@ const dotClass =
   "size-7 rounded-full ring-1 ring-subtle/40 ring-offset-2 ring-offset-surface group-aria-pressed:ring-2 group-aria-pressed:ring-foreground";
 
 /** The Style · Accent colour card of the editor: the preset swatches, the Custom swatch and the hex field. */
-export function AccentColorEditorCard({ presets, selected, onSelectPreset, onCustom, onHexChange }: AccentColorEditorProps) {
+export function AccentColorEditorCard({ presets, selected, hexText, onSelectPreset, onCustom, onHexChange }: AccentColorEditorProps) {
   const headingId = useId();
   const presetSelected = (hex: string) => hex.toLowerCase() === selected.toLowerCase();
   const customSelected = !presets.some((preset) => presetSelected(preset.hex));
@@ -44,7 +44,7 @@ export function AccentColorEditorCard({ presets, selected, onSelectPreset, onCus
           </button>
         </div>
         <div className="ml-auto w-28">
-          <EditorInput aria-label="Accent colour hex" value={selected} onChange={(event) => onHexChange(event.target.value)} />
+          <EditorInput aria-label="Accent colour hex" value={hexText} onChange={(event) => onHexChange(event.target.value)} />
         </div>
       </div>
     </section>

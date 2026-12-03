@@ -238,9 +238,10 @@ test("the accent presets are the ticket's five colours, in the design's order", 
 
 test("the accent colour card's fixtures have Navy selected, and a colour no preset has", () => {
   const { navy, custom } = accentColorEditorFixtures;
-  assert.deepEqual(navy, { presets: ACCENT_PRESETS, selected: "#1F3A5F" });
+  assert.deepEqual(navy, { presets: ACCENT_PRESETS, selected: "#1F3A5F", hexText: "#1F3A5F" });
   assert.equal(navy.selected, exampleResume.settings.accentColor);
   assert.ok(custom.presets === ACCENT_PRESETS, "the custom fixture has its own presets");
   assert.match(custom.selected, /^#[0-9A-F]{6}$/);
+  assert.equal(custom.hexText, custom.selected);
   assert.ok(!ACCENT_PRESETS.some((preset) => preset.hex === custom.selected), "the custom colour is a preset");
 });
