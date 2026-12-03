@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, StrictMode, useLayoutEffect, type Context, type FunctionComponent, type ReactElement, type ReactNode } from "react";
+import { ACCENT_PRESETS } from "../../lib/accent-presets.ts";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
@@ -5833,5 +5834,29 @@ test("each accent preset swatch takes keyboard focus and chooses its colour when
     assert.equal(resume()?.settings.accentColor, hex, `activating ${name} didn't choose its colour`);
     assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), "true", `${name} isn't pressed after activation`);
   }
+  await unmount();
+});
+
+test("the Editor pane's accent colour card has the same markup as the accent colour card drawn alone with the stored accent", async () => {
+  const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
+    presets: typeof ACCENT_PRESETS;
+    selected: string;
+    hexText: string;
+    onSelectPreset: () => void;
+    onCustom: () => void;
+    onHexChange: () => void;
+  }>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  const { container, unmount, resume } = await renderFrame();
+  const wired = editorCard(container, "Style · Accent colour");
+  const accent = resume()?.settings.accentColor;
+  assert.equal(accent, "#1F3A5F", "the example resume isn't navy");
+  const noop = () => {};
+  const alone = await render(
+    createElement(AccentColorEditorCard, { presets: ACCENT_PRESETS, selected: accent, hexText: accent, onSelectPreset: noop, onCustom: noop, onHexChange: noop }),
+  );
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(aloneCard(alone.container)));
+  await alone.unmount();
   await unmount();
 });
