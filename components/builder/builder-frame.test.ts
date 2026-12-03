@@ -5816,3 +5816,22 @@ test("after a reload, the accent swatch chosen before it is still selected", asy
   }
   await unmount();
 });
+
+test("each accent preset swatch takes keyboard focus and chooses its colour when activated", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const presets = { Black: "#000000", Navy: "#1F3A5F", Burgundy: "#800020", Forest: "#1E5631", Slate: "#475569" };
+  for (const [name, hex] of Object.entries(presets)) {
+    const swatch = accentSwatch(container, name);
+    assert.equal(swatch.type, "button", `${name} isn't a native button`);
+    assert.equal(swatch.disabled, false, `${name} is disabled`);
+    assert.notEqual(swatch.getAttribute("tabindex"), "-1", `${name} is skipped by Tab`);
+    swatch.focus();
+    assert.ok(document.activeElement === swatch, `${name} can't take focus`);
+    // A browser fires click for Enter and Space on a focused native button; jsdom doesn't.
+    await act(async () => swatch.click());
+    await settle();
+    assert.equal(resume()?.settings.accentColor, hex, `activating ${name} didn't choose its colour`);
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), "true", `${name} isn't pressed after activation`);
+  }
+  await unmount();
+});
