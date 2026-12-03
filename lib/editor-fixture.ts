@@ -439,6 +439,8 @@ export type AccentColorEditorData = {
   hexText: string;
   /** An error to show under the hex field, when its text can't be used as the colour. */
   hexError?: string;
+  /** A warning to show under the hex field when there's no error, e.g. a colour hard to read on white. */
+  hexWarning?: string;
 };
 
 export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditorData;

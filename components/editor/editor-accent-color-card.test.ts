@@ -193,6 +193,28 @@ test("with no hex error, the field is not invalid, not described and has no erro
   await unmount();
 });
 
+test("a hex warning shows under the field row, which it describes, without marking the field invalid", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#FFFF00", selected: "#FFFF00", hexWarning: "Hard to read on white." });
+  const field = hexField(container);
+  const warning = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(warning instanceof window.HTMLParagraphElement, "the hex field isn't described by a warning");
+  assert.equal(textOf(warning), "Hard to read on white.");
+  assert.ok(warning.classList.contains("text-danger"), "the warning isn't in the danger colour");
+  assert.equal(field.getAttribute("aria-invalid"), null, "a warning marked the field invalid");
+  assert.ok(warning.parentElement === field.parentElement?.parentElement, "the warning isn't in the card's row under the field");
+  await unmount();
+});
+
+test("with both a hex error and a warning, only the error shows", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#12ab", hexError: "Bad hex.", hexWarning: "Hard to read on white." });
+  const field = hexField(container);
+  const message = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(message, "the hex field isn't described by a message");
+  assert.equal(textOf(message), "Bad hex.");
+  assert.equal(container.querySelectorAll(".text-danger").length, 1);
+  await unmount();
+});
+
 test("the hex field takes at most 7 characters, with no spellcheck or autocomplete", async () => {
   const { container, unmount } = await renderCard();
   const field = hexField(container);

@@ -5863,6 +5863,28 @@ test("typing an invalid hex keeps it in the field with an error, leaving the sto
   await unmount();
 });
 
+test("typing a low-contrast hex stores it and shows a warning; a dark accent shows none", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const input = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+  assert.equal(input.getAttribute("aria-describedby"), null, "navy shows a warning");
+
+  await typeInto(input, "#ffff00");
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#FFFF00", "a low-contrast colour wasn't stored");
+  for (const sheet of previewSheets(container).sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), "#FFFF00");
+  const warning = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.ok(warning, "the hex field isn't described by a warning");
+  assert.match(textOf(warning), /contrast/);
+  assert.equal(input.getAttribute("aria-invalid"), null, "a warning marked the field invalid");
+
+  await typeInto(input, "#1F3A5F");
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#1F3A5F");
+  assert.equal(input.getAttribute("aria-describedby"), null, "#1F3A5F shows a warning");
+  await unmount();
+});
+
 test("the Editor pane's accent colour card has the same markup as the card drawn from its Navy dummy data", async () => {
   const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
     presets: typeof ACCENT_PRESETS;
