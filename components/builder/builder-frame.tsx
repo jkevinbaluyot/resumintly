@@ -430,6 +430,7 @@ export function BuilderFrame() {
           <BuilderTabs selected={tab} onSelect={selectTab} />
           {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+            {/* Each pane is `relative` so the scroll box clips its sr-only text; positioned outside, it stretched the page. */}
             <section
               id={builderPanelIds.edit}
               role="tabpanel"
@@ -437,7 +438,7 @@ export function BuilderFrame() {
               onFocus={(event) => {
                 editorFocusRef.current = event.target;
               }}
-              className={`flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
+              className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
                 tab === "edit" ? "" : inactivePane
               }`}
             >
@@ -452,7 +453,7 @@ export function BuilderFrame() {
               id={builderPanelIds.preview}
               role="tabpanel"
               aria-label="Preview"
-              className={`min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${
+              className={`relative min-w-0 flex-1 overflow-y-auto bg-dot-grid max-lg:min-h-0 print:visible print:static print:overflow-visible print:bg-none ${
                 tab === "preview" ? "" : inactivePane
               }`}
             >
