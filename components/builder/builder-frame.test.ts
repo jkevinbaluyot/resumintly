@@ -3845,6 +3845,26 @@ test("the preview's zoom fits an A4 sheet to the pane's width, and is refitted o
   await unmount();
 });
 
+test("refitting the preview's zoom keeps the split pages, as the zoom scales the sheet and not its content", async () => {
+  pageCount = 2;
+  const { container, unmount } = await renderFrame();
+  const zoomed = container.querySelector<HTMLElement>('[style*="--preview-zoom"]');
+  assert.ok(zoomed, "the frame has no zoomed preview wrapper");
+  const preview = (Previewer.prototype.preview as unknown as Mock<Previewer["preview"]>).mock;
+  const splits = preview.callCount();
+  const firstPage = zoomed.querySelector('[role="article"]');
+  assert.ok(firstPage, "the preview has no split page");
+
+  Object.defineProperty(zoomed, "clientWidth", { configurable: true, get: () => 266 });
+  await act(async () => window.dispatchEvent(new window.Event("resize")));
+  await wait(300);
+  assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.33");
+  assert.equal(preview.callCount(), splits, "the refit split the resume into pages again");
+  assert.equal(zoomed.querySelectorAll('[role="article"]').length, 2);
+  assert.ok(zoomed.querySelector('[role="article"]') === firstPage, "the refit replaced the split pages");
+  await unmount();
+});
+
 test("until the first split ends, the toolbar shows Page 1 of 1", async () => {
   // A split that never ends.
   mock.method(Previewer.prototype, "preview", () => new Promise(() => {}));
