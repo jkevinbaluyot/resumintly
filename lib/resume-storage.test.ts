@@ -395,6 +395,10 @@ test("while the raw value can't be copied to recovery, autosave does not overwri
     state: { resume: store.getState().resume },
     version: 1,
   });
+  assert.equal(storage.getStatus(), "recovered", "the copy made by a later write was never reported");
+
+  store.getState().updateHeader({ fullName: "Ada King" });
+  mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
 });
 
@@ -692,6 +696,39 @@ test("a saved value that can't be restored sets the status to recovered until th
   assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
 });
 
+test("a saved value that can't be restored, whose first write fails, goes from recovered to unavailable", async () => {
+  const local = createFakeStorage();
+  local.setItem(RESUME_STORAGE_KEY, "not json");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  assert.equal(storage.getStatus(), "recovered");
+
+  local.setItem = () => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  };
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+
+  assert.equal(storage.getStatus(), "unavailable");
+  assert.equal(local.getItem(RESUME_STORAGE_KEY), "not json");
+  assert.equal(local.getItem(RESUME_RECOVERY_KEY), "not json");
+});
+
+test("after clearResume, a write reports ok even if a recovery copy was made before it", async () => {
+  const local = createUnreadableStorage("saved resume");
+  const storage = createResumeStorage(local);
+  const store = createResumeStore({ storage });
+  await store.persist.rehydrate();
+  local.readsFail = false;
+  store.getState().updateHeader({ fullName: "Ada" });
+  mock.timers.tick(500);
+  assert.equal(storage.getStatus(), "recovered");
+
+  store.getState().clearResume();
+  assert.equal(storage.getStatus(), "ok");
+});
+
 test("a failed write is retried by the next flush, with no new edit", () => {
   const local = createFullStorage();
   const storage = createResumeStorage(local);
@@ -746,6 +783,11 @@ test("a save after a failed read copies the unread saved resume to recovery befo
     state: { resume: store.getState().resume },
     version: 1,
   });
+  assert.equal(storage.getStatus(), "recovered", "the copy of the unread resume was never reported");
+
+  store.getState().updateHeader({ fullName: "Ada Lovelace" });
+  assert.equal(storage.getStatus(), "recovered", "an edit not yet written cleared the recovery status");
+  mock.timers.tick(500);
   assert.equal(storage.getStatus(), "ok");
 });
 

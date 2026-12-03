@@ -16,7 +16,8 @@ export const AUTOSAVE_DELAY_MS = 500;
 /**
  * Whether the resume is saved: "ok" when nothing is waiting to be written, "saving" while an edit
  * waits for the autosave, "unsaved" when a read found no saved resume and nothing is written yet,
- * "recovered" when a saved value couldn't be restored and was copied to the recovery key,
+ * "recovered" when a saved value couldn't be restored (or read) and was copied to the recovery key, until
+ * the next write after the copy works,
  * "unavailable" when localStorage is missing, blocked or full.
  */
 export type StorageStatus = "ok" | "saving" | "unsaved" | "recovered" | "unavailable";
@@ -128,6 +129,8 @@ export function createResumeStorage(
   let recoveryPending: string | undefined;
   // The key whose read failed. Until a read of it works, the main key is not overwritten.
   let unreadName: string | undefined;
+  // A recovery copy made by a flush: the write that follows reports "recovered", not "ok", so the user is told.
+  let recoveryUntold = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let status: StorageStatus = storage === undefined ? "unavailable" : "ok";
   const listeners = new Set<() => void>();
@@ -171,16 +174,20 @@ export function createResumeStorage(
       // Keep the edit pending in memory: writing it now could lose a value never read.
       return false;
     }
-    if (recoveryPending !== undefined && !copyToRecovery(recoveryPending)) {
-      // Keep the edit pending in memory: writing it now would lose the raw value.
-      return false;
+    if (recoveryPending !== undefined) {
+      if (!copyToRecovery(recoveryPending)) {
+        // Keep the edit pending in memory: writing it now would lose the raw value.
+        return false;
+      }
+      recoveryUntold = true;
     }
     const { name, value } = pending;
     attempt((storage) => {
       storage.setItem(name, JSON.stringify(value));
       // Only now: an edit whose write failed stays pending, so the next flush retries it.
       pending = undefined;
-      setStatus("ok");
+      setStatus(recoveryUntold ? "recovered" : "ok");
+      recoveryUntold = false;
     });
     return pending === undefined;
   }
@@ -276,6 +283,7 @@ export function createResumeStorage(
       pending = undefined;
       lastRead = null;
       recoveryPending = undefined;
+      recoveryUntold = false;
       unreadName = undefined;
       attempt((storage) => {
         storage.removeItem(name);

@@ -3457,6 +3457,7 @@ test("when the saved resume can't be restored, the header says a copy is kept, n
   assert.match(textOf(header), /Couldn't open your saved resume\. A copy is kept\./);
   assert.doesNotMatch(textOf(header), /Saved to this browser/);
   assert.equal(header?.querySelector(".lucide-check"), null, "the recovered status has a check icon");
+  assert.match(textOf(header?.querySelector('[role="alert"]') ?? null), /A copy is kept/, "the recovery message isn't announced");
   assert.equal(localStorage.getItem(RESUME_RECOVERY_KEY), "not json");
   await unmount();
 });
