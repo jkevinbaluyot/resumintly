@@ -533,6 +533,70 @@ test("moving a link up with its button, not to the top, keeps focus on that butt
   await unmount();
 });
 
+// The Editor pane's button labelled `label`.
+const editorButton = (editor: Element, label: string) => {
+  const button = editor.querySelector(`button[aria-label="${label}"]`);
+  assert.ok(button instanceof window.HTMLButtonElement, `the Editor pane has no "${label}" button`);
+  return button;
+};
+
+test("removing a middle link with its focused Remove button moves focus to the next link's Remove button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  const remove = editorButton(editor, "Remove link 2");
+  const next = editorButton(editor, "Remove link 3");
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(next.getAttribute("aria-label"), "Remove link 2", "the next link didn't take the removed link's place");
+  assert.ok(document.activeElement === next, "focus didn't move to the next link's Remove button");
+  await unmount();
+});
+
+test("removing the last link with its focused Remove button moves focus to the previous link's Remove button", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(count >= 2, "the resume has fewer than two links");
+  const remove = editorButton(editor, `Remove link ${count}`);
+  const previous = editorButton(editor, `Remove link ${count - 1}`);
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(resume()?.header.links.length, count - 1, "the last link wasn't removed");
+  assert.ok(document.activeElement === previous, "focus didn't move to the previous link's Remove button");
+  await unmount();
+});
+
+test('removing the only link with its focused Remove button moves focus to "Add link"', async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  while ((resume()?.header.links.length ?? 0) > 1) {
+    const extra = editorButton(editor, "Remove link 2");
+    await act(async () => extra.click());
+    await settle();
+  }
+  const remove = editorButton(editor, "Remove link 1");
+
+  remove.focus();
+  await act(async () => remove.click());
+  await settle();
+
+  assert.equal(resume()?.header.links.length, 0, "the only link wasn't removed");
+  const add = [...editor.querySelectorAll("button")].find((button) => button.textContent?.includes("Add link"));
+  assert.ok(add, 'the Editor pane has no "Add link" button');
+  assert.ok(document.activeElement === add, 'focus didn\'t move to "Add link"');
+  await unmount();
+});
+
 test("moving a link with its button is announced in a live region", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
@@ -3433,6 +3497,34 @@ test("at desktop widths, both panes show side by side whichever tab was last sel
   await unmount();
 });
 
+test("the builder page's headings run Resume editor, a card each, then the resume's name and its sections", async () => {
+  // A split that never ends, so the preview shows the unsplit resume: the mocked pages are empty.
+  mock.method(Previewer.prototype, "preview", () => new Promise(() => {}));
+  const { container, unmount } = await renderFrame();
+  // Both h1s are kept by decision: the resume's name heads its own printed document.
+  const headings = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((heading) => !heading.closest("dialog:not([open]), .hidden"));
+  assert.deepEqual(
+    headings.map((heading) => [heading.tagName, textOf(heading)]),
+    [
+      ["H1", "Resume editor"],
+      ["H2", "Header"],
+      ["H2", "Summary"],
+      ["H2", "Education"],
+      ["H2", "Experience"],
+      ["H2", "Skills"],
+      ["H2", "References"],
+      ["H2", "Style · Accent colour"],
+      ["H1", "Alex Rivera"],
+      ["H2", "Summary"],
+      ["H2", "Education"],
+      ["H2", "Experience"],
+      ["H2", "Skills"],
+      ["H2", "References"],
+    ],
+  );
+  await unmount();
+});
+
 test("on a first visit, with nothing written yet, the header says the resume is not saved yet", async () => {
   const { container, unmount } = await renderFrame();
   const header = container.querySelector("header");
@@ -4189,6 +4281,28 @@ test("when sessionStorage is blocked, the delete dialog's Delete still removes t
   } finally {
     Reflect.deleteProperty(globalThis, "sessionStorage");
   }
+});
+
+test("the delete dialog's Delete empties the Header card and the preview, and they stay empty after a reload", async () => {
+  const saved = createExampleResume();
+  saved.header.fullName = "Saved Name";
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: saved }, version: RESUME_STORE_VERSION }));
+  const expectEmpty = (container: HTMLElement, when: string) => {
+    assert.deepEqual(headerFieldValues(container), ["", "", "", ""], `the Header card's fields aren't empty ${when}`);
+    assert.ok(container.querySelector('input[aria-label^="Link "]') === null, `the Header card still has a link row ${when}`);
+    const { sheets } = previewSheets(container);
+    assert.ok(sheets.length > 0, `the preview shows no resume ${when}`);
+    for (const sheet of sheets) assert.equal(textOf(sheet), "", `the preview isn't empty ${when}`);
+  };
+  const first = await renderFrame();
+  assert.match(textOf(previewSheets(first.container).preview), /Saved Name/, "the preview didn't show the saved resume");
+  await confirmDelete(first.container);
+  expectEmpty(first.container, "after Delete");
+  await first.unmount();
+
+  const reloaded = await renderFrame();
+  expectEmpty(reloaded.container, "after a reload");
+  await reloaded.unmount();
 });
 
 test("the delete dialog's Export & delete starts the download, then removes the saved resume, then goes to /", async () => {

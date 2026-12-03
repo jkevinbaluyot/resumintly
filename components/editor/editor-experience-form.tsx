@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { AddButton } from "@/components/editor/editor-add-button";
 import { DatesField } from "@/components/editor/editor-dates-field";
+import { fieldLabelClass } from "@/components/editor/editor-field";
 import { EditorInput } from "@/components/editor/editor-input";
 import { EntryTitleRow } from "@/components/editor/editor-entry-title-row";
 import { ListRow } from "@/components/editor/editor-list-row";
@@ -86,7 +87,7 @@ export function ExperienceEntryForm({
       <TextField label="Location" value={item.location} onChange={(value) => onFieldChange("location", value)} />
       <DatesField value={item.dates} onChange={(value) => onFieldChange("dates", value)} />
       <div role="group" aria-labelledby={bulletsHeadingId}>
-        <p id={bulletsHeadingId} className="mb-1 text-xs leading-4 font-medium text-muted">
+        <p id={bulletsHeadingId} className={`mb-1 ${fieldLabelClass}`}>
           Bullets
         </p>
         <div ref={bulletsRef} className="flex flex-col gap-2">

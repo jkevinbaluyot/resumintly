@@ -476,3 +476,14 @@ test("every input in the card has a name", async () => {
   }
   await unmount();
 });
+
+test("the Links heading has the same typography as a field label", async () => {
+  const { container, unmount } = await renderCard();
+  const heading = [...container.querySelectorAll("p")].find((candidate) => textOf(candidate) === "Links");
+  assert.ok(heading, 'no "Links" heading');
+  const label = fieldInput(container, "Full name").labels?.[0];
+  assert.ok(label, 'no "Full name" label');
+  const typography = (element: Element) => [...element.classList].filter((name) => name !== "mb-1").sort();
+  assert.deepEqual(typography(heading), typography(label));
+  await unmount();
+});

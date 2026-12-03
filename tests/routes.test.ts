@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createExampleResume } from "../lib/example-resume.ts";
 import { SITE_URL } from "../lib/site-metadata.ts";
 
 const outDir = join(import.meta.dirname, "..", "out");
@@ -666,4 +667,14 @@ test("/builder preview prerenders a blank A4 placeholder, not the resume", () =>
     assert.match(placeholder[0], new RegExp(`class="[^"]*${utility}`), `the placeholder has no ${utility}`);
   }
   assert.doesNotMatch(preview, /<article\b|<h1\b|<h2\b|--resume-accent/, "the preview prerenders resume markup");
+});
+
+// The store starts from the example resume until localStorage loads, so nothing in the
+// prerendered page may show it. Location is skipped: experience entries share it.
+test("/builder prerenders no example header values", () => {
+  const html = readFileSync(join(outDir, "builder.html"), "utf8");
+  const { fullName, email, phone, links } = createExampleResume().header;
+  for (const value of [fullName, email, phone, ...links.map(({ url }) => url)]) {
+    assert.ok(!html.includes(value), `out/builder.html contains the example "${value}"`);
+  }
 });

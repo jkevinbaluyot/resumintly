@@ -14,6 +14,9 @@ export type EditorFieldProps = {
   children: (control: EditorFieldControlProps) => ReactNode;
 };
 
+/** The typography of a field label, shared by the headings of field groups (Links, Bullets). */
+export const fieldLabelClass = "text-xs leading-4 font-medium text-muted";
+
 /** An editor control with its visible label above it, and an optional hint beside the label. */
 export function EditorField({ label, hint, children }: EditorFieldProps) {
   const controlId = useId();
@@ -21,7 +24,7 @@ export function EditorField({ label, hint, children }: EditorFieldProps) {
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-xs leading-4">
-        <label htmlFor={controlId} className="font-medium text-muted">
+        <label htmlFor={controlId} className={fieldLabelClass}>
           {label}
         </label>
         {hint && (

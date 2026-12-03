@@ -478,7 +478,7 @@ export function BuilderFrame() {
       <input {...importPicker.inputProps} />
       <BuilderDeleteDialog
         open={deleteOpen}
-        fullName={fullName}
+        fullName={hydrated ? fullName : ""}
         onCancel={handleCancelDelete}
         onExportAndDelete={handleExportAndDelete}
         exportAndDeleteDisabled={!hydrated}
