@@ -13,11 +13,14 @@ export const RESUME_SCHEMA_VERSION = 2;
 
 const DEFAULT_ACCENT_COLOR = "#000000";
 
+/** A `#rrggbb` colour, in any case: the only accent colour the schema accepts. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
 export const SettingsSchema = z.object({
   template: TemplateKeySchema.default("harvard"),
   accentColor: z
     .string()
-    .regex(/^#[0-9a-fA-F]{6}$/, { message: "Accent color must be a hex color like #1A2B3C" })
+    .regex(HEX_COLOR_PATTERN, { message: "Accent color must be a hex color like #1A2B3C" })
     .default(DEFAULT_ACCENT_COLOR),
   sectionOrder: z.array(SectionKeySchema).refine(
     (order) =>

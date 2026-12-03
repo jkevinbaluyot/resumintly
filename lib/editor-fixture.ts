@@ -437,6 +437,8 @@ export type AccentColorEditorData = {
   presets: readonly AccentPreset[];
   selected: string;
   hexText: string;
+  /** An error to show under the hex field, when its text can't be used as the colour. */
+  hexError?: string;
 };
 
 export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditorData;

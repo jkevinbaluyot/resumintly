@@ -5840,6 +5840,29 @@ test("each accent preset swatch takes keyboard focus and chooses its colour when
   await unmount();
 });
 
+test("typing an invalid hex keeps it in the field with an error, leaving the store and the preview as they were", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const input = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+  const before = resume()?.settings.accentColor;
+  assert.equal(before, "#1F3A5F", "the example resume isn't navy");
+
+  await typeInto(input, "#12ab");
+  await settle();
+  assert.equal(input.value, "#12ab", "the field snapped back to the stored colour");
+  assert.equal(resume()?.settings.accentColor, before, "the store took an invalid hex");
+  for (const sheet of previewSheets(container).sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), before);
+  const error = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.ok(error, "the hex field isn't described by an error");
+  assert.match(textOf(error), /hex colour/);
+  assert.equal(input.getAttribute("aria-invalid"), "true");
+
+  await act(async () => accentSwatch(container, "Forest").click());
+  assert.equal(input.value, "#1E5631", "picking a preset didn't replace the invalid text");
+  assert.equal(input.getAttribute("aria-describedby"), null, "the error stayed after picking a preset");
+  await unmount();
+});
+
 test("the Editor pane's accent colour card has the same markup as the card drawn from its Navy dummy data", async () => {
   const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
     presets: typeof ACCENT_PRESETS;

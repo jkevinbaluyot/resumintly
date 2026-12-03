@@ -172,6 +172,27 @@ test("a half-typed hex shows in the field while the selected colour's swatch sta
   await unmount();
 });
 
+test("a hex error shows under the field row, which it describes, and marks the field invalid", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#12ab", hexError: "Enter a hex colour like #1A2B3C." });
+  const field = hexField(container);
+  const error = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(error instanceof window.HTMLParagraphElement, "the hex field isn't described by an error");
+  assert.equal(textOf(error), "Enter a hex colour like #1A2B3C.");
+  assert.ok(error.classList.contains("text-danger"), "the error isn't in the danger colour");
+  assert.equal(field.getAttribute("aria-invalid"), "true");
+  assert.ok(error.parentElement === field.parentElement?.parentElement, "the error isn't in the card's row under the field");
+  await unmount();
+});
+
+test("with no hex error, the field is not invalid, not described and has no error text", async () => {
+  const { container, unmount } = await renderCard();
+  const field = hexField(container);
+  assert.equal(field.getAttribute("aria-invalid"), null);
+  assert.equal(field.getAttribute("aria-describedby"), null);
+  assert.equal(container.querySelector(".text-danger"), null);
+  await unmount();
+});
+
 test("the hex field takes at most 7 characters, with no spellcheck or autocomplete", async () => {
   const { container, unmount } = await renderCard();
   const field = hexField(container);
