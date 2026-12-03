@@ -82,6 +82,8 @@ export function BuilderHeader({
           <Download aria-hidden="true" className="size-4" />
           Export JSON
         </button>
+        {/* Small screens print the full-size sheet, which their print dialogs handle poorly. */}
+        <p className="text-xs text-muted lg:hidden">Works best on desktop</p>
         <button
           type="button"
           onClick={onExportPdf}
