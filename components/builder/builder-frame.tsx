@@ -143,8 +143,13 @@ export function BuilderFrame() {
     const card = wrapper?.querySelector("section");
     if (!card) return;
     card.scrollIntoView({ block: "start" });
-    // A field when the card shows one, else its first button (a collapsed list's rows).
-    const control = card.querySelector<HTMLElement>("input, textarea, select") ?? card.querySelector<HTMLElement>("button");
+    // Its content, after the title row, and never a drag handle (the card's or a row's): Space would pick it up.
+    const body = card.lastElementChild ?? card;
+    // A field when the card shows one, else a collapsed entry's Expand button, else its first other button.
+    const control =
+      body.querySelector<HTMLElement>("input, textarea, select") ??
+      body.querySelector<HTMLElement>("button[aria-expanded]") ??
+      body.querySelector<HTMLElement>('button:not([aria-roledescription="sortable"]):not(:disabled)');
     control?.focus({ preventScroll: true });
   }
 

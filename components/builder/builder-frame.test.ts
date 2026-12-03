@@ -3492,12 +3492,20 @@ const assertJumpedTo = (container: HTMLElement, scrolled: unknown[], label: stri
   assert.equal(scrolled.length, 1, `clicking ${label} scrolled ${scrolled.length} times`);
   assert.ok(scrolled[0] === card, `clicking ${label} didn't scroll the ${title} card into view`);
   assert.ok(card.contains(document.activeElement), `clicking ${label} didn't move focus into the ${title} card`);
+  // Focus goes to the card's content, never a drag handle, which Space would pick up.
+  const titleRow = card.querySelector("h2")?.parentElement;
+  assert.ok(!titleRow?.contains(document.activeElement), `clicking ${label} focused the ${title} card's title row`);
+  const focusedName = document.activeElement?.getAttribute("aria-label") ?? "";
+  assert.ok(!focusedName.startsWith("Drag "), `clicking ${label} focused the drag handle "${focusedName}"`);
   assert.deepEqual(railCurrent(container), [label], `clicking ${label} didn't mark it current`);
 };
 
 test("clicking a section in the rail scrolls its card into view, focuses it and marks it current", async () => {
   const { container, unmount } = await renderFrame();
   assertJumpedTo(container, await clickRail(container, "Experience"), "Experience", "Experience");
+  // With every entry collapsed the card has no field, so focus goes to the first entry's Expand button.
+  const focusedName = document.activeElement?.getAttribute("aria-label");
+  assert.equal(focusedName, "Expand Northwind Labs · Senior Frontend Engineer", "clicking Experience focused the wrong control");
   assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
   assertJumpedTo(container, await clickRail(container, "Style"), "Style", "Style · Accent colour");
   assertJumpedTo(container, await clickRail(container, "Header"), "Header", "Header");
