@@ -172,6 +172,15 @@ test("a half-typed hex shows in the field while the selected colour's swatch sta
   await unmount();
 });
 
+test("the hex field takes at most 7 characters, with no spellcheck or autocomplete", async () => {
+  const { container, unmount } = await renderCard();
+  const field = hexField(container);
+  assert.equal(field.maxLength, 7);
+  assert.equal(field.getAttribute("spellcheck"), "false");
+  assert.equal(field.getAttribute("autocomplete"), "off");
+  await unmount();
+});
+
 // jsdom has no layout, so the classes are the only check that a narrow pane wraps the swatches instead of overflowing.
 test("the swatches and the hex field wrap in a narrow pane", async () => {
   const { container, unmount } = await renderCard();

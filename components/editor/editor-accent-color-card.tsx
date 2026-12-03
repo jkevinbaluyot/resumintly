@@ -44,7 +44,14 @@ export function AccentColorEditorCard({ presets, selected, hexText, onSelectPres
           </button>
         </div>
         <div className="ml-auto w-28">
-          <EditorInput aria-label="Accent colour hex" value={hexText} onChange={(event) => onHexChange(event.target.value)} />
+          <EditorInput
+            aria-label="Accent colour hex"
+            value={hexText}
+            maxLength={7}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => onHexChange(event.target.value)}
+          />
         </div>
       </div>
     </section>
