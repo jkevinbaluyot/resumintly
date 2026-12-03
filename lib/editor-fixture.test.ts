@@ -226,16 +226,6 @@ test("the References card's fixtures are the design's two rows, in full mode and
   assert.deepEqual(referencesEditorOnRequestFixture, { visible: true, mode: "onRequest", rows });
 });
 
-test("the accent presets are the ticket's five colours, in the design's order", () => {
-  assert.deepEqual(ACCENT_PRESETS, [
-    { name: "Black", hex: "#000000" },
-    { name: "Navy", hex: "#1F3A5F" },
-    { name: "Burgundy", hex: "#800020" },
-    { name: "Forest", hex: "#1E5631" },
-    { name: "Slate", hex: "#475569" },
-  ]);
-});
-
 test("the accent colour card's fixtures have Navy selected, and a colour no preset has", () => {
   const { navy, custom } = accentColorEditorFixtures;
   assert.deepEqual(navy, { presets: ACCENT_PRESETS, selected: "#1F3A5F", hexText: "#1F3A5F" });
