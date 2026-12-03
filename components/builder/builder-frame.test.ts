@@ -198,7 +198,7 @@ const counter = (container: HTMLElement) => {
 const dialogNamed = (title: string) =>
   [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
 
-test("the Editor pane's inputs show the design's values: the Header card and the skills, every entry collapsed", async () => {
+test("the Editor pane's inputs show the design's values: the Header card, the skills and the accent hex, every entry collapsed", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
@@ -228,6 +228,7 @@ test("the Editor pane's inputs show the design's values: the Header card and the
     "Figma",
     "Netlify",
     "AWS",
+    "#1F3A5F",
   ]);
   await unmount();
 });
@@ -729,13 +730,13 @@ test("until the saved resume is read back, the Editor pane shows a loading statu
   await unmount();
 });
 
-test("the Editor pane shows the Header, Summary, Education, Experience, Skills and References cards, in order", async () => {
+test("the Editor pane shows the Header, Summary, Education, Experience, Skills, References and Style · Accent colour cards, in order", async () => {
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Summary", "Education", "Experience", "Skills", "References"],
+    ["Header", "Summary", "Education", "Experience", "Skills", "References", "Style · Accent colour"],
   );
   const switches = [...editor.querySelectorAll('[role="switch"]')];
   assert.deepEqual(
@@ -751,14 +752,14 @@ test("the Editor pane shows the Header, Summary, Education, Experience, Skills a
   await unmount();
 });
 
-test("the Editor pane draws the middle cards in the saved section order, between Header and References", async () => {
+test("the Editor pane draws the middle cards in the saved section order, between Header and References, with Style · Accent colour last", async () => {
   const { container, setSettings, unmount } = await renderFrame();
   await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
   assert.deepEqual(
     [...editor.querySelectorAll("section h2")].map((heading) => textOf(heading)),
-    ["Header", "Skills", "Experience", "Summary", "Education", "References"],
+    ["Header", "Skills", "Experience", "Summary", "Education", "References", "Style · Accent colour"],
   );
   await unmount();
 });
@@ -795,9 +796,9 @@ test("each middle section card is the direct content of its own item in one sect
   await unmount();
 });
 
-// The Editor pane's middle card headings, and the preview's section headings, in order.
+// The Editor pane's middle card headings (between Header and References, Style), and the preview's section headings, in order.
 const editorSections = (container: HTMLElement) =>
-  [...container.querySelectorAll('section[aria-label="Editor"] section h2')].map((heading) => textOf(heading)).slice(1, -1);
+  [...container.querySelectorAll('section[aria-label="Editor"] section h2')].map((heading) => textOf(heading)).slice(1, -2);
 const previewSections = (container: HTMLElement) =>
   [...container.querySelectorAll('section[aria-label="Preview"] h2')].map((heading) => textOf(heading));
 

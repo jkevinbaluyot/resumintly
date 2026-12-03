@@ -16,6 +16,7 @@ import { BuilderTabs, builderPanelIds, type BuilderTab } from "@/components/buil
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
+import { AccentColorEditorCard } from "@/components/editor/editor-accent-color-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -27,6 +28,7 @@ import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
+import { accentColorEditorFixtures } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
 import { takeImport } from "@/lib/resume-handoff";
@@ -444,6 +446,7 @@ export function BuilderFrame() {
               <BuilderSectionList />
               {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
               <BuilderReferencesEditor key={`references-${replacements}`} />
+              <AccentColorEditorCard {...accentColorEditorFixtures.navy} onSelectPreset={noop} onCustom={noop} onHexChange={noop} />
             </section>
             <section
               id={builderPanelIds.preview}

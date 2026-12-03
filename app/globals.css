@@ -67,6 +67,11 @@
   background-size: 24px 24px;
 }
 
+/* The accent picker's Custom swatch: every hue around the dot. */
+@utility bg-rainbow {
+  background-image: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
