@@ -1,4 +1,4 @@
-import { after, afterEach, beforeEach, mock, test } from "node:test";
+import { after, afterEach, beforeEach, mock, test, type Mock } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -50,7 +50,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -3277,6 +3277,158 @@ test("the Editor pane opens with a heading only screen readers get", async () =>
   assert.equal(heading.tagName, "H1");
   assert.equal(textOf(heading), "Resume editor");
   assert.ok(heading.classList.contains("sr-only"), "the heading shows on screen, which the design doesn't");
+  await unmount();
+});
+
+// The Editor and Preview panes, and the Edit and Preview tabs that switch between them below the lg breakpoint.
+const tabbedPanes = (container: HTMLElement) => {
+  const editor = container.querySelector<HTMLElement>('section[aria-label="Editor"]');
+  const preview = container.querySelector<HTMLElement>('section[aria-label="Preview"]');
+  const list = container.querySelector<HTMLElement>('[role="tablist"]');
+  const [editTab, previewTab] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  assert.ok(editor && preview, "the frame has no Editor or Preview pane");
+  assert.ok(list && editTab && previewTab, "the frame has no Edit and Preview tabs");
+  return { editor, preview, list, editTab, previewTab };
+};
+
+// Whether `pane` is hidden below the lg breakpoint, as the inactive tab's pane is.
+const hiddenOnSmallScreens = (pane: HTMLElement) => pane.classList.contains("max-lg:invisible");
+
+test("below the lg breakpoint, Edit and Preview tabs show in place of the split panes, Edit first", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
+  assert.ok(list.classList.contains("lg:hidden"), "the tabs show at desktop widths, where both panes do");
+  assert.ok(list.classList.contains("print:hidden"), "the tabs print");
+  assert.ok(container.querySelector("main")?.contains(list), "the tabs are outside <main>");
+  for (const [tab, pane] of [
+    [editTab, editor],
+    [previewTab, preview],
+  ] as const) {
+    assert.equal(pane.getAttribute("role"), "tabpanel");
+    assert.equal(tab.getAttribute("aria-controls"), pane.id, `${textOf(tab)} doesn't control its pane`);
+    // The hidden pane stays laid out, so Paged.js can still measure the preview.
+    assert.ok(!pane.hidden && !pane.classList.contains("hidden"), `the ${textOf(tab)} pane uses display: none`);
+  }
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden with the Edit tab selected");
+  assert.ok(hiddenOnSmallScreens(preview), "the Preview pane shows with the Edit tab selected");
+  assert.ok(preview.classList.contains("print:visible"), "the Preview pane doesn't print with the Edit tab selected");
+  await unmount();
+});
+
+test("the Preview tab shows the preview and hides the editor, which keeps its edits", async () => {
+  const { container, unmount, type } = await renderFrame();
+  await type("Ada Tabbed");
+  const { editor, preview, editTab, previewTab } = tabbedPanes(container);
+  const fullNameInput = editor.querySelector("input");
+  await act(async () => previewTab.click());
+  assert.equal(previewTab.getAttribute("aria-selected"), "true");
+  assert.equal(editTab.getAttribute("aria-selected"), "false");
+  assert.ok(hiddenOnSmallScreens(editor), "the Editor pane shows with the Preview tab selected");
+  assert.ok(!hiddenOnSmallScreens(preview), "the Preview pane is hidden with the Preview tab selected");
+  await act(async () => editTab.click());
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden after going back to Edit");
+  assert.ok(editor.querySelector("input") === fullNameInput, "the editor was remounted on switching tabs");
+  assert.match(textOf(preview), /Ada Tabbed/, "the preview lost the edit");
+  await unmount();
+});
+
+test("going to Preview and back by click keeps the editor's scroll position and refocuses its last field", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  const fullNameInput = editor.querySelector("input");
+  assert.ok(fullNameInput, "the editor has no field");
+  fullNameInput.focus();
+  editor.scrollTop = 240;
+  await act(async () => previewTab.click());
+  // A browser blurs the field as its pane goes invisible, and the click focuses the tab.
+  await act(async () => editTab.focus());
+  // jsdom never scrolls on focus(), so check the field is focused without scrolling the editor.
+  const focus = mock.method(window.HTMLElement.prototype, "focus");
+  await act(async () => editTab.click());
+  const refocus = focus.mock.calls.find((call) => call.this === fullNameInput);
+  focus.mock.restore();
+  assert.deepEqual(refocus?.arguments, [{ preventScroll: true }], "refocusing the field scrolls the editor to it");
+  assert.equal(editor.scrollTop, 240, "the editor's scroll position was reset");
+  assert.ok(document.activeElement === fullNameInput, "the editor's last focused field didn't get focus back");
+  await unmount();
+});
+
+test("clicking the Edit tab while it is selected leaves focus on the tab", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab } = tabbedPanes(container);
+  editor.querySelector("input")?.focus();
+  await act(async () => editTab.focus());
+  await act(async () => editTab.click());
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(document.activeElement === editTab, "clicking the selected tab moved focus into the editor");
+  await unmount();
+});
+
+test("going back to Edit with the arrow keys leaves focus on the Edit tab", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  editor.querySelector("input")?.focus();
+  await act(async () => previewTab.click());
+  await act(async () => previewTab.focus());
+  await act(async () => {
+    previewTab.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowLeft" }));
+  });
+  assert.equal(editTab.getAttribute("aria-selected"), "true");
+  assert.ok(document.activeElement === editTab, "arrow-key navigation moved focus out of the tablist");
+  await unmount();
+});
+
+test("edits made on the Edit tab are split into pages while the preview is hidden, ready when Preview opens", async () => {
+  pageCount = 3;
+  const { container, type, unmount } = await renderFrame();
+  const { preview, previewTab } = tabbedPanes(container);
+  const pagesIn = (pane: HTMLElement) => pane.querySelectorAll('[role="article"]').length;
+  assert.equal(pagesIn(preview), 3);
+
+  pageCount = 2;
+  await type("Ada Paged");
+  await wait(300);
+  assert.ok(hiddenOnSmallScreens(preview), "the Preview pane shows with the Edit tab selected");
+  assert.equal(pagesIn(preview), 2, "the hidden preview wasn't split again after the edit");
+  const calls = (Previewer.prototype.preview as unknown as Mock<Previewer["preview"]>).mock.calls;
+  assert.match(textOf(calls.at(-1)?.arguments[0] ?? null), /Ada Paged/, "the split didn't use the latest edit");
+
+  await act(async () => previewTab.click());
+  assert.ok(!hiddenOnSmallScreens(preview), "the Preview pane is hidden with the Preview tab selected");
+  assert.equal(pagesIn(preview), 2);
+  assert.equal(counter(container), "Page 1 of 2");
+  await unmount();
+});
+
+test("below the lg breakpoint, the hidden pane covers the shown pane's box, not the tabs above it", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list } = tabbedPanes(container);
+  // The hidden pane is `absolute inset-0`, so it fills its nearest `relative` ancestor. Were the
+  // tabs inside it, the hidden editor would be a tab bar taller and lose scroll on the way back.
+  const box = editor.parentElement?.closest<HTMLElement>(".relative");
+  assert.ok(box, "the panes have no positioned ancestor");
+  assert.ok(preview.parentElement?.closest(".relative") === box, "the panes are positioned against different boxes");
+  assert.ok(!box.contains(list), "the panes' positioned box also holds the tabs");
+  await unmount();
+});
+
+test("at desktop widths, both panes show side by side whichever tab was last selected", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
+  assert.ok(list.classList.contains("lg:hidden"), "the tabs show at desktop widths");
+  for (const tab of [previewTab, editTab]) {
+    await act(async () => tab.click());
+    for (const pane of [editor, preview]) {
+      // Hiding a pane is scoped below lg (or to print), so widening the window restores the split.
+      const hiding = ["invisible", "hidden", "absolute", "lg:invisible", "lg:hidden", "lg:absolute"].filter((name) =>
+        pane.classList.contains(name),
+      );
+      assert.deepEqual(hiding, [], `the ${pane.getAttribute("aria-label")} pane is hidden at desktop widths with ${textOf(tab)} selected`);
+      assert.ok(!pane.hidden && !pane.inert, `the ${pane.getAttribute("aria-label")} pane is hidden or inert with ${textOf(tab)} selected`);
+    }
+    assert.ok(editor.classList.contains("w-150"), `the Editor pane loses its desktop width with ${textOf(tab)} selected`);
+  }
   await unmount();
 });
 
