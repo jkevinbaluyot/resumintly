@@ -8,7 +8,7 @@ base: main
 
 ## What changed
 
-Below the `lg` breakpoint (1024px), `/builder` shows Edit and Preview tabs above one pane at a time instead of the side-by-side split. At `lg` and up the tabs are hidden and the split screen is back, whichever tab was last picked. Both panes stay mounted. The hidden pane is still laid out, so its scroll position survives and Paged.js keeps re-splitting the preview while it's hidden. Clicking Edit puts focus back on the editor field last used. The section rail stays visible on phones.
+Below the `lg` breakpoint (1024px), `/builder` shows Edit and Preview tabs above one pane at a time instead of the side-by-side split. At `lg` and up the tabs are hidden and the split screen is back, whichever tab was last picked. Both panes stay mounted. The hidden pane is still laid out, so its scroll position survives and Paged.js keeps re-splitting the preview while it's hidden. Clicking Edit puts focus back on the editor field last used, without scrolling the editor. The section rail stays visible on phones.
 
 ## Why it's built this way
 
@@ -20,13 +20,12 @@ Below the `lg` breakpoint (1024px), `/builder` shows Edit and Preview tabs above
 
 ## Key files
 
-- `components/builder/builder-tabs.tsx`: the tablist and panel ids.
+- `components/builder/builder-tabs.tsx`: the tablist and `builderPanelIds`.
 - `components/builder/builder-frame.tsx`: tab state, the pane wrapper, `inactivePane`, the editor focus memory.
 
 ## Watch out for
 
 - At `lg` and up, both panes keep `role="tabpanel"` while the tablist is `display: none`, so screen readers announce "tab panel" with no tabs. ARIA allows this. A fix would need a `useSyncExternalStore` matchMedia hook.
-- Panel ids `builder-editor-panel` and `builder-preview-panel` are written in both files above.
 - jsdom applies no CSS, so frame tests check visibility through class names. Scroll clamping, blur and refocus, and Paged.js measuring inside the hidden pane were not checked in a real browser at 390px.
 - At 390px the rail (`w-19`) leaves about 314px for the editor. Preview scaling is a separate ticket.
 - `tests/routes.test.ts` matches the builder sections whatever their attribute order. Keep the `aria-label`s "Editor" and "Preview" and their order.
