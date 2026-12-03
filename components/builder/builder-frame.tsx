@@ -26,7 +26,7 @@ import {
   useStorageStatus,
 } from "@/components/resume-store-provider";
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
-import { builderFrameFixture, previewToolbarFixture, type SectionId } from "@/lib/builder-fixture";
+import { SECTION_IDS, builderFrameFixture, previewToolbarFixture, type SectionId } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
@@ -463,8 +463,9 @@ export function BuilderFrame() {
               aria-label="Editor"
               onFocus={(event) => {
                 editorFocusRef.current = event.target;
-                // Every card is tagged with its section; data-section only ever holds a SectionId.
-                const section = event.target.closest<HTMLElement>("[data-section]")?.dataset.section as SectionId | undefined;
+                // Every card is tagged with its section.
+                const tagged = event.target.closest<HTMLElement>("[data-section]")?.dataset.section;
+                const section = SECTION_IDS.find((id) => id === tagged);
                 if (section) setActiveSection(section);
               }}
               className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
