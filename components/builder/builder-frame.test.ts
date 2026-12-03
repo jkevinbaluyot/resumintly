@@ -5760,14 +5760,17 @@ test("when a second file is chosen while the first is read, Replace imports the 
   await unmount();
 });
 
+// The Style card's accent swatch with this name.
+function accentSwatch(container: HTMLElement, name: string) {
+  const buttons = container.querySelectorAll<HTMLButtonElement>('section[aria-label="Editor"] button[aria-pressed]');
+  const button = [...buttons].find((b) => textOf(b) === name);
+  assert.ok(button, `the Style card has no ${name} swatch`);
+  return button;
+}
+
 test("choosing the Navy swatch turns the preview's name, headings and rules navy and keeps body text black", async () => {
   const { container, resume, unmount } = await renderFrame();
-  const swatch = (name: string) => {
-    const buttons = container.querySelectorAll<HTMLButtonElement>('section[aria-label="Editor"] button[aria-pressed]');
-    const button = [...buttons].find((b) => textOf(b) === name);
-    assert.ok(button, `the Style card has no ${name} swatch`);
-    return button;
-  };
+  const swatch = (name: string) => accentSwatch(container, name);
   // The example resume starts navy, so another preset goes first.
   await act(async () => swatch("Burgundy").click());
   await settle();
@@ -5795,5 +5798,21 @@ test("choosing the Navy swatch turns the preview's name, headings and rules navy
   const coloured = body.closest('[class*="text-ink"], [class*="text-resume-accent"]');
   assert.ok(coloured, "the body text has no colour");
   assert.match(coloured.className, /\btext-ink\b/, "the body text is not black");
+  await unmount();
+});
+
+test("after a reload, the accent swatch chosen before it is still selected", async () => {
+  const first = await renderFrame();
+  // The example resume starts navy, so Forest shows the choice was saved.
+  await act(async () => accentSwatch(first.container, "Forest").click());
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, resume, unmount } = await renderFrame();
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#1E5631", "the saved accent wasn't restored");
+  for (const name of ["Black", "Navy", "Burgundy", "Forest", "Slate", "Custom"]) {
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), String(name === "Forest"), `${name}'s pressed state is wrong after a reload`);
+  }
   await unmount();
 });
