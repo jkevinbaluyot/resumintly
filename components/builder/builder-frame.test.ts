@@ -636,6 +636,71 @@ test("the same link move made twice with the buttons changes the status text bot
   await unmount();
 });
 
+// The buttons' status must not keep a move that later edits made stale, and must announce the next one.
+const moveFirstLinkDown = async (editor: Element) => {
+  const down = editor.querySelector('button[aria-label="Move link 1 down"]');
+  assert.ok(down instanceof window.HTMLButtonElement, "the first link has no move down button");
+  await act(async () => down.click());
+  await settle();
+};
+const buttonMoveStatuses = (editor: Element) => [...editor.querySelectorAll('p[role="status"]')].map((region) => region.textContent ?? "");
+
+test("removing a link clears the status of an earlier button move, and the next move is announced", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await addThirdLink(editor, resume);
+  await moveFirstLinkDown(editor);
+  assert.ok(buttonMoveStatuses(editor).some((status) => status.startsWith("Moved link")), "the button move wasn't announced");
+
+  const remove = editor.querySelector('button[aria-label="Remove link 3"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "the third link has no remove button");
+  await act(async () => remove.click());
+  await settle();
+  const statuses = buttonMoveStatuses(editor);
+  assert.ok(!statuses.some((status) => status.includes("Moved link")), `a status still holds the old move: ${statuses.join(" | ")}`);
+
+  await moveFirstLinkDown(editor);
+  const count = resume()?.header.links.length ?? 0;
+  assert.ok(buttonMoveStatuses(editor).includes(`Moved link 1 to position 2 of ${count}.`), "the next button move wasn't announced");
+  await wait(AUTOSAVE_DELAY_MS);
+  await unmount();
+});
+
+test("dragging a link clears the status of an earlier button move", async () => {
+  const { container, unmount } = await renderFrame();
+  const editor = container.querySelector('section[aria-label="Editor"]');
+  assert.ok(editor, "the frame has no Editor pane");
+  await moveFirstLinkDown(editor);
+  assert.ok(buttonMoveStatuses(editor).some((status) => status.startsWith("Moved link")), "the button move wasn't announced");
+
+  // jsdom lays nothing out, so each link row gets a box, stacked 40px apart.
+  const rows = [...editor.querySelectorAll('button[aria-label^="Drag link "]')].map((handle) => handle.closest("li"));
+  rows.forEach((row, index) => {
+    assert.ok(row, "a drag handle is outside a row");
+    row.getBoundingClientRect = () => new window.DOMRect(0, index * 40, 200, 40);
+  });
+  const handle = editor.querySelector('button[aria-label="Drag link 1"]');
+  assert.ok(handle, "the first link has no drag handle");
+  await act(async () => {
+    handle.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 100, clientY: 20 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 40 }));
+    document.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 60 }));
+  });
+  await act(async () => {
+    document.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 100, clientY: 60 }));
+  });
+  await settle();
+
+  const statuses = buttonMoveStatuses(editor);
+  assert.ok(!statuses.some((status) => status.includes("Moved link")), `a status still holds the old move: ${statuses.join(" | ")}`);
+  // Lets the drag's autosave run before unmounting: left pending, it broke a later keyboard bullet drag test.
+  await wait(AUTOSAVE_DELAY_MS);
+  await unmount();
+});
+
 test("dragging a link's handle onto the next link swaps them in the Editor, the preview and the autosaved resume", async () => {
   const { container, resume, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
