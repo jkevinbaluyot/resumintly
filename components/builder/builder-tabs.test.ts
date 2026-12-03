@@ -92,3 +92,25 @@ test("other keys select nothing", async () => {
   assert.deepEqual(calls, []);
   await unmount();
 });
+
+test("arrow keys with Alt, Ctrl or Meta are left to the browser", async () => {
+  for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
+    const calls: Selection[] = [];
+    const { container, unmount } = await renderTabs("preview", (...call) => calls.push(call));
+    const event = new window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true, [modifier]: true });
+    await act(async () => {
+      tabs(container)[1].dispatchEvent(event);
+    });
+    assert.deepEqual(calls, [], `${modifier}+ArrowLeft selected a tab`);
+    assert.equal(event.defaultPrevented, false, `${modifier}+ArrowLeft was prevented`);
+    await unmount();
+  }
+});
+
+test("each tab shows a focus ring when focused from the keyboard", async () => {
+  const { container, unmount } = await renderTabs("edit");
+  for (const tab of tabs(container)) {
+    assert.ok(tab.classList.contains("focus-visible:outline-2"), `${tab.textContent} has no focus ring`);
+  }
+  await unmount();
+});

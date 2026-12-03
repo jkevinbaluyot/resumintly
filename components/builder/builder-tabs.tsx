@@ -27,6 +27,8 @@ export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
       Home: 0,
       End: tabs.length - 1,
     };
+    // Alt+Arrow is the browser's Back/Forward; leave modified keys to the browser.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const next = moves[event.key];
     if (next === undefined) return;
     event.preventDefault();
@@ -53,7 +55,7 @@ export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
             aria-controls={panelId}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(id, "click")}
-            className={`flex-1 rounded-xl py-2 text-sm ${
+            className={`flex-1 rounded-xl py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
             }`}
           >
