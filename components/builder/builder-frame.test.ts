@@ -3413,6 +3413,48 @@ test("the Editor pane opens with a heading only screen readers get", async () =>
   await unmount();
 });
 
+// The labels of the section rail's items marked as the current section.
+const railCurrent = (container: HTMLElement) => {
+  const rail = container.querySelector('nav[aria-label="Sections"]');
+  assert.ok(rail, "the frame has no section rail");
+  return [...rail.querySelectorAll('button[aria-current="true"]')].map((button) => textOf(button));
+};
+
+// Focuses the first field or button in the Editor pane's card titled `title`, as tabbing into it would.
+const focusInCard = async (container: HTMLElement, title: string) => {
+  const control = editorCard(container, title).querySelector<HTMLElement>("input, textarea, button");
+  assert.ok(control, `the ${title} card has no field or button`);
+  await act(async () => control.focus());
+};
+
+test("the section rail marks Header as the current section when the builder opens", async () => {
+  const { container, unmount } = await renderFrame();
+  assert.deepEqual(railCurrent(container), ["Header"]);
+  await unmount();
+});
+
+test("focusing a field in an editor card marks that card's section, and only it, as current in the rail", async () => {
+  const { container, unmount } = await renderFrame();
+  await focusInCard(container, "Experience");
+  assert.deepEqual(railCurrent(container), ["Experience"], "focus in the Experience card didn't mark Experience");
+  await focusInCard(container, "References");
+  assert.deepEqual(railCurrent(container), ["References"], "focus in the References card didn't mark References");
+  await focusInCard(container, "Style · Accent colour");
+  assert.deepEqual(railCurrent(container), ["Style"], "focus in the Style card didn't mark Style");
+  await unmount();
+});
+
+test("the rail follows focus into a section card after the sections are reordered", async () => {
+  const { container, setSettings, unmount } = await renderFrame();
+  await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });
+  await settle();
+  await focusInCard(container, "Skills");
+  assert.deepEqual(railCurrent(container), ["Skills"], "focus in the moved Skills card didn't mark Skills");
+  await focusInCard(container, "Summary");
+  assert.deepEqual(railCurrent(container), ["Summary"], "focus in the moved Summary card didn't mark Summary");
+  await unmount();
+});
+
 // The Editor and Preview panes, and the Edit and Preview tabs that switch between them below the lg breakpoint.
 const tabbedPanes = (container: HTMLElement) => {
   const editor = container.querySelector<HTMLElement>('section[aria-label="Editor"]');

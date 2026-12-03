@@ -26,7 +26,7 @@ import {
   useStorageStatus,
 } from "@/components/resume-store-provider";
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
-import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { builderFrameFixture, previewToolbarFixture, type SectionId } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
@@ -111,6 +111,8 @@ export function BuilderFrame() {
   const [tab, setTab] = useState<BuilderTab>("edit");
   // The editor's last focused element, given focus back when the Edit tab is clicked.
   const editorFocusRef = useRef<HTMLElement | null>(null);
+  // The section whose editor card last held focus, marked in the rail. The builder opens on Header.
+  const [activeSection, setActiveSection] = useState<SectionId>("header");
   useBuilderPrintTitle();
   // The preview's padded box, which the zoomed sheet is fitted to.
   const previewPaneRef = useRef<HTMLDivElement>(null);
@@ -428,7 +430,7 @@ export function BuilderFrame() {
         onStartBlank={() => setStartBlankOpen(true)}
       />
       <div className="flex min-h-0 flex-1 print:block">
-        <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
+        <SectionRail activeSection={activeSection}onSelectSection={noop} />
         <main className="flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
           <BuilderTabs selected={tab} onSelect={selectTab} />
           {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}
@@ -440,18 +442,28 @@ export function BuilderFrame() {
               aria-label="Editor"
               onFocus={(event) => {
                 editorFocusRef.current = event.target;
+                // Every card is tagged with its section; data-section only ever holds a SectionId.
+                const section = event.target.closest<HTMLElement>("[data-section]")?.dataset.section as SectionId | undefined;
+                if (section) setActiveSection(section);
               }}
               className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
                 tab === "edit" ? "" : inactivePane
               }`}
             >
               <h1 className="sr-only">Resume editor</h1>
-              <BuilderHeaderEditor />
+              {/* `contents` wrappers tag a card with its section for the rail without adding a box to the layout. */}
+              <div data-section="header" className="contents">
+                <BuilderHeaderEditor />
+              </div>
               <BuilderSectionList />
-              {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
-              <BuilderReferencesEditor key={`references-${replacements}`} />
-              {/* Remounted with the resume too, so an invalid hex draft and its error don't outlive it. */}
-              <BuilderAccentColorEditor key={`accent-${replacements}`} />
+              <div data-section="references" className="contents">
+                {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
+                <BuilderReferencesEditor key={`references-${replacements}`} />
+              </div>
+              <div data-section="style" className="contents">
+                {/* Remounted with the resume too, so an invalid hex draft and its error don't outlive it. */}
+                <BuilderAccentColorEditor key={`accent-${replacements}`} />
+              </div>
             </section>
             <section
               id={builderPanelIds.preview}
