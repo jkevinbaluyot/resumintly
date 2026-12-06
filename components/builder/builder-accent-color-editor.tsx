@@ -23,7 +23,10 @@ export function BuilderAccentColorEditor() {
       presets={ACCENT_PRESETS}
       selected={accentColor}
       hexText={accentColor}
-      onSelectPreset={(hex) => updateSettings({ accentColor: hex })}
+      onSelectPreset={(hex) => {
+        // Re-choosing the stored colour would still re-split the whole preview and autosave.
+        if (hex.toLowerCase() !== accentColor.toLowerCase()) updateSettings({ accentColor: hex });
+      }}
       onCustom={noop}
       onHexChange={noop}
     />

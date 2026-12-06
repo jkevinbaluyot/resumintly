@@ -5860,3 +5860,27 @@ test("the Editor pane's accent colour card has the same markup as the card drawn
   await alone.unmount();
   await unmount();
 });
+
+test("choosing the accent swatch that is already selected leaves the stored resume as it was", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume();
+  assert.equal(before?.settings.accentColor, "#1F3A5F", "the example resume isn't navy");
+  await act(async () => accentSwatch(container, "Navy").click());
+  await settle();
+  assert.ok(resume() === before, "re-choosing Navy replaced the resume, so the preview splits again");
+  await unmount();
+});
+
+test("a stored lowercase preset hex shows that preset's swatch as selected, and choosing it again changes nothing", async () => {
+  const { container, resume, setSettings, unmount } = await renderFrame();
+  await setSettings({ accentColor: "#1e5631" });
+  await settle();
+  for (const name of accentSwatchNames) {
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), String(name === "Forest"), `${name}'s pressed state is wrong`);
+  }
+  const before = resume();
+  await act(async () => accentSwatch(container, "Forest").click());
+  await settle();
+  assert.ok(resume() === before, "re-choosing Forest rewrote the stored colour");
+  await unmount();
+});
