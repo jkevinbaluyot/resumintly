@@ -25,6 +25,7 @@ export function BuilderAccentColorEditor() {
   // Whether the hex field was left holding the draft, so its error shows before 7 characters.
   const [left, setLeft] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
 
   if (!hydrated) {
     return null;
@@ -40,7 +41,7 @@ export function BuilderAccentColorEditor() {
     }
   };
   return (
-    <>
+    <div ref={wrap} className="relative">
       <AccentColorEditorCard
         presets={ACCENT_PRESETS}
         selected={accentColor}
@@ -56,6 +57,13 @@ export function BuilderAccentColorEditor() {
         onCustom={() => {
           const input = picker.current;
           if (!input) return;
+          // The native picker opens at the input, so move it under the Custom swatch, the last swatch.
+          const swatches = wrap.current?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
+          const custom = swatches?.[swatches.length - 1];
+          if (custom) {
+            input.style.left = `${custom.offsetLeft}px`;
+            input.style.top = `${custom.offsetTop + custom.offsetHeight}px`;
+          }
           // Browsers without showPicker, or that refuse it (e.g. in a cross-origin frame), open the picker on a click.
           try {
             if (typeof input.showPicker === "function") return input.showPicker();
@@ -67,7 +75,8 @@ export function BuilderAccentColorEditor() {
         onHexChange={chooseHex}
         onHexBlur={() => setLeft(draft !== undefined)}
       />
-      {/* Outside the card, which keeps its markup; opened by the Custom swatch, so kept off the Tab order. */}
+      {/* Outside the card, which keeps its markup; opened by the Custom swatch, so kept off the Tab order.
+          Positioned against the wrapper, so it can sit under the swatch. */}
       <input
         ref={picker}
         type="color"
@@ -78,6 +87,6 @@ export function BuilderAccentColorEditor() {
         value={accentColor.toLowerCase()}
         onChange={(event) => chooseHex(event.target.value)}
       />
-    </>
+    </div>
   );
 }
