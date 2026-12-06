@@ -233,3 +233,26 @@ test("the swatches and the hex field wrap in a narrow pane", async () => {
   assert.ok(row.parentElement?.classList.contains("flex-wrap"), "the card does not wrap the hex field under the swatches");
   await unmount();
 });
+
+// The card's outerHTML without its hex message and the attributes pointing to it, with the useId id (new on each render) blanked.
+const markupWithoutMessage = (container: HTMLElement) => {
+  const section = container.querySelector("section");
+  assert.ok(section, "the card is not a section");
+  const field = hexField(container);
+  document.getElementById(field.getAttribute("aria-describedby") ?? "")?.remove();
+  field.removeAttribute("aria-describedby");
+  field.removeAttribute("aria-invalid");
+  return section.outerHTML.replaceAll(section.getAttribute("aria-labelledby") ?? "", "ID");
+};
+
+test("a hex error or warning adds only its text: the swatches and hex field keep their markup", async () => {
+  const plain = await renderCard();
+  const expected = markupWithoutMessage(plain.container);
+  await plain.unmount();
+  for (const message of [{ hexError: "Bad hex." }, { hexWarning: "Hard to read on white." }]) {
+    const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, ...message });
+    assert.equal(container.querySelectorAll("p").length, 2, `${Object.keys(message)[0]} adds no message`);
+    assert.equal(markupWithoutMessage(container), expected, `${Object.keys(message)[0]} changed more than its message`);
+    await unmount();
+  }
+});
