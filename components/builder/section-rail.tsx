@@ -53,7 +53,7 @@ export function SectionRail({ activeSection, onSelectSection }: SectionRailProps
   return (
     <nav
       aria-label="Sections"
-      className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-1.5 py-4 print:hidden"
+      className="flex w-19 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface px-1.5 py-4 max-lg:hidden print:hidden"
     >
       <ul className="flex flex-col gap-0.5">{sections.map(renderItem)}</ul>
       <ul className="mt-4">{renderItem("style")}</ul>
