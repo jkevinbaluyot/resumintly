@@ -26,10 +26,9 @@ import {
   useStorageStatus,
 } from "@/components/resume-store-provider";
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
-import { SECTION_IDS, builderFrameFixture, previewToolbarFixture, type SectionId } from "@/lib/builder-fixture";
+import { SECTION_IDS, builderFrameFixture, type SectionId } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
-import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
 import { takeImport } from "@/lib/resume-handoff";
 import type { ImportResult } from "@/lib/resume-import";
@@ -63,7 +62,6 @@ const inactivePane = "max-lg:invisible max-lg:absolute max-lg:inset-0";
  */
 export function BuilderFrame() {
   const data = builderFrameFixture;
-  const toolbar = previewToolbarFixture;
   const store = useResumeStoreApi();
   const storage = useResumeStorage();
   const clearResume = useResumeStore((state) => state.clearResume);
@@ -85,9 +83,6 @@ export function BuilderFrame() {
   const [startBlankOpen, setStartBlankOpen] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
   const startBlankWasOpen = useRef(false);
-  // One page until the preview is first split into pages, as in the prerendered HTML. Undefined
-  // once a split fails, as the unsplit resume may run to any number of pages.
-  const [pageCount, setPageCount] = useState<number | undefined>(1);
   const [importError, setImportError] = useState<string | null>(null);
   const importPicker = useResumeFilePicker({ onRead: handleImportRead, canRead: () => store.persist.hasHydrated() });
   // The validated resume from the chosen file, held while the import dialog asks what to do with it.
@@ -505,13 +500,13 @@ export function BuilderFrame() {
                 style={{ "--preview-zoom": zoom / 100 } as CSSProperties}
               >
                 {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
-                    than the pane, so the zoom controls stay in view when the sheet overflows. */}
+                    than the pane, so the toolbar stays in view when the sheet overflows. */}
                 <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full print:hidden">
-                  <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} zoom={zoom} onZoomIn={noop} onZoomOut={noop} />
+                  <BuilderPreviewToolbar />
                 </div>
-                {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
+                {/* The sheet is scaled to fit the pane's width, and prints at full size. */}
                 <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">
-                  <BuilderPreview onPageCountChange={setPageCount} />
+                  <BuilderPreview />
                 </div>
               </div>
             </section>

@@ -5,11 +5,6 @@ import { BuilderPreviewBoundary } from "@/components/builder/builder-preview-bou
 import { BuilderUnsplitResume } from "@/components/builder/builder-unsplit-resume";
 import { useResumeStore, useResumeStoreHydrated } from "@/components/resume-store-provider";
 
-export type BuilderPreviewProps = {
-  /** Called with the number of pages each time the resume is split into pages, and with undefined after a split fails, to hide the counter. */
-  onPageCountChange?: (pageCount: number | undefined) => void;
-};
-
 // A blank A4 sheet, shown while the saved resume is read back.
 const placeholder = (
   <div
@@ -34,7 +29,7 @@ const BuilderPagedPreview = dynamic(
  * if the paginator can't load (offline, or a tab left open across a deploy), so the rest of the
  * builder keeps working.
  */
-export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
+export function BuilderPreview() {
   const resume = useResumeStore((state) => state.resume);
   const hydrated = useResumeStoreHydrated();
 
@@ -43,7 +38,7 @@ export function BuilderPreview({ onPageCountChange }: BuilderPreviewProps) {
   }
   return (
     <BuilderPreviewBoundary fallback={<BuilderUnsplitResume />}>
-      <BuilderPagedPreview resume={resume} onPageCountChange={onPageCountChange} />
+      <BuilderPagedPreview resume={resume} />
     </BuilderPreviewBoundary>
   );
 }

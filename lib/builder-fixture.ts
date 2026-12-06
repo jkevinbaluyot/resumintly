@@ -38,35 +38,6 @@ export const builderFrameFixture: BuilderFrameData = {
   appName: "Resumintly",
 };
 
-/**
- * The data the preview toolbar shows: the page in view, the page total and the zoom in percent.
- * With an undefined `pageCount`, the toolbar shows no page counter.
- */
-export type PreviewToolbarData = {
-  page: number;
-  pageCount: number | undefined;
-  zoom: number;
-};
-
-/** The zoom buttons the preview toolbar reports. Neither carries a payload. */
-export type PreviewToolbarEvents = {
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-};
-
-/** Dummy data for the preview toolbar until zoom is built; the builder counts the pages itself. As in the design. */
-export const previewToolbarFixture: PreviewToolbarData = {
-  page: 1,
-  pageCount: 2,
-  zoom: 76,
-};
-
-/** A resume that fits on one page. */
-export const previewToolbarSinglePageFixture: PreviewToolbarData = {
-  ...previewToolbarFixture,
-  pageCount: 1,
-};
-
 /** The data the delete dialog shows: the resume's full name, which may be blank. */
 export type DeleteDialogData = {
   fullName: string;

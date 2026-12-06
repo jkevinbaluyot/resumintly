@@ -597,33 +597,23 @@ const builderPreview = () => {
   return main.slice(start);
 };
 
+// The wrapper as wide as the zoomed sheet, which holds the toolbar.
+const toolbarWrapper = tagWith("div", 'class="[^"]*w-\\[calc\\(210mm\\*var\\(--preview-zoom\\)\\)\\]');
+
 // The preview toolbar's markup, up to the zoom wrapper that holds the sheet.
 const previewToolbar = () => {
   const preview = builderPreview();
-  const opening = tagWith("div", 'aria-label="Preview controls"').source;
-  const toolbar = preview.match(new RegExp(`${opening}[\\s\\S]*?(?=<div\\b[^>]*\\[zoom:)`));
+  const toolbar = preview.match(new RegExp(`(?<=${toolbarWrapper.source})<div\\b[\\s\\S]*?(?=<div\\b[^>]*\\[zoom:)`));
   assert.ok(toolbar, "the preview has no toolbar above the zoomed sheet");
   return toolbar[0];
 };
 
-test("/builder preview toolbar shows the chip, then Page 1 of 1 until the pages are split, −, 76%, +", () => {
+test("/builder preview toolbar shows only the read-only chip, with no zoom buttons or page counter", () => {
   const toolbar = previewToolbar();
-  // "Zoom" is screen-reader only, so the live region is announced as "Zoom 76%".
   // The chip holds both labels: "Read-only preview" from lg, "Preview" below it.
-  assert.equal(textOf(toolbar), "Read-only preview Preview · A4 Page 1 of 1 Zoom 76%");
+  assert.equal(textOf(toolbar), "Read-only preview Preview · A4");
   assert.match(toolbar, /lucide-eye\b/, "the chip has no eye icon");
-  const buttons = [...toolbar.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => html);
-  assert.equal(buttons.length, 2, "the toolbar should have two buttons");
-  const [zoomOut, zoomIn] = buttons;
-  assert.match(zoomOut, /aria-label="Zoom out"/);
-  assert.match(zoomOut, /lucide-minus\b/);
-  assert.match(zoomIn, /aria-label="Zoom in"/);
-  assert.match(zoomIn, /lucide-plus\b/);
-  // React splits the counter's text with <!-- --> markers, so find its <p> rather than the text.
-  const counter = toolbar.search(/<p\b[^>]*>Page\b/);
-  assert.ok(counter >= 0, "the toolbar has no page counter");
-  const at = (part: string) => toolbar.indexOf(part);
-  assert.ok(counter < at(zoomOut) && at(zoomOut) < at("76%") && at("76%") < at(zoomIn), "the counter and zoom are out of order");
+  assert.doesNotMatch(toolbar, /<button\b/, "the toolbar has buttons");
 });
 
 test("/builder preview toolbar is hidden in print, and the sheet prints at full size", () => {
@@ -638,8 +628,8 @@ test("/builder preview toolbar is hidden in print, and the sheet prints at full 
 // The preview pane's wrapper, which holds the toolbar and the sheet.
 const previewWrapper = () => builderPreview().match(/<section\b[^>]*>\s*<div\b[^>]*>/)?.[0] ?? "";
 
-test("/builder sheet and toolbar are scaled by the toolbar's zoom, 76%", () => {
-  assert.match(previewWrapper(), /\bstyle="--preview-zoom:0\.76"/, "the preview's zoom is not the toolbar's 76%");
+test("/builder sheet and toolbar are scaled by the fit-to-width zoom, 76% before it is measured", () => {
+  assert.match(previewWrapper(), /\bstyle="--preview-zoom:0\.76"/, "the preview's zoom is not the design's 76%");
   assert.ok(builderPreview().match(tagWith("div", 'class="[^"]*\\[zoom:var\\(--preview-zoom\\)\\]')), "the sheet has no zoom wrapper");
 });
 
@@ -650,16 +640,12 @@ test("/builder preview centres the sheet safely, so a wide sheet can be scrolled
   assert.doesNotMatch(wrapper, /\b(?:items|justify)-center(?![-\w])/);
 });
 
-// A toolbar as wide as an overflowing sheet would push the zoom controls out of the pane.
+// A toolbar as wide as an overflowing sheet would push the chip out of the pane.
 test("/builder toolbar is as wide as the zoomed sheet, but no wider than the pane", () => {
-  const preview = builderPreview();
-  const toolbarAt = preview.search(tagWith("div", 'aria-label="Preview controls"'));
-  const wrapper = [...preview.slice(0, toolbarAt).matchAll(/<div\b[^>]*>/g)].at(-1)?.[0] ?? "";
+  const wrapper = builderPreview().match(toolbarWrapper)?.[0] ?? "";
   const classes = wrapper.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? [];
   assert.ok(classes.includes("w-[calc(210mm*var(--preview-zoom))]"), "the toolbar is not as wide as the sheet");
   assert.ok(classes.includes("max-w-full"), "the toolbar can grow wider than the pane");
-  const toolbar = preview.match(tagWith("div", 'aria-label="Preview controls"'))?.[0] ?? "";
-  assert.match(toolbar, /\bflex-wrap\b/, "the toolbar can't wrap on a narrow sheet");
 });
 
 // The saved resume is read from localStorage after load, so the prerendered preview is a
