@@ -3543,6 +3543,23 @@ test("below the lg breakpoint, the hidden pane covers the shown pane's box, not 
   await unmount();
 });
 
+test("absolutely positioned content, like the cards' sr-only live regions, is positioned within its own pane", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, preview } = tabbedPanes(container);
+  // A pane's scroll box only clips what is positioned within it. Anything positioned against a box
+  // outside the pane stretches the page instead, which scrolled the whole builder out of the viewport.
+  for (const pane of [editor, preview]) {
+    const name = pane.getAttribute("aria-label");
+    const overlays = [...pane.querySelectorAll<HTMLElement>(".sr-only, .absolute")];
+    if (pane === editor) assert.ok(overlays.length > 0, "the Editor pane has no sr-only text to check");
+    for (const overlay of overlays) {
+      const box = overlay.parentElement?.closest(".relative, .absolute, .fixed, .sticky");
+      assert.ok(box && pane.contains(box), `${overlay.tagName} "${textOf(overlay)}" is positioned outside the ${name} pane`);
+    }
+  }
+  await unmount();
+});
+
 test("at desktop widths, both panes show side by side whichever tab was last selected", async () => {
   const { container, unmount } = await renderFrame();
   const { editor, preview, list, editTab, previewTab } = tabbedPanes(container);
