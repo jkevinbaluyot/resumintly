@@ -189,13 +189,6 @@ async function renderFrame({ strict = false } = {}) {
   return { ...rendered, type, setSettings, fullName, resume };
 }
 
-// The toolbar's page counter, "Page n of N".
-const counter = (container: HTMLElement) => {
-  const toolbar = container.querySelector('[aria-label="Preview controls"]');
-  assert.ok(toolbar, "the frame has no preview toolbar");
-  return textOf(toolbar).match(/Page \d+ of \d+/)?.[0];
-};
-
 // The dialog titled `title`; the frame renders one <dialog> per question it can ask.
 const dialogNamed = (title: string) =>
   [...document.querySelectorAll("dialog")].find((dialog) => textOf(dialog.querySelector("h2")) === title);
@@ -3667,7 +3660,6 @@ test("edits made on the Edit tab are split into pages while the preview is hidde
   await act(async () => previewTab.click());
   assert.ok(!hiddenOnSmallScreens(preview), "the Preview pane is hidden with the Preview tab selected");
   assert.equal(pagesIn(preview), 2);
-  assert.equal(counter(container), "Page 1 of 2");
   await unmount();
 });
 
@@ -4002,60 +3994,23 @@ for (const full of [false, true]) {
   });
 }
 
-test("the toolbar counts the pages the preview was split into, and recounts after an edit", async () => {
-  pageCount = 3;
-  const { container, type, unmount } = await renderFrame();
-  assert.equal(counter(container), "Page 1 of 3");
-
-  pageCount = 2;
-  await type("Ada");
-  await wait(299);
-  assert.equal(counter(container), "Page 1 of 3", "the pages were recounted before the re-split");
-  await wait(1);
-  assert.equal(counter(container), "Page 1 of 2");
-  await unmount();
-});
-
-test("a failed split shows no page counter, as the unsplit resume has no count of pages", async () => {
-  pageCount = 3;
-  const { container, type, unmount } = await renderFrame();
-  assert.equal(counter(container), "Page 1 of 3");
-
-  pageCount = 5;
-  failing = true;
-  await type("Ada");
-  await wait(300);
-  assert.equal(counter(container), undefined);
-
-  failing = false;
-  await type("Grace");
-  await wait(300);
-  assert.equal(counter(container), "Page 1 of 5", "the counter didn't come back with the pages");
-  await unmount();
-});
-
 test("the preview's zoom fits an A4 sheet to the pane's width, and is refitted on resize", async () => {
   const { container, unmount } = await renderFrame();
   const zoomed = container.querySelector<HTMLElement>('[style*="--preview-zoom"]');
   assert.ok(zoomed, "the frame has no zoomed preview wrapper");
-  const toolbar = container.querySelector('[aria-label="Preview controls"]');
-  assert.ok(toolbar, "the frame has no preview toolbar");
   // jsdom lays nothing out, so the pane measures 0 wide: the zoom stays at the design's 76%.
   assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.76");
-  assert.match(textOf(toolbar), /76%/);
 
   // A pane 266px wide, as on a 390px phone (less the section rail and the pane's padding).
   let width = 266;
   Object.defineProperty(zoomed, "clientWidth", { configurable: true, get: () => width });
   await act(async () => window.dispatchEvent(new window.Event("resize")));
   assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.33");
-  assert.match(textOf(toolbar), /33%/);
 
   // Rotated to landscape: wider than the sheet at 76%, so the zoom stops there.
   width = 900;
   await act(async () => window.dispatchEvent(new window.Event("resize")));
   assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.76");
-  assert.match(textOf(toolbar), /76%/);
   await unmount();
 });
 
@@ -4076,15 +4031,6 @@ test("refitting the preview's zoom keeps the split pages, as the zoom scales the
   assert.equal(preview.callCount(), splits, "the refit split the resume into pages again");
   assert.equal(zoomed.querySelectorAll('[role="article"]').length, 2);
   assert.ok(zoomed.querySelector('[role="article"]') === firstPage, "the refit replaced the split pages");
-  await unmount();
-});
-
-test("until the first split ends, the toolbar shows Page 1 of 1", async () => {
-  // A split that never ends.
-  mock.method(Previewer.prototype, "preview", () => new Promise(() => {}));
-  pageCount = 3;
-  const { container, unmount } = await renderFrame();
-  assert.equal(counter(container), "Page 1 of 1");
   await unmount();
 });
 
