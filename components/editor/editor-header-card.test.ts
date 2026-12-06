@@ -291,7 +291,7 @@ test("apart from the label input and the warning, a link row has the markup it h
       [
         ["svg", "lucide lucide-grip-vertical size-4 shrink-0 text-subtle"],
         ["div", "min-w-0 flex-1"],
-        ["div", "-mr-1 flex shrink-0 items-center gap-0.5"],
+        ["div", "flex shrink-0 items-center gap-0.5"],
       ],
     );
     const content = clone.children[1];
