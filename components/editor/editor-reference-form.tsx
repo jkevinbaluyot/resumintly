@@ -1,4 +1,5 @@
 import { EntryTitleRow } from "@/components/editor/editor-entry-title-row";
+import { RemoveEntryButton } from "@/components/editor/editor-remove-entry-button";
 import { TextField } from "@/components/editor/editor-text-field";
 import { referenceName, type ReferenceEntryProps } from "@/lib/editor-fixture";
 
@@ -13,7 +14,6 @@ export function ReferenceEntryForm({ item, onFieldChange, onCollapse, onRemove, 
         moveUpDisabled={moveUpDisabled}
         moveDownDisabled={moveDownDisabled}
         onCollapse={onCollapse}
-        onRemove={onRemove}
       />
       {/* Autofill would offer the user's own name, email and phone: these are someone else's. */}
       <TextField label="Name" autoComplete="off" value={item.name} onChange={(value) => onFieldChange("name", value)} />
@@ -21,6 +21,7 @@ export function ReferenceEntryForm({ item, onFieldChange, onCollapse, onRemove, 
       <TextField label="Company" autoComplete="off" value={item.company} onChange={(value) => onFieldChange("company", value)} />
       <TextField label="Email" autoComplete="off" type="email" value={item.email} onChange={(value) => onFieldChange("email", value)} />
       <TextField label="Phone" autoComplete="off" type="tel" value={item.phone} onChange={(value) => onFieldChange("phone", value)} />
+      <RemoveEntryButton name={referenceName(item)} onRemove={onRemove} />
     </div>
   );
 }

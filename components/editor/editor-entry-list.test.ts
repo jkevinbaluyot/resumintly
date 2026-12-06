@@ -321,7 +321,7 @@ const titledForm = (id: string) =>
   createElement(
     "div",
     null,
-    createElement(EntryTitleRow, { heading: id, name: id, onMove: noop, onCollapse: noop, onRemove: noop }),
+    createElement(EntryTitleRow, { heading: id, name: id, onMove: noop, onCollapse: noop }),
     createElement("input", { "aria-label": `${id} field` }),
   );
 

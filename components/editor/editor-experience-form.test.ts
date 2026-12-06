@@ -295,20 +295,28 @@ test('"Add bullet" focuses the empty bullet the parent appends', async () => {
   await unmount();
 });
 
-test("the title row's up, down, collapse and remove buttons are named after the entry", async () => {
+test("the title row's up, down and collapse buttons and the bottom Remove button are named after the entry", async () => {
   const { container, unmount } = await renderForm();
   const row = container.querySelector("h3")?.parentElement;
   assert.ok(row, "the entry has no title row");
   const buttons = [...row.querySelectorAll("button")];
   assert.deepEqual(
     buttons.map((button) => button.getAttribute("aria-label")),
-    ["Move Northwind Labs up", "Move Northwind Labs down", "Collapse Northwind Labs", "Remove Northwind Labs"],
+    ["Move Northwind Labs up", "Move Northwind Labs down", "Collapse Northwind Labs"],
   );
-  const [, , collapse, remove] = buttons;
+  const [, , collapse] = buttons;
   assert.equal(collapse.getAttribute("aria-expanded"), "true");
   assert.ok(collapse.querySelector("svg.lucide-chevron-up"), "Collapse has no up chevron");
-  assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
   for (const button of buttons) assert.equal(button.type, "button");
+  const remove = [...container.querySelectorAll("button")].at(-1);
+  assert.ok(remove, "the form has no buttons");
+  assert.equal(remove.getAttribute("aria-label"), "Remove Northwind Labs");
+  assert.equal(textOf(remove), "Remove");
+  assert.equal(remove.type, "button");
+  assert.ok(remove.querySelector("svg.lucide-trash-2"), "Remove has no trash icon");
+  const addBullet = [...container.querySelectorAll("button")].find((button) => textOf(button) === "Add bullet");
+  assert.ok(addBullet, "no Add bullet button");
+  assert.ok(addBullet.compareDocumentPosition(remove) & window.Node.DOCUMENT_POSITION_FOLLOWING, "Remove isn't after the fields");
   await unmount();
 });
 

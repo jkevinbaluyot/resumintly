@@ -387,6 +387,17 @@ test("removing a category whose remove button had focus moves focus to \"Add cat
   await unmount();
 });
 
+test("a category's remove button is red and bordered, with a bold ×", async () => {
+  const { container, unmount } = await renderCard();
+  const remove = container.querySelector('button[aria-label="Remove category Languages"]');
+  assert.ok(remove instanceof window.HTMLButtonElement, "no button removes Languages");
+  for (const name of ["border", "border-danger", "text-danger-strong"]) {
+    assert.ok(remove.classList.contains(name), `the remove button lacks ${name}`);
+  }
+  assert.equal(remove.querySelector("svg")?.getAttribute("stroke-width"), "2.5");
+  await unmount();
+});
+
 test("removing a category leaves focus on a control that is still there", async () => {
   const { container, unmount } = await render(createElement(CardEditingCategories));
   const label = container.querySelector('input[aria-label="Category 1 label"]');

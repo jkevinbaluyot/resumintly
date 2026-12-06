@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { GripVertical, Plus, X } from "lucide-react";
 import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { EditorInput } from "@/components/editor/editor-input";
+import { removeIconButtonClass } from "@/components/editor/editor-list-row";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import { SkillChip } from "@/components/editor/editor-skill-chip";
 import type { MoveDirection, SkillsEditorProps, SortableItems, SortableRowBinding } from "@/lib/editor-fixture";
@@ -159,16 +160,16 @@ export function SkillCategoryBlock({
             value={category.label}
             onChange={(event) => onLabelChange(event.target.value)}
           />
-          {/* The × sits past the row's edge by its own padding, as in a list row. */}
-          <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+          {/* The bordered × lines up with the field edge, as in a list row. */}
+          <div className="flex shrink-0 items-center gap-0.5">
             <MoveButtons itemName={name} onMove={onMove} moveUpDisabled={moveUpDisabled} moveDownDisabled={moveDownDisabled} />
             <button
               type="button"
               aria-label={`Remove category ${name}`}
               onClick={onRemove}
-              className="inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"
+              className={removeIconButtonClass}
             >
-              <X aria-hidden="true" className="size-4" />
+              <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
             </button>
           </div>
         </div>

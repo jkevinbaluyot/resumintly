@@ -30,6 +30,10 @@ const dropLineEdge = { before: "-top-1", after: "-bottom-1" };
 // both 8px further in when the focus tint pads the row.
 const dropLineInset = { padded: "left-8 right-2", plain: "left-6 right-0" };
 
+/** The red, bordered × that removes a row, also used by the skill categories. */
+export const removeIconButtonClass =
+  "inline-flex size-6 items-center justify-center rounded-lg ml-2 border border-danger text-danger-strong hover:bg-danger/10";
+
 /** A row of an editor list, in a <ul>: drag handle, content, then the move and remove buttons. */
 export function ListRow({
   itemName,
@@ -51,8 +55,8 @@ export function ListRow({
     >
       <DragHandle itemName={itemName} handleProps={handleProps} setHandleNode={setHandleNode} />
       <div className="min-w-0 flex-1">{children}</div>
-      {/* The × sits past the row's edge by its own padding, so its icon lines up with the fields above. */}
-      <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+      {/* The bordered × lines up with the field edge above. */}
+      <div className="flex shrink-0 items-center gap-0.5">
         <MoveButtons
           itemName={itemName}
           onMove={(direction) => (direction === "up" ? onMoveUp() : onMoveDown())}
@@ -63,9 +67,9 @@ export function ListRow({
           type="button"
           aria-label={`Remove ${itemName}`}
           onClick={onRemove}
-          className="inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground"
+          className={removeIconButtonClass}
         >
-          <X aria-hidden="true" className="size-4" />
+          <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
         </button>
       </div>
       {dropIndicator && (
