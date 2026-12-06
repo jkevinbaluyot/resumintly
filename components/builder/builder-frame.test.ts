@@ -6095,6 +6095,28 @@ test("Custom opens the colour picker with a click when showPicker is missing or 
   await unmount();
 });
 
+test("Custom opens the colour picker just below the Custom swatch, not at the top of the Editor pane", async () => {
+  const { container, unmount } = await renderFrame();
+  const pane = container.querySelector('section[aria-label="Editor"]');
+  const picker = pane?.querySelector('input[type="color"][aria-label="Custom accent colour"]');
+  assert.ok(picker instanceof window.HTMLInputElement, "the Editor pane has no custom colour picker");
+  assert.ok(picker.classList.contains("sr-only"), "the picker isn't visually hidden");
+  assert.equal(picker.tabIndex, -1, "the picker is in the Tab order");
+  const box = picker.parentElement?.closest(".relative");
+  assert.ok(box && box !== pane, "the picker is positioned against the whole Editor pane");
+  const custom = accentSwatch(container, "Custom");
+  assert.ok(box.contains(custom), "the picker's positioned box doesn't hold the Style card");
+  // jsdom has no layout; a browser's measures the swatch against the picker's box.
+  for (const [key, value] of [["offsetLeft", 120], ["offsetTop", 40], ["offsetHeight", 32]] as const) {
+    Object.defineProperty(custom, key, { configurable: true, value });
+  }
+  let at: [string, string] | undefined;
+  Object.defineProperty(picker, "showPicker", { configurable: true, value: () => (at = [picker.style.left, picker.style.top]) });
+  await act(async () => custom.click());
+  assert.deepEqual(at, ["120px", "72px"], "the picker didn't open below the Custom swatch");
+  await unmount();
+});
+
 for (const [replacement, replace] of [
   ["importing a resume", async (container: HTMLElement) => {
     await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
