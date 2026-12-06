@@ -3803,6 +3803,16 @@ test("below the lg breakpoint, the header stacks brand and a short Saved pill ov
   await unmount();
 });
 
+test("below the lg breakpoint, the preview keeps 16px of padding at its sides, 24px from lg", async () => {
+  const { container, unmount } = await renderFrame();
+  const wrapper = tabbedPanes(container).preview.firstElementChild;
+  assert.ok(wrapper, "the Preview pane has no wrapper");
+  for (const name of ["px-6", "max-lg:px-4"]) {
+    assert.ok(wrapper.classList.contains(name), `the preview wrapper lacks ${name}`);
+  }
+  await unmount();
+});
+
 test("when the saved resume can't be restored, the header says a copy is kept, not that it is saved", async () => {
   localStorage.setItem(RESUME_STORAGE_KEY, "not json");
   const { container, unmount } = await renderFrame();

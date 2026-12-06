@@ -23,9 +23,16 @@ const noop = () => {};
 const renderToolbar = (data: PreviewToolbarData, events: Partial<PreviewToolbarEvents> = {}) =>
   render(createElement(BuilderPreviewToolbar, { ...data, onZoomIn: noop, onZoomOut: noop, ...events }));
 
+// The text left once the nodes hidden by `hiddenClass` (e.g. "max-lg:hidden" below lg) are dropped.
+const shownText = (root: Element, hiddenClass: string) => {
+  const copy = root.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(`[class~="${hiddenClass}"]`)) hidden.remove();
+  return textOf(copy);
+};
+
 test("the toolbar shows the read-only chip, then the page counter and the zoom", async () => {
   const { container, unmount } = await renderToolbar(previewToolbarFixture);
-  const text = textOf(container);
+  const text = shownText(container, "lg:hidden");
   let from = 0;
   for (const item of ["Read-only preview · A4", "Page 1 of 2", "76%"]) {
     const at = text.indexOf(item, from);
@@ -33,6 +40,15 @@ test("the toolbar shows the read-only chip, then the page counter and the zoom",
     from = at + item.length;
   }
   assert.ok(container.querySelector("svg.lucide-eye"), "the chip has no eye icon");
+  await unmount();
+});
+
+test("below lg, the toolbar shows the Preview · A4 chip and the page counter, without the zoom", async () => {
+  const { container, unmount } = await renderToolbar(previewToolbarFixture);
+  const text = shownText(container, "max-lg:hidden");
+  assert.ok(text.startsWith("Preview · A4"), `the chip doesn't read Preview · A4: ${text}`);
+  assert.ok(text.endsWith("Page 1 of 2"), `the zoom shows or the counter is missing: ${text}`);
+  assert.ok(container.querySelector("p svg.lucide-eye"), "the chip has no eye icon");
   await unmount();
 });
 
