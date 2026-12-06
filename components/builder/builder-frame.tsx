@@ -15,6 +15,7 @@ import { BuilderStartBlankDialog } from "@/components/builder/builder-start-blan
 import { BuilderTabs, builderPanelIds, type BuilderTab } from "@/components/builder/builder-tabs";
 import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
+import { useBuilderPreviewZoom } from "@/components/builder/use-builder-preview-zoom";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
 import { AccentColorEditorCard } from "@/components/editor/editor-accent-color-card";
 import {
@@ -112,6 +113,9 @@ export function BuilderFrame() {
   // The editor's last focused element, given focus back when the Edit tab is clicked.
   const editorFocusRef = useRef<HTMLElement | null>(null);
   useBuilderPrintTitle();
+  // The preview's padded box, which the zoomed sheet is fitted to.
+  const previewPaneRef = useRef<HTMLDivElement>(null);
+  const zoom = useBuilderPreviewZoom(previewPaneRef);
 
   function selectTab(next: BuilderTab, by: "click" | "key") {
     // A tap on the selected tab changes nothing, so focus stays on the tab.
@@ -458,13 +462,14 @@ export function BuilderFrame() {
             >
               {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
               <div
+                ref={previewPaneRef}
                 className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"
-                style={{ "--preview-zoom": toolbar.zoom / 100 } as CSSProperties}
+                style={{ "--preview-zoom": zoom / 100 } as CSSProperties}
               >
                 {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider
                     than the pane, so the zoom controls stay in view when the sheet overflows. */}
                 <div className="w-[calc(210mm*var(--preview-zoom))] max-w-full print:hidden">
-                  <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} onZoomIn={noop} onZoomOut={noop} />
+                  <BuilderPreviewToolbar {...toolbar} pageCount={pageCount} zoom={zoom} onZoomIn={noop} onZoomOut={noop} />
                 </div>
                 {/* The sheet is scaled by the toolbar's zoom, and prints at full size. */}
                 <div className="[zoom:var(--preview-zoom)] print:[zoom:1]">

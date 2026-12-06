@@ -50,7 +50,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-preview-zoom", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -3817,6 +3817,51 @@ test("a failed split shows no page counter, as the unsplit resume has no count o
   await type("Grace");
   await wait(300);
   assert.equal(counter(container), "Page 1 of 5", "the counter didn't come back with the pages");
+  await unmount();
+});
+
+test("the preview's zoom fits an A4 sheet to the pane's width, and is refitted on resize", async () => {
+  const { container, unmount } = await renderFrame();
+  const zoomed = container.querySelector<HTMLElement>('[style*="--preview-zoom"]');
+  assert.ok(zoomed, "the frame has no zoomed preview wrapper");
+  const toolbar = container.querySelector('[aria-label="Preview controls"]');
+  assert.ok(toolbar, "the frame has no preview toolbar");
+  // jsdom lays nothing out, so the pane measures 0 wide: the zoom stays at the design's 76%.
+  assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.76");
+  assert.match(textOf(toolbar), /76%/);
+
+  // A pane 266px wide, as on a 390px phone (less the section rail and the pane's padding).
+  let width = 266;
+  Object.defineProperty(zoomed, "clientWidth", { configurable: true, get: () => width });
+  await act(async () => window.dispatchEvent(new window.Event("resize")));
+  assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.33");
+  assert.match(textOf(toolbar), /33%/);
+
+  // Rotated to landscape: wider than the sheet at 76%, so the zoom stops there.
+  width = 900;
+  await act(async () => window.dispatchEvent(new window.Event("resize")));
+  assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.76");
+  assert.match(textOf(toolbar), /76%/);
+  await unmount();
+});
+
+test("refitting the preview's zoom keeps the split pages, as the zoom scales the sheet and not its content", async () => {
+  pageCount = 2;
+  const { container, unmount } = await renderFrame();
+  const zoomed = container.querySelector<HTMLElement>('[style*="--preview-zoom"]');
+  assert.ok(zoomed, "the frame has no zoomed preview wrapper");
+  const preview = (Previewer.prototype.preview as unknown as Mock<Previewer["preview"]>).mock;
+  const splits = preview.callCount();
+  const firstPage = zoomed.querySelector('[role="article"]');
+  assert.ok(firstPage, "the preview has no split page");
+
+  Object.defineProperty(zoomed, "clientWidth", { configurable: true, get: () => 266 });
+  await act(async () => window.dispatchEvent(new window.Event("resize")));
+  await wait(300);
+  assert.equal(zoomed.style.getPropertyValue("--preview-zoom"), "0.33");
+  assert.equal(preview.callCount(), splits, "the refit split the resume into pages again");
+  assert.equal(zoomed.querySelectorAll('[role="article"]').length, 2);
+  assert.ok(zoomed.querySelector('[role="article"]') === firstPage, "the refit replaced the split pages");
   await unmount();
 });
 

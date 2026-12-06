@@ -276,6 +276,15 @@ test("/builder header shows its items left to right with their icons", () => {
   assert.match(controlWith(header, 'aria-label="Delete resume"'), /lucide-trash-2\b/, "Delete has no trash icon");
 });
 
+test("/builder header notes next to Export PDF, below the lg breakpoint only, that it works best on desktop", () => {
+  const header = builderHeader();
+  const exportPdf = controlLabelled(header, "Export PDF");
+  const note = header.match(/<p\b[^>]*>Works best on desktop<\/p>/);
+  assert.ok(note, "the header has no Works best on desktop note");
+  assert.match(note[0], /\blg:hidden\b/, "the note shows on large screens");
+  assert.equal(header.indexOf(exportPdf), header.indexOf(note[0]) + note[0].length, "the note is not right before Export PDF");
+});
+
 test("/builder header and section rail are hidden in print", () => {
   assert.match(builderHeader(), /^<header\b[^>]*\bprint:hidden\b/);
   assert.match(sectionRail(), /^<nav\b[^>]*\bprint:hidden\b/);
