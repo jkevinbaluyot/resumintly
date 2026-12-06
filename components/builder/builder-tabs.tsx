@@ -44,28 +44,30 @@ export function BuilderTabs({ selected, onSelect }: BuilderTabsProps) {
       role="tablist"
       aria-label="Builder view"
       onKeyDown={handleKeyDown}
-      className="flex shrink-0 gap-1 border-b border-border bg-surface px-3 py-2 lg:hidden print:hidden"
+      className="shrink-0 border-b border-border bg-dot-grid px-3 py-2 lg:hidden print:hidden"
     >
-      {tabs.map(({ id, label, panelId }) => {
-        const active = id === selected;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={tabId(id)}
-            aria-selected={active}
-            aria-controls={panelId}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onSelect(id, "click")}
-            className={`flex-1 rounded-xl py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              active ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        );
-      })}
+      <div className="flex gap-1 rounded-2xl border border-border bg-background p-1">
+        {tabs.map(({ id, label, panelId }) => {
+          const active = id === selected;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={tabId(id)}
+              aria-selected={active}
+              aria-controls={panelId}
+              tabIndex={active ? 0 : -1}
+              onClick={() => onSelect(id, "click")}
+              className={`flex-1 rounded-xl py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                active ? "bg-accent-foreground font-semibold text-accent" : "text-muted hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
