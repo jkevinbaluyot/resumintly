@@ -18,8 +18,10 @@ export function BuilderPreviewToolbar({ page, pageCount, zoom, onZoomIn, onZoomO
     >
       <p className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 py-1 text-xs">
         <Eye aria-hidden="true" className="size-3.5" />
-        <span className="max-lg:hidden">Read-only preview</span>
-        <span className="lg:hidden">Preview</span> · A4
+        <span>
+          <span className="max-lg:hidden">Read-only preview</span>
+          <span className="lg:hidden">Preview</span> · A4
+        </span>
       </p>
       <div className="ml-auto flex items-center gap-1 whitespace-nowrap">
         {pageCount !== undefined && (

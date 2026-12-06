@@ -40,6 +40,11 @@ test("the toolbar shows the read-only chip, then the page counter and the zoom",
     from = at + item.length;
   }
   assert.ok(container.querySelector("svg.lucide-eye"), "the chip has no eye icon");
+  // The chip is a flex row: a label split over several children would get the gap between its words.
+  const chip = container.querySelector("p");
+  assert.ok(chip, "the toolbar has no chip");
+  const parts = [...chip.childNodes].filter((node) => node.nodeName.toLowerCase() !== "svg" && node.textContent?.trim());
+  assert.equal(parts.length, 1, "the chip's label is split over several flex items");
   await unmount();
 });
 

@@ -354,7 +354,9 @@ test("/builder header controls are named by their labels, Delete as Delete resum
   for (const label of ["Import JSON", "Export JSON", "Export PDF", "Start blank"]) {
     const control = controlLabelled(header, label);
     assert.match(control, /^<button\b[^>]*\btype="button"/, `${label} is not a button`);
-    assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
+    // Shortened below lg, the label is restated whole in aria-label; any other aria-label would override it.
+    const ariaLabel = control.match(/^<[^>]*\baria-label="([^"]*)"/)?.[1];
+    assert.ok(ariaLabel === undefined || ariaLabel === label, `${label} overrides its visible name with "${ariaLabel}"`);
   }
 });
 

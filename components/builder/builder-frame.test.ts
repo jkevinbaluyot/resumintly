@@ -3774,16 +3774,19 @@ test("below the lg breakpoint, the header stacks brand and a short Saved pill ov
     assert.ok(header.classList.contains(name), `the header lacks ${name}`);
   }
   // Short mobile labels hide the rest of the full label, so each control keeps its full name.
-  const shown = (element: Element) =>
-    [...element.childNodes]
-      .filter((node) => !(node instanceof window.HTMLElement && node.classList.contains("max-lg:hidden")))
-      .map((node) => node.textContent)
-      .join("")
-      .trim();
+  const shown = (element: Element) => {
+    const copy = element.cloneNode(true) as Element;
+    for (const hidden of copy.querySelectorAll('[class~="max-lg:hidden"]')) hidden.remove();
+    return textOf(copy);
+  };
+  // In a flex row each child is its own item, so a label split over several children gets the gap between its words.
+  const labelParts = (element: Element) =>
+    [...element.childNodes].filter((node) => node.nodeName.toLowerCase() !== "svg" && node.textContent?.trim()).length;
   const status = [...header.querySelectorAll("p")].find((p) => textOf(p) === "Saved to this browser");
   assert.ok(status, "no Saved to this browser status");
   assert.equal(shown(status), "Saved", "the status isn't shortened to Saved below lg");
   assert.ok(status.classList.contains("max-lg:rounded-full"), "the status isn't a pill below lg");
+  assert.equal(labelParts(status), 1, "the status's text is split over several flex items");
   const actions = [...header.querySelectorAll("button")].filter((b) => b.classList.contains("max-lg:row-start-2"));
   assert.deepEqual(
     actions.map((b) => [textOf(b), shown(b)]),
@@ -3795,8 +3798,14 @@ test("below the lg breakpoint, the header stacks brand and a short Saved pill ov
       ["More", "More"],
     ],
   );
+  assert.deepEqual(
+    actions.map((b) => b.getAttribute("aria-label")),
+    ["Delete resume", "Import JSON", "Export JSON", "Export PDF", null],
+    "a shortened label leaves its button without its full name",
+  );
   for (const action of actions) {
     assert.ok(action.classList.contains("max-lg:flex-col"), `${textOf(action)} doesn't put its icon over its label`);
+    assert.equal(labelParts(action), 1, `${textOf(action)}'s label is split over several flex items`);
   }
   assert.ok(header.querySelector('[role="separator"]')?.classList.contains("max-lg:hidden"), "the divider shows below lg");
   assert.ok(header.querySelector(".lg\\:sr-only"), "More's label is hidden below lg");
@@ -5250,7 +5259,7 @@ test("the Import JSON button's markup doesn't change with an import error, and n
   const props = { appName: "Resumintly", saveStatus: "saved", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };
   const importButton = (container: HTMLElement) => [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON")?.outerHTML;
   const expected =
-    '<button type="button" class="inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium max-lg:row-start-2 max-lg:h-auto max-lg:min-w-0 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:rounded-2xl max-lg:px-0 max-lg:py-2.5 border border-border bg-surface hover:border-subtle"><svg';
+    '<button type="button" aria-label="Import JSON" class="inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium max-lg:row-start-2 max-lg:h-auto max-lg:min-w-0 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:rounded-2xl max-lg:px-0 max-lg:py-2.5 border border-border bg-surface hover:border-subtle"><svg';
 
   const plain = await renderInRouter(createElement(BuilderHeader, props));
   assert.ok(importButton(plain.container)?.startsWith(expected), "the Import JSON button's markup changed");

@@ -60,7 +60,7 @@ export function BuilderHeader({
             className={`${status} flex items-center gap-1.5 text-accent max-lg:rounded-full max-lg:border max-lg:border-accent/40 max-lg:bg-accent/10 max-lg:px-3 max-lg:py-1`}
           >
             <Check aria-hidden="true" className="size-4" />
-            Saved<span className="max-lg:hidden"> to this browser</span>
+            <span>Saved<span className="max-lg:hidden"> to this browser</span></span>
           </p>
         ) : saveStatus === "saving" ? (
           <p className={`${status} text-muted`}>Saving…</p>
@@ -81,21 +81,30 @@ export function BuilderHeader({
           Delete
         </button>
         <div role="separator" aria-orientation="vertical" className="mx-1 h-7 w-px bg-border max-lg:hidden" />
-        <button ref={importButtonRef} type="button" onClick={onImportJson} className={outlined}>
+        <button
+          ref={importButtonRef}
+          type="button"
+          aria-label="Import JSON"
+          onClick={onImportJson}
+          className={outlined}
+        >
           <ArrowUpToLine aria-hidden="true" className="size-4 max-lg:size-5" />
-          Import<span className="max-lg:hidden"> JSON</span>
+          <span>Import<span className="max-lg:hidden"> JSON</span></span>
         </button>
-        <button type="button" onClick={onExportJson} className={outlined}>
+        <button type="button" aria-label="Export JSON" onClick={onExportJson} className={outlined}>
           <Download aria-hidden="true" className="size-4 max-lg:size-5" />
-          Export<span className="max-lg:hidden"> JSON</span>
+          <span>Export<span className="max-lg:hidden"> JSON</span></span>
         </button>
         <button
           type="button"
+          aria-label="Export PDF"
           onClick={onExportPdf}
           className={`${button} bg-accent text-accent-foreground hover:bg-accent-strong`}
         >
           <File aria-hidden="true" className="size-4 max-lg:size-5" />
-          <span className="max-lg:hidden">Export </span>PDF
+          <span>
+            <span className="max-lg:hidden">Export </span>PDF
+          </span>
         </button>
         <button
           type="button"
@@ -110,7 +119,7 @@ export function BuilderHeader({
         <ul
           id={moreMenuId}
           popover="auto"
-          className="fixed inset-auto top-12 right-8 m-0 max-lg:not-supports-[anchor-name:--a]:top-32 max-lg:not-supports-[anchor-name:--a]:right-4 mt-2 w-44 [position-anchor:--more-menu] supports-[anchor-name:--a]:top-[anchor(bottom)] supports-[anchor-name:--a]:right-[anchor(right)] rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
+          className="fixed inset-auto top-12 right-8 m-0 max-lg:not-supports-[anchor-name:--a]:top-36 max-lg:not-supports-[anchor-name:--a]:right-4 mt-2 w-44 [position-anchor:--more-menu] supports-[anchor-name:--a]:top-[anchor(bottom)] supports-[anchor-name:--a]:right-[anchor(right)] rounded-xl border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
         >
           <li>
             <button
