@@ -11,8 +11,11 @@ const dotClass =
   "size-7 rounded-full ring-1 ring-subtle/40 ring-offset-2 ring-offset-surface group-aria-pressed:ring-2 group-aria-pressed:ring-foreground";
 
 /** The Style · Accent colour card of the editor: the preset swatches, the Custom swatch and the hex field. */
-export function AccentColorEditorCard({ presets, selected, hexText, onSelectPreset, onCustom, onHexChange }: AccentColorEditorProps) {
+export function AccentColorEditorCard({ presets, selected, hexText, hexError, hexWarning, onSelectPreset, onCustom, onHexChange, onHexBlur }: AccentColorEditorProps) {
   const headingId = useId();
+  const hexErrorId = `${headingId}-hex-error`;
+  // While the text is invalid only its error shows; a warning is about the stored colour.
+  const hexMessage = hexError ?? hexWarning;
   const presetSelected = (hex: string) => hex.toLowerCase() === selected.toLowerCase();
   const customSelected = !presets.some((preset) => presetSelected(preset.hex));
   return (
@@ -50,9 +53,18 @@ export function AccentColorEditorCard({ presets, selected, hexText, onSelectPres
             maxLength={7}
             spellCheck={false}
             autoComplete="off"
+            aria-invalid={hexError ? true : undefined}
+            aria-describedby={hexMessage ? hexErrorId : undefined}
             onChange={(event) => onHexChange(event.target.value)}
+            onBlur={onHexBlur}
           />
         </div>
+        {hexMessage && (
+          // Announced as it appears: an error at once, a warning politely.
+          <p id={hexErrorId} role={hexError ? "alert" : "status"} className="w-full text-xs text-danger">
+            {hexMessage}
+          </p>
+        )}
       </div>
     </section>
   );

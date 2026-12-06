@@ -52,6 +52,16 @@ test("clicking a preset swatch calls onSelectPreset with its hex, and Custom cal
   await unmount();
 });
 
+test("leaving the hex field calls onHexBlur", async () => {
+  let blurs = 0;
+  const { container, unmount } = await renderCard(accentColorEditorFixtures.navy, { onHexBlur: () => blurs++ });
+  const field = hexField(container);
+  await act(async () => field.focus());
+  await act(async () => field.blur());
+  assert.equal(blurs, 1);
+  await unmount();
+});
+
 test("typing in the hex field calls onHexChange with the text", async () => {
   const calls: string[] = [];
   const { container, unmount } = await renderCard(accentColorEditorFixtures.navy, { onHexChange: (text) => calls.push(text) });
@@ -172,6 +182,51 @@ test("a half-typed hex shows in the field while the selected colour's swatch sta
   await unmount();
 });
 
+test("a hex error shows under the field row, which it describes, and marks the field invalid", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#12ab", hexError: "Enter a hex colour like #1A2B3C." });
+  const field = hexField(container);
+  const error = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(error instanceof window.HTMLParagraphElement, "the hex field isn't described by an error");
+  assert.equal(textOf(error), "Enter a hex colour like #1A2B3C.");
+  assert.equal(error.getAttribute("role"), "alert", "the error isn't announced");
+  assert.ok(error.classList.contains("text-danger"), "the error isn't in the danger colour");
+  assert.equal(field.getAttribute("aria-invalid"), "true");
+  assert.ok(error.parentElement === field.parentElement?.parentElement, "the error isn't in the card's row under the field");
+  await unmount();
+});
+
+test("with no hex error, the field is not invalid, not described and has no error text", async () => {
+  const { container, unmount } = await renderCard();
+  const field = hexField(container);
+  assert.equal(field.getAttribute("aria-invalid"), null);
+  assert.equal(field.getAttribute("aria-describedby"), null);
+  assert.equal(container.querySelector(".text-danger"), null);
+  await unmount();
+});
+
+test("a hex warning shows under the field row, which it describes, without marking the field invalid", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#FFFF00", selected: "#FFFF00", hexWarning: "Hard to read on white." });
+  const field = hexField(container);
+  const warning = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(warning instanceof window.HTMLParagraphElement, "the hex field isn't described by a warning");
+  assert.equal(textOf(warning), "Hard to read on white.");
+  assert.equal(warning.getAttribute("role"), "status", "the warning isn't announced politely");
+  assert.ok(warning.classList.contains("text-danger"), "the warning isn't in the danger colour");
+  assert.equal(field.getAttribute("aria-invalid"), null, "a warning marked the field invalid");
+  assert.ok(warning.parentElement === field.parentElement?.parentElement, "the warning isn't in the card's row under the field");
+  await unmount();
+});
+
+test("with both a hex error and a warning, only the error shows", async () => {
+  const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, hexText: "#12ab", hexError: "Bad hex.", hexWarning: "Hard to read on white." });
+  const field = hexField(container);
+  const message = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+  assert.ok(message, "the hex field isn't described by a message");
+  assert.equal(textOf(message), "Bad hex.");
+  assert.equal(container.querySelectorAll(".text-danger").length, 1);
+  await unmount();
+});
+
 test("the hex field takes at most 7 characters, with no spellcheck or autocomplete", async () => {
   const { container, unmount } = await renderCard();
   const field = hexField(container);
@@ -189,4 +244,27 @@ test("the swatches and the hex field wrap in a narrow pane", async () => {
   assert.ok(row.classList.contains("flex-wrap"), "the swatch row does not wrap");
   assert.ok(row.parentElement?.classList.contains("flex-wrap"), "the card does not wrap the hex field under the swatches");
   await unmount();
+});
+
+// The card's outerHTML without its hex message and the attributes pointing to it, with the useId id (new on each render) blanked.
+const markupWithoutMessage = (container: HTMLElement) => {
+  const section = container.querySelector("section");
+  assert.ok(section, "the card is not a section");
+  const field = hexField(container);
+  document.getElementById(field.getAttribute("aria-describedby") ?? "")?.remove();
+  field.removeAttribute("aria-describedby");
+  field.removeAttribute("aria-invalid");
+  return section.outerHTML.replaceAll(section.getAttribute("aria-labelledby") ?? "", "ID");
+};
+
+test("a hex error or warning adds only its text: the swatches and hex field keep their markup", async () => {
+  const plain = await renderCard();
+  const expected = markupWithoutMessage(plain.container);
+  await plain.unmount();
+  for (const message of [{ hexError: "Bad hex." }, { hexWarning: "Hard to read on white." }]) {
+    const { container, unmount } = await renderCard({ ...accentColorEditorFixtures.navy, ...message });
+    assert.equal(container.querySelectorAll("p").length, 2, `${Object.keys(message)[0]} adds no message`);
+    assert.equal(markupWithoutMessage(container), expected, `${Object.keys(message)[0]} changed more than its message`);
+    await unmount();
+  }
 });

@@ -26,6 +26,8 @@ Route-file placement, metadata, fonts, links and images are covered in `nextjs.m
 - Call hooks only at the top level of a component or custom hook, never in conditions, loops or after an early return.
 - List every value an effect reads in its dependency array. Do not silence `react-hooks/exhaustive-deps`.
 - Do not use effects to derive state from props or other state; compute it during render.
+- Key a builder editor that keeps local draft state on the store's `replacements` (as `builder-frame.tsx` does for Education, Experience and References), so an import, undone import or start blank resets the draft.
+  Why: otherwise a stale draft and its error stay on screen over the newly loaded resume.
 
 ## Accessibility
 

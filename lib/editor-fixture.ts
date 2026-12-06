@@ -427,6 +427,8 @@ export type AccentColorEditorEvents = {
   onSelectPreset: (hex: string) => void;
   onCustom: () => void;
   onHexChange: (text: string) => void;
+  /** Called when the hex field loses focus. */
+  onHexBlur?: () => void;
 };
 
 /**
@@ -437,6 +439,10 @@ export type AccentColorEditorData = {
   presets: readonly AccentPreset[];
   selected: string;
   hexText: string;
+  /** An error to show under the hex field, when its text can't be used as the colour. */
+  hexError?: string;
+  /** A warning to show under the hex field when there's no error, e.g. a colour hard to read on white. */
+  hexWarning?: string;
 };
 
 export type AccentColorEditorProps = AccentColorEditorEvents & AccentColorEditorData;
