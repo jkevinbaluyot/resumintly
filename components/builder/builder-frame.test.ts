@@ -5884,3 +5884,15 @@ test("a stored lowercase preset hex shows that preset's swatch as selected, and 
   assert.ok(resume() === before, "re-choosing Forest rewrote the stored colour");
   await unmount();
 });
+
+test("choosing a preset after a custom accent replaces the custom accent", async () => {
+  const { container, resume, setSettings, unmount } = await renderFrame();
+  await setSettings({ accentColor: "#0E7490" });
+  await settle();
+  assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "true", "Custom isn't selected for a non-preset colour");
+  await act(async () => accentSwatch(container, "Slate").click());
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#475569");
+  assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "false", "Custom is still selected");
+  await unmount();
+});
