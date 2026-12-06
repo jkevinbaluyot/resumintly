@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   output: "export",
   experimental: {
     agentFeedback: true,
+    agentUpgrade: "security",
   },
   turbopack: {
     // Paged.js's source build pulls in es5-ext, whose "es5-ext/string/#/contains" imports
