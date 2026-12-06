@@ -188,7 +188,7 @@ function createPaginator(
       releaseTallBlocks(content, pages);
       previewer = createPreviewer();
       const flow = await previewer.preview(content, [{ [window.location.href]: pageCss }], pages);
-      // Named like the toolbar's counter, so each page can be found and told apart.
+      // Named 'Page n of N', so each page can be found and told apart.
       flow.pages.forEach((page, index) => {
         page.element.setAttribute("role", "article");
         page.element.setAttribute("aria-label", `Page ${index + 1} of ${flow.pages.length}`);

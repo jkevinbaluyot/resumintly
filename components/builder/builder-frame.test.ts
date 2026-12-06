@@ -74,13 +74,11 @@ const StorageNotice = modules["storage-notice"].StorageNotice as FunctionCompone
 
 // How many pages Paged.js splits the resume into; jsdom can't lay out pages, so it is faked.
 let pageCount = 1;
-let failing = false;
 
 beforeEach(() => {
   pageCount = 1;
-  failing = false;
   mock.timers.enable({ apis: ["setTimeout"] });
-  // Each split draws `pageCount` empty pages into its own pages area, or fails with `failing`.
+  // Each split draws `pageCount` empty pages into its own pages area.
   mock.method(Previewer.prototype, "preview", async function (this: Previewer, _content: Element, _sheets: unknown, renderTo: Element) {
     const area = document.createElement("div");
     const chunker: Chunker = {
@@ -97,7 +95,6 @@ beforeEach(() => {
       chunker.pages.push({ element, removeListeners: () => {} });
     }
     renderTo.append(area);
-    if (failing) throw new Error("layout failed");
     return chunker;
   });
 });
