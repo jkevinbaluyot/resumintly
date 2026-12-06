@@ -9,6 +9,7 @@ import { ACCENT_PRESETS } from "../../lib/accent-presets.ts";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
+  accentColorEditorFixtures,
   educationRows,
   experienceEditorFixture,
   experienceEntryFixtures,
@@ -5761,6 +5762,9 @@ test("when a second file is chosen while the first is read, Replace imports the 
   await unmount();
 });
 
+// Every swatch the Style card shows, presets then Custom.
+const accentSwatchNames = [...ACCENT_PRESETS.map((preset) => preset.name), "Custom"];
+
 // The Style card's accent swatch with this name.
 function accentSwatch(container: HTMLElement, name: string) {
   const buttons = container.querySelectorAll<HTMLButtonElement>('section[aria-label="Editor"] button[aria-pressed]');
@@ -5780,7 +5784,7 @@ test("choosing the Navy swatch turns the preview's name, headings and rules navy
   await settle();
 
   assert.equal(resume()?.settings.accentColor, "#1F3A5F", "Navy didn't reach the store");
-  for (const name of ["Black", "Navy", "Burgundy", "Forest", "Slate", "Custom"]) {
+  for (const name of accentSwatchNames) {
     assert.equal(swatch(name).getAttribute("aria-pressed"), String(name === "Navy"), `${name}'s pressed state is wrong`);
   }
   const { preview, sheets } = previewSheets(container);
@@ -5812,7 +5816,7 @@ test("after a reload, the accent swatch chosen before it is still selected", asy
   const { container, resume, unmount } = await renderFrame();
   await settle();
   assert.equal(resume()?.settings.accentColor, "#1E5631", "the saved accent wasn't restored");
-  for (const name of ["Black", "Navy", "Burgundy", "Forest", "Slate", "Custom"]) {
+  for (const name of accentSwatchNames) {
     assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), String(name === "Forest"), `${name}'s pressed state is wrong after a reload`);
   }
   await unmount();
@@ -5820,8 +5824,7 @@ test("after a reload, the accent swatch chosen before it is still selected", asy
 
 test("each accent preset swatch takes keyboard focus and chooses its colour when activated", async () => {
   const { container, resume, unmount } = await renderFrame();
-  const presets = { Black: "#000000", Navy: "#1F3A5F", Burgundy: "#800020", Forest: "#1E5631", Slate: "#475569" };
-  for (const [name, hex] of Object.entries(presets)) {
+  for (const { name, hex } of ACCENT_PRESETS) {
     const swatch = accentSwatch(container, name);
     assert.equal(swatch.type, "button", `${name} isn't a native button`);
     assert.equal(swatch.disabled, false, `${name} is disabled`);
@@ -5837,7 +5840,7 @@ test("each accent preset swatch takes keyboard focus and chooses its colour when
   await unmount();
 });
 
-test("the Editor pane's accent colour card has the same markup as the accent colour card drawn alone with the stored accent", async () => {
+test("the Editor pane's accent colour card has the same markup as the card drawn from its Navy dummy data", async () => {
   const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
     presets: typeof ACCENT_PRESETS;
     selected: string;
@@ -5848,14 +5851,11 @@ test("the Editor pane's accent colour card has the same markup as the accent col
   }>;
   // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
   const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
-  const { container, unmount, resume } = await renderFrame();
+  // The example resume is navy, as the dummy data the card was built against before it was wired.
+  const { container, unmount } = await renderFrame();
   const wired = editorCard(container, "Style · Accent colour");
-  const accent = resume()?.settings.accentColor;
-  assert.equal(accent, "#1F3A5F", "the example resume isn't navy");
   const noop = () => {};
-  const alone = await render(
-    createElement(AccentColorEditorCard, { presets: ACCENT_PRESETS, selected: accent, hexText: accent, onSelectPreset: noop, onCustom: noop, onHexChange: noop }),
-  );
+  const alone = await render(createElement(AccentColorEditorCard, { ...accentColorEditorFixtures.navy, onSelectPreset: noop, onCustom: noop, onHexChange: noop }));
   assert.equal(withoutIds(wired.outerHTML), withoutIds(aloneCard(alone.container)));
   await alone.unmount();
   await unmount();
