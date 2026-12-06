@@ -201,10 +201,10 @@ test("/builder rail lists the sections in order with Style last", () => {
   }
 });
 
-test("/builder rail marks the fixture's active section (Experience) as current", () => {
+test("/builder rail marks Header, the section the builder opens on, as current", () => {
   const current = [...sectionRail().matchAll(/<button\b[^>]*aria-current="true"[^>]*>[\s\S]*?<\/button>/g)];
   assert.equal(current.length, 1, "exactly one rail item should be aria-current");
-  assert.equal(textOf(current[0][0]), "Experience");
+  assert.equal(textOf(current[0][0]), "Header");
 });
 
 test("/builder renders an editor pane and a preview pane that scroll on their own", () => {

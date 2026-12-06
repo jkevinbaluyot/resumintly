@@ -22,29 +22,20 @@ export type SaveStatus = "pending" | "saved" | "saving" | "unsaved" | "recovered
 /** The data the builder frame shows. */
 export type BuilderFrameData = {
   appName: string;
-  activeSection: SectionId;
 };
 
-/** The actions the builder frame reports. None carries a payload except the section picked. */
+/** The actions the builder frame's header reports. None carries a payload. */
 export type BuilderFrameEvents = {
   onDelete: () => void;
   onImportJson: () => void;
   onExportJson: () => void;
   onExportPdf: () => void;
   onStartBlank: () => void;
-  onSelectSection: (section: SectionId) => void;
 };
 
 /** Dummy data for the builder frame until it is wired to the resume store. As in the design. */
 export const builderFrameFixture: BuilderFrameData = {
   appName: "Resumintly",
-  activeSection: "experience",
-};
-
-/** The first section is selected, as when the builder opens. */
-export const builderFrameHeaderSectionFixture: BuilderFrameData = {
-  ...builderFrameFixture,
-  activeSection: "header",
 };
 
 /**

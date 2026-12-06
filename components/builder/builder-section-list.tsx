@@ -48,7 +48,7 @@ export function BuilderSectionList() {
         listClassName="flex flex-col gap-6"
         onMove={moveSection}
         renderItem={(id, index, { setNode, style, handleProps, setHandleNode }) => (
-          <li ref={setNode} style={style}>
+          <li ref={setNode} style={style} data-section={id}>
             {/* Only the title row's grip: the lists inside the card keep their own handles. */}
             <SectionTitleRowSortable
               value={{ handleProps, setHandleNode, moveUpDisabled: index === 0, moveDownDisabled: index === sectionOrder.length - 1 }}

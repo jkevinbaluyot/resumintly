@@ -26,7 +26,7 @@ import {
   useStorageStatus,
 } from "@/components/resume-store-provider";
 import { useResumeFilePicker } from "@/components/use-resume-file-picker";
-import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
+import { SECTION_IDS, builderFrameFixture, previewToolbarFixture, type SectionId } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
 import { noop } from "@/lib/noop";
@@ -111,6 +111,8 @@ export function BuilderFrame() {
   const [tab, setTab] = useState<BuilderTab>("edit");
   // The editor's last focused element, given focus back when the Edit tab is clicked.
   const editorFocusRef = useRef<HTMLElement | null>(null);
+  // The section whose editor card last held focus, marked in the rail. The builder opens on Header.
+  const [activeSection, setActiveSection] = useState<SectionId>("header");
   useBuilderPrintTitle();
   // The preview's padded box, which the zoomed sheet is fitted to.
   const previewPaneRef = useRef<HTMLDivElement>(null);
@@ -128,6 +130,30 @@ export function BuilderFrame() {
     // scrolled out of view, and the editor keeps the scroll position it had.
     flushSync(() => setTab(next));
     if (editorFocusRef.current?.isConnected) editorFocusRef.current.focus({ preventScroll: true });
+  }
+
+  /** Shows the section's editor card from the rail: the Edit tab, the card scrolled into view, focus on its first field. */
+  function jumpToSection(section: SectionId) {
+    // The pane must be visible before the card can scroll into view or take focus.
+    flushSync(() => setTab("edit"));
+    // Looked up at click time: cards remount and move, and the section list renders nothing until hydrated.
+    const wrapper = frameRef.current?.querySelector(`[data-section="${section}"]`);
+    // The wrapper may be a `contents` box with no layout of its own, so scroll its card.
+    const card = wrapper?.querySelector("section");
+    // No card yet (before hydration): leave the rail on the section the editor really shows.
+    if (!card) return;
+    setActiveSection(section);
+    card.scrollIntoView({ block: "start" });
+    // Its content, after the title row: the controls in tab order (so a roving radio group's checked radio),
+    // never a drag handle (the card's or a row's), which Space would pick up.
+    const body = card.lastElementChild ?? card;
+    const controls = [...body.querySelectorAll<HTMLElement>("input, textarea, select, button")].filter(
+      (control) => control.tabIndex >= 0 && !control.matches(':disabled, [aria-roledescription="sortable"]'),
+    );
+    // The first field or collapsed entry, in document order, so focus stays near the card's top instead of
+    // jumping into a later open entry below the fold; else the card's first control.
+    const control = controls.find((candidate) => candidate.matches('input, textarea, select, [aria-expanded="false"]')) ?? controls[0];
+    control?.focus({ preventScroll: true });
   }
 
   /** Replaces the resume for an import or its Undo. Returns whether it was saved. */
@@ -428,7 +454,7 @@ export function BuilderFrame() {
         onStartBlank={() => setStartBlankOpen(true)}
       />
       <div className="flex min-h-0 flex-1 print:block">
-        <SectionRail activeSection={data.activeSection} onSelectSection={noop} />
+        <SectionRail activeSection={activeSection} onSelectSection={jumpToSection} />
         <main className="flex min-h-0 min-w-0 flex-1 max-lg:flex-col print:block">
           <BuilderTabs selected={tab} onSelect={selectTab} />
           {/* The inactive pane is positioned against this box, under the tabs, so both panes are the same height. */}
@@ -440,18 +466,29 @@ export function BuilderFrame() {
               aria-label="Editor"
               onFocus={(event) => {
                 editorFocusRef.current = event.target;
+                // Every card is tagged with its section.
+                const tagged = event.target.closest<HTMLElement>("[data-section]")?.dataset.section;
+                const section = SECTION_IDS.find((id) => id === tagged);
+                if (section) setActiveSection(section);
               }}
-              className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
+              className={`relative flex w-150 shrink-0 flex-col gap-6 overflow-y-auto scroll-pt-6 border-r border-border bg-dot-grid p-6 max-lg:min-h-0 max-lg:w-auto max-lg:flex-1 max-lg:border-r-0 print:hidden ${
                 tab === "edit" ? "" : inactivePane
               }`}
             >
               <h1 className="sr-only">Resume editor</h1>
-              <BuilderHeaderEditor />
+              {/* `contents` wrappers tag a card with its section for the rail without adding a box to the layout. */}
+              <div data-section="header" className="contents">
+                <BuilderHeaderEditor />
+              </div>
               <BuilderSectionList />
-              {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
-              <BuilderReferencesEditor key={`references-${replacements}`} />
-              {/* Remounted with the resume too, so an invalid hex draft and its error don't outlive it. */}
-              <BuilderAccentColorEditor key={`accent-${replacements}`} />
+              <div data-section="references" className="contents">
+                {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
+                <BuilderReferencesEditor key={`references-${replacements}`} />
+              </div>
+              <div data-section="style" className="contents">
+                {/* Remounted with the resume too, so an invalid hex draft and its error don't outlive it. */}
+                <BuilderAccentColorEditor key={`accent-${replacements}`} />
+              </div>
             </section>
             <section
               id={builderPanelIds.preview}

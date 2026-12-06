@@ -3413,6 +3413,48 @@ test("the Editor pane opens with a heading only screen readers get", async () =>
   await unmount();
 });
 
+// The labels of the section rail's items marked as the current section.
+const railCurrent = (container: HTMLElement) => {
+  const rail = container.querySelector('nav[aria-label="Sections"]');
+  assert.ok(rail, "the frame has no section rail");
+  return [...rail.querySelectorAll('button[aria-current="true"]')].map((button) => textOf(button));
+};
+
+// Focuses the first field or button in the Editor pane's card titled `title`, as tabbing into it would.
+const focusInCard = async (container: HTMLElement, title: string) => {
+  const control = editorCard(container, title).querySelector<HTMLElement>("input, textarea, button");
+  assert.ok(control, `the ${title} card has no field or button`);
+  await act(async () => control.focus());
+};
+
+test("the section rail marks Header as the current section when the builder opens", async () => {
+  const { container, unmount } = await renderFrame();
+  assert.deepEqual(railCurrent(container), ["Header"]);
+  await unmount();
+});
+
+test("focusing a field in an editor card marks that card's section, and only it, as current in the rail", async () => {
+  const { container, unmount } = await renderFrame();
+  await focusInCard(container, "Experience");
+  assert.deepEqual(railCurrent(container), ["Experience"], "focus in the Experience card didn't mark Experience");
+  await focusInCard(container, "References");
+  assert.deepEqual(railCurrent(container), ["References"], "focus in the References card didn't mark References");
+  await focusInCard(container, "Style · Accent colour");
+  assert.deepEqual(railCurrent(container), ["Style"], "focus in the Style card didn't mark Style");
+  await unmount();
+});
+
+test("the rail follows focus into a section card after the sections are reordered", async () => {
+  const { container, setSettings, unmount } = await renderFrame();
+  await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });
+  await settle();
+  await focusInCard(container, "Skills");
+  assert.deepEqual(railCurrent(container), ["Skills"], "focus in the moved Skills card didn't mark Skills");
+  await focusInCard(container, "Summary");
+  assert.deepEqual(railCurrent(container), ["Summary"], "focus in the moved Summary card didn't mark Summary");
+  await unmount();
+});
+
 // The Editor and Preview panes, and the Edit and Preview tabs that switch between them below the lg breakpoint.
 const tabbedPanes = (container: HTMLElement) => {
   const editor = container.querySelector<HTMLElement>('section[aria-label="Editor"]');
@@ -3426,6 +3468,101 @@ const tabbedPanes = (container: HTMLElement) => {
 
 // Whether `pane` is hidden below the lg breakpoint, as the inactive tab's pane is.
 const hiddenOnSmallScreens = (pane: HTMLElement) => pane.classList.contains("max-lg:invisible");
+
+// Clicks the section rail's item labelled `label`, with scrollIntoView() mocked, as jsdom has none.
+// Returns the elements it was called on.
+const clickRail = async (container: HTMLElement, label: string) => {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('nav[aria-label="Sections"] button')].find(
+    (candidate) => textOf(candidate) === label,
+  );
+  assert.ok(button, `the section rail has no ${label} item`);
+  const scrollIntoView = mock.fn(function (this: Element) {});
+  window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  try {
+    await act(async () => button.click());
+  } finally {
+    delete (window.HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  }
+  return scrollIntoView.mock.calls.map((call) => call.this);
+};
+
+// Checks that a rail click on `label` scrolled the card titled `title` into view, focused inside it and marked it current.
+const assertJumpedTo = (container: HTMLElement, scrolled: unknown[], label: string, title: string) => {
+  const card = editorCard(container, title);
+  assert.equal(scrolled.length, 1, `clicking ${label} scrolled ${scrolled.length} times`);
+  assert.ok(scrolled[0] === card, `clicking ${label} didn't scroll the ${title} card into view`);
+  assert.ok(card.contains(document.activeElement), `clicking ${label} didn't move focus into the ${title} card`);
+  // Focus goes to the card's content, never a drag handle, which Space would pick up.
+  const titleRow = card.querySelector("h2")?.parentElement;
+  assert.ok(!titleRow?.contains(document.activeElement), `clicking ${label} focused the ${title} card's title row`);
+  const focusedName = document.activeElement?.getAttribute("aria-label") ?? "";
+  assert.ok(!focusedName.startsWith("Drag "), `clicking ${label} focused the drag handle "${focusedName}"`);
+  assert.deepEqual(railCurrent(container), [label], `clicking ${label} didn't mark it current`);
+};
+
+test("clicking a section in the rail scrolls its card into view, focuses it and marks it current", async () => {
+  const { container, unmount } = await renderFrame();
+  assertJumpedTo(container, await clickRail(container, "Experience"), "Experience", "Experience");
+  // With every entry collapsed the card has no field, so focus goes to the first entry's Expand button.
+  const focusedName = document.activeElement?.getAttribute("aria-label");
+  assert.equal(focusedName, "Expand Northwind Labs · Senior Frontend Engineer", "clicking Experience focused the wrong control");
+  assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
+  assertJumpedTo(container, await clickRail(container, "Style"), "Style", "Style · Accent colour");
+  assertJumpedTo(container, await clickRail(container, "Header"), "Header", "Header");
+  // A card scrolled to the top keeps the pane's padding above its title.
+  assert.ok(tabbedPanes(container).editor.classList.contains("scroll-pt-6"), "the Editor pane has no scroll padding");
+  await unmount();
+});
+
+test("clicking Experience in the rail with a later entry open focuses the first entry, not the open one's field", async () => {
+  const { container, unmount } = await renderFrame();
+  const expanders = [...editorCard(container, "Experience").querySelectorAll<HTMLButtonElement>('button[aria-label^="Expand "]')];
+  assert.ok(expanders.length > 1, "the Experience card needs two entries or more");
+  const last = expanders.at(-1);
+  assert.ok(last);
+  await act(async () => last.click());
+  await settle();
+
+  assertJumpedTo(container, await clickRail(container, "Experience"), "Experience", "Experience");
+  const focusedName = document.activeElement?.getAttribute("aria-label");
+  assert.equal(focusedName, "Expand Northwind Labs · Senior Frontend Engineer", "the rail didn't focus the first entry");
+  await unmount();
+});
+
+test("clicking References in the rail in on-request mode focuses the checked mode radio", async () => {
+  const { container, unmount } = await renderFrame();
+  const onRequest = [...editorCard(container, "References").querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  await act(async () => onRequest.click());
+  await settle();
+
+  assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
+  assert.ok(document.activeElement === onRequest, "the rail didn't focus the checked radio");
+  await unmount();
+});
+
+test("the rail jumps to a section card after the sections are reordered", async () => {
+  const { container, setSettings, unmount } = await renderFrame();
+  await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });
+  await settle();
+  assertJumpedTo(container, await clickRail(container, "Summary"), "Summary", "Summary");
+  await unmount();
+});
+
+test("below the lg breakpoint, clicking a section in the rail with Preview selected switches to Edit and jumps to it", async () => {
+  const { container, unmount } = await renderFrame();
+  const { editor, editTab, previewTab } = tabbedPanes(container);
+  await act(async () => previewTab.click());
+  assert.ok(hiddenOnSmallScreens(editor), "the Editor pane shows with the Preview tab selected");
+
+  const scrolled = await clickRail(container, "Skills");
+  assert.equal(editTab.getAttribute("aria-selected"), "true", "the rail click didn't select the Edit tab");
+  assert.ok(!hiddenOnSmallScreens(editor), "the Editor pane is hidden after the rail click");
+  assertJumpedTo(container, scrolled, "Skills", "Skills");
+  await unmount();
+});
 
 test("below the lg breakpoint, Edit and Preview tabs show in place of the split panes, Edit first", async () => {
   const { container, unmount } = await renderFrame();
