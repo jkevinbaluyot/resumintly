@@ -25,5 +25,7 @@ The preset swatches in the "Style · Accent colour" card now set `settings.accen
 ## Watch out for
 
 - `contrastRatio` expects a valid `#rrggbb`. Short hex (`#abc`) or junk gives `NaN`, so validate typed hex before calling it.
+- Choosing the swatch that is already stored (in any letter case) does nothing, because any store update re-splits the whole Paged.js preview and schedules an autosave.
+- A non-preset accent (for example from an imported file) shows Custom as selected, but Custom and the hex field do nothing yet. Choosing a preset replaces that colour for good, with no way back short of importing the file again.
 - The wrapper passes the stored colour as `hexText`. The custom-colour ticket needs a draft state for the field, so a half-typed value doesn't overwrite or get overwritten by the stored one.
 - jsdom doesn't turn Enter or Space into a click, so the keyboard test checks that swatches are focusable native buttons and activates them with `click()`.
