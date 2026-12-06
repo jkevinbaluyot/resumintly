@@ -450,7 +450,8 @@ export function BuilderFrame() {
               <BuilderSectionList />
               {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
               <BuilderReferencesEditor key={`references-${replacements}`} />
-              <BuilderAccentColorEditor />
+              {/* Remounted with the resume too, so an invalid hex draft and its error don't outlive it. */}
+              <BuilderAccentColorEditor key={`accent-${replacements}`} />
             </section>
             <section
               id={builderPanelIds.preview}

@@ -5908,6 +5908,40 @@ test("Custom opens the colour picker, and a colour chosen there updates the prev
   await unmount();
 });
 
+for (const [replacement, replace] of [
+  ["importing a resume", async (container: HTMLElement) => {
+    await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
+    await clickReplaceImport();
+  }],
+  ["starting blank", async (container: HTMLElement) => {
+    await clickStartBlank(container);
+    const confirm = [...(dialogNamed("Start a blank resume?")?.querySelectorAll("button") ?? [])].find((b) => textOf(b) === "Start blank");
+    assert.ok(confirm, "the start blank dialog has no Start blank button");
+    await act(async () => confirm.click());
+    await settle();
+  }],
+] as const) {
+  test(`${replacement} clears an invalid accent hex draft and its error`, async () => {
+    const { container, resume, unmount } = await renderFrame();
+    const hexField = () => {
+      const input = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+      assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+      return input;
+    };
+    await typeInto(hexField(), "#12ab");
+    await act(async () => {
+      hexField().focus();
+      hexField().blur();
+    });
+    assert.equal(hexField().getAttribute("aria-invalid"), "true", "the draft shows no error");
+
+    await replace(container);
+    assert.equal(hexField().value, resume()?.settings.accentColor, "the draft outlived the resume");
+    assert.equal(hexField().getAttribute("aria-invalid"), null, "the error outlived the resume");
+    await unmount();
+  });
+}
+
 test("the Editor pane's accent colour card has the same markup as the card drawn from its Navy dummy data", async () => {
   const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
     presets: typeof ACCENT_PRESETS;
