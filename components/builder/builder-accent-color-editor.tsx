@@ -50,9 +50,13 @@ export function BuilderAccentColorEditor() {
         onCustom={() => {
           const input = picker.current;
           if (!input) return;
-          // Browsers without showPicker open the picker on a click.
-          if (typeof input.showPicker === "function") input.showPicker();
-          else input.click();
+          // Browsers without showPicker, or that refuse it (e.g. in a cross-origin frame), open the picker on a click.
+          try {
+            if (typeof input.showPicker === "function") return input.showPicker();
+          } catch {
+            // Refused: fall back to the click below.
+          }
+          input.click();
         }}
         onHexChange={chooseHex}
       />

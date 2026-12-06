@@ -5908,6 +5908,26 @@ test("Custom opens the colour picker, and a colour chosen there updates the prev
   await unmount();
 });
 
+test("Custom opens the colour picker with a click when showPicker is missing or refused", async () => {
+  const { container, unmount } = await renderFrame();
+  const picker = container.querySelector('section[aria-label="Editor"] input[type="color"][aria-label="Custom accent colour"]');
+  assert.ok(picker instanceof window.HTMLInputElement, "the Editor pane has no custom colour picker");
+  let clicks = 0;
+  picker.addEventListener("click", () => clicks++);
+  await act(async () => accentSwatch(container, "Custom").click());
+  assert.equal(clicks, 1, "Custom didn't click the picker without showPicker");
+
+  Object.defineProperty(picker, "showPicker", {
+    configurable: true,
+    value: () => {
+      throw new window.DOMException("Not allowed", "NotAllowedError");
+    },
+  });
+  await act(async () => accentSwatch(container, "Custom").click());
+  assert.equal(clicks, 2, "Custom didn't click the picker when showPicker threw");
+  await unmount();
+});
+
 for (const [replacement, replace] of [
   ["importing a resume", async (container: HTMLElement) => {
     await chooseFile(container, new File([JSON.stringify(createExampleResume())], "resume.json"));
