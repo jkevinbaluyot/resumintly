@@ -8,7 +8,7 @@ base: 9jn2xdgxmvn604h3-choose-an-accent-colour-from-presets
 
 ## What changed
 
-The accent colour card's Custom swatch now opens the browser's colour picker, and its hex field works in both directions. A valid `#rrggbb`, typed or picked, is stored in upper case and the preview follows. Any other text stays in the field as a draft with an error under it, and is never stored. A stored colour below 4.5:1 contrast against white shows a warning under the field, but it is still stored: the warning never blocks.
+The accent colour card's Custom swatch now opens the browser's colour picker, and its hex field works in both directions. A valid `#rrggbb`, typed or picked, is stored in upper case and the preview follows. Any other text stays in the field as a draft and is never stored; its error shows once the field is left or holds a full 7 characters, so typing a hex doesn't flash it. A stored colour below 4.5:1 contrast against white shows a warning under the field, but it is still stored: the warning never blocks.
 
 ## Why it's built this way
 
@@ -25,7 +25,7 @@ The accent colour card's Custom swatch now opens the browser's colour picker, an
 
 ## Watch out for
 
-- The draft is not reset when the resume is replaced elsewhere (import, undoing an import, starting blank). A leftover invalid draft keeps its text and error over the new stored colour. Keying the editor on the store's `replacements` in `builder-frame.tsx`, as the Education, Experience and References editors are, would fix it.
-- `showPicker()` can throw (`NotAllowedError`, `InvalidStateError`), and nothing catches it. jsdom has no `showPicker`, so the `click()` fallback is untested, and so is where the native popup opens next to the hidden input.
-- The message id is `-hex-error` even when it holds the warning.
+- `builder-frame.tsx` keys the editor on the store's `replacements`, so an import, undone import or start blank drops a leftover draft and its error.
+- `showPicker()` can throw (`NotAllowedError`, `SecurityError` in a cross-origin frame); Custom then falls back to `click()`. Where the native popup opens next to the hidden input is untested.
+- The message id is `-hex-error` even when it holds the warning. The error has `role="alert"`, the warning `role="status"`.
 - Tests drive the colour input by setting its value and firing `input`; a real picker can't be opened in jsdom.
