@@ -204,7 +204,8 @@ test("the Editor pane's inputs show the design's values: the Header card, the sk
   const { container, unmount } = await renderFrame();
   const editor = container.querySelector('section[aria-label="Editor"]');
   assert.ok(editor, "the frame has no Editor pane");
-  const values = [...editor.querySelectorAll("input")].map((input) => input.value);
+  // The hidden colour picker behind the Custom swatch isn't one of the design's fields.
+  const values = [...editor.querySelectorAll<HTMLInputElement>('input:not([type="color"])')].map((input) => input.value);
   assert.deepEqual(values, [
     "Alex Rivera",
     "alex.rivera@email.com",
@@ -5882,6 +5883,28 @@ test("typing a low-contrast hex stores it and shows a warning; a dark accent sho
   await settle();
   assert.equal(resume()?.settings.accentColor, "#1F3A5F");
   assert.equal(input.getAttribute("aria-describedby"), null, "#1F3A5F shows a warning");
+  await unmount();
+});
+
+test("Custom opens the colour picker, and a colour chosen there updates the preview, the hex field and the store", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const picker = container.querySelector('section[aria-label="Editor"] input[type="color"][aria-label="Custom accent colour"]');
+  assert.ok(picker instanceof window.HTMLInputElement, "the Editor pane has no custom colour picker");
+  assert.equal(picker.value, "#1f3a5f", "the picker doesn't start at the stored colour");
+  let opened = 0;
+  // jsdom has no showPicker; a browser's opens the native colour dialog.
+  Object.defineProperty(picker, "showPicker", { configurable: true, value: () => opened++ });
+  await act(async () => accentSwatch(container, "Custom").click());
+  assert.equal(opened, 1, "Custom didn't open the colour picker");
+
+  await typeInto(picker, "#336699");
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#336699".toUpperCase(), "the picked colour wasn't stored");
+  for (const sheet of previewSheets(container).sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), "#336699".toUpperCase());
+  const hex = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+  assert.ok(hex instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+  assert.equal(hex.value, "#336699".toUpperCase(), "the hex field doesn't show the picked colour");
+  assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "true", "Custom isn't pressed for a picked colour");
   await unmount();
 });
 
