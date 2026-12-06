@@ -60,7 +60,8 @@ export function AccentColorEditorCard({ presets, selected, hexText, hexError, he
           />
         </div>
         {hexMessage && (
-          <p id={hexErrorId} className="w-full text-xs text-danger">
+          // Announced as it appears: an error at once, a warning politely.
+          <p id={hexErrorId} role={hexError ? "alert" : "status"} className="w-full text-xs text-danger">
             {hexMessage}
           </p>
         )}

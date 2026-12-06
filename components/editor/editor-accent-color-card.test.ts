@@ -188,6 +188,7 @@ test("a hex error shows under the field row, which it describes, and marks the f
   const error = document.getElementById(field.getAttribute("aria-describedby") ?? "");
   assert.ok(error instanceof window.HTMLParagraphElement, "the hex field isn't described by an error");
   assert.equal(textOf(error), "Enter a hex colour like #1A2B3C.");
+  assert.equal(error.getAttribute("role"), "alert", "the error isn't announced");
   assert.ok(error.classList.contains("text-danger"), "the error isn't in the danger colour");
   assert.equal(field.getAttribute("aria-invalid"), "true");
   assert.ok(error.parentElement === field.parentElement?.parentElement, "the error isn't in the card's row under the field");
@@ -209,6 +210,7 @@ test("a hex warning shows under the field row, which it describes, without marki
   const warning = document.getElementById(field.getAttribute("aria-describedby") ?? "");
   assert.ok(warning instanceof window.HTMLParagraphElement, "the hex field isn't described by a warning");
   assert.equal(textOf(warning), "Hard to read on white.");
+  assert.equal(warning.getAttribute("role"), "status", "the warning isn't announced politely");
   assert.ok(warning.classList.contains("text-danger"), "the warning isn't in the danger colour");
   assert.equal(field.getAttribute("aria-invalid"), null, "a warning marked the field invalid");
   assert.ok(warning.parentElement === field.parentElement?.parentElement, "the warning isn't in the card's row under the field");

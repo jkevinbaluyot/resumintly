@@ -5921,6 +5921,7 @@ test("a full 7-character invalid hex shows its error without leaving the field",
   await settle();
   const error = document.getElementById(input.getAttribute("aria-describedby") ?? "");
   assert.ok(error, "the hex field isn't described by an error");
+  assert.equal(error.getAttribute("role"), "alert");
   assert.equal(input.getAttribute("aria-invalid"), "true");
   await unmount();
 });
