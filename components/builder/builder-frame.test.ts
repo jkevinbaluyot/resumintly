@@ -3765,6 +3765,44 @@ test("when a saved resume is restored, the header says it is saved to this brows
   await unmount();
 });
 
+test("below the lg breakpoint, the header stacks brand and a short Saved pill over five equal action buttons", async () => {
+  localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ state: { resume: createEmptyResume() }, version: RESUME_STORE_VERSION }));
+  const { container, unmount } = await renderFrame();
+  const header = container.querySelector("header");
+  assert.ok(header, "the frame has no header");
+  for (const name of ["max-lg:grid", "max-lg:grid-cols-5", "flex", "h-16", "print:hidden"]) {
+    assert.ok(header.classList.contains(name), `the header lacks ${name}`);
+  }
+  // Short mobile labels hide the rest of the full label, so each control keeps its full name.
+  const shown = (element: Element) =>
+    [...element.childNodes]
+      .filter((node) => !(node instanceof window.HTMLElement && node.classList.contains("max-lg:hidden")))
+      .map((node) => node.textContent)
+      .join("")
+      .trim();
+  const status = [...header.querySelectorAll("p")].find((p) => textOf(p) === "Saved to this browser");
+  assert.ok(status, "no Saved to this browser status");
+  assert.equal(shown(status), "Saved", "the status isn't shortened to Saved below lg");
+  assert.ok(status.classList.contains("max-lg:rounded-full"), "the status isn't a pill below lg");
+  const actions = [...header.querySelectorAll("button")].filter((b) => b.classList.contains("max-lg:row-start-2"));
+  assert.deepEqual(
+    actions.map((b) => [textOf(b), shown(b)]),
+    [
+      ["Delete", "Delete"],
+      ["Import JSON", "Import"],
+      ["Export JSON", "Export"],
+      ["Export PDF", "PDF"],
+      ["More", "More"],
+    ],
+  );
+  for (const action of actions) {
+    assert.ok(action.classList.contains("max-lg:flex-col"), `${textOf(action)} doesn't put its icon over its label`);
+  }
+  assert.ok(header.querySelector('[role="separator"]')?.classList.contains("max-lg:hidden"), "the divider shows below lg");
+  assert.ok(header.querySelector(".lg\\:sr-only"), "More's label is hidden below lg");
+  await unmount();
+});
+
 test("when the saved resume can't be restored, the header says a copy is kept, not that it is saved", async () => {
   localStorage.setItem(RESUME_STORAGE_KEY, "not json");
   const { container, unmount } = await renderFrame();
@@ -5202,7 +5240,7 @@ test("the Import JSON button's markup doesn't change with an import error, and n
   const props = { appName: "Resumintly", saveStatus: "saved", onDelete() {}, onImportJson() {}, onExportJson() {}, onExportPdf() {}, onStartBlank() {} };
   const importButton = (container: HTMLElement) => [...container.querySelectorAll("button")].find((b) => textOf(b) === "Import JSON")?.outerHTML;
   const expected =
-    '<button type="button" class="inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium border border-border bg-surface hover:border-subtle"><svg';
+    '<button type="button" class="inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium max-lg:row-start-2 max-lg:h-auto max-lg:min-w-0 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:rounded-2xl max-lg:px-0 max-lg:py-2.5 border border-border bg-surface hover:border-subtle"><svg';
 
   const plain = await renderInRouter(createElement(BuilderHeader, props));
   assert.ok(importButton(plain.container)?.startsWith(expected), "the Import JSON button's markup changed");

@@ -261,7 +261,7 @@ test("/builder header shows its items left to right with their icons", () => {
   assert.doesNotMatch(text, /Resumate\b/);
 
   const divider = header.search(/<hr\b|role="separator"/);
-  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf("Import JSON"), "no divider between Delete and Import JSON");
+  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf(controlLabelled(header, "Import JSON")), "no divider between Delete and Import JSON");
 
   // The prerendered HTML can't know whether this browser can save, so it claims nothing.
   assert.doesNotMatch(text, /Saved|Saving|Not saved|Couldn't open|copy is kept/);
@@ -276,13 +276,8 @@ test("/builder header shows its items left to right with their icons", () => {
   assert.match(controlWith(header, 'aria-label="Delete resume"'), /lucide-trash-2\b/, "Delete has no trash icon");
 });
 
-test("/builder header notes next to Export PDF, below the lg breakpoint only, that it works best on desktop", () => {
-  const header = builderHeader();
-  const exportPdf = controlLabelled(header, "Export PDF");
-  const note = header.match(/<p\b[^>]*>Works best on desktop<\/p>/);
-  assert.ok(note, "the header has no Works best on desktop note");
-  assert.match(note[0], /\blg:hidden\b/, "the note shows on large screens");
-  assert.equal(header.indexOf(exportPdf), header.indexOf(note[0]) + note[0].length, "the note is not right before Export PDF");
+test("/builder header has no Works best on desktop note, which the mobile design drops", () => {
+  assert.doesNotMatch(textOf(builderHeader()), /Works best on desktop/);
 });
 
 test("/builder header and section rail are hidden in print", () => {
