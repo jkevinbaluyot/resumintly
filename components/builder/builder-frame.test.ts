@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Previewer, type Chunker } from "pagedjs";
 import { act, createElement, StrictMode, useLayoutEffect, type Context, type FunctionComponent, type ReactElement, type ReactNode } from "react";
+import { ACCENT_PRESETS } from "../../lib/accent-presets.ts";
 import { createExampleResume } from "../../lib/example-resume.ts";
 import { takeResumeDeleted } from "../../lib/deleted-notice.ts";
 import {
+  accentColorEditorFixtures,
   educationRows,
   experienceEditorFixture,
   experienceEntryFixtures,
@@ -50,7 +52,7 @@ window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 // the storage notice shown above the frame.
 const modules = await loadComponents([
   join(componentsDir, "confirm-dialog.tsx"),
-  ...["builder-frame", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-preview-zoom", "use-builder-print-title"].map(
+  ...["builder-frame", "builder-accent-color-editor", "builder-delete-dialog", "builder-education-editor", "builder-experience-editor", "builder-import-dialog", "builder-start-blank-dialog", "builder-tabs", "builder-undo-toast", "builder-header", "builder-header-editor", "builder-summary-editor", "builder-skills-editor", "builder-preview", "builder-paged-preview", "builder-preview-boundary", "builder-preview-toolbar", "builder-references-editor", "builder-resume-sheet", "builder-section-list", "builder-sortable-list", "builder-sortable-row", "builder-unsplit-resume", "section-rail", "use-builder-move-buttons", "use-builder-preview-zoom", "use-builder-print-title"].map(
     (name) => join(import.meta.dirname, `${name}.tsx`),
   ),
   join(componentsDir, "resume-store-provider.tsx"),
@@ -5757,5 +5759,140 @@ test("when a second file is chosen while the first is read, Replace imports the 
   await settle();
   await clickReplaceImport();
   assert.equal(fullName(), "Grace Hopper");
+  await unmount();
+});
+
+// Every swatch the Style card shows, presets then Custom.
+const accentSwatchNames = [...ACCENT_PRESETS.map((preset) => preset.name), "Custom"];
+
+// The Style card's accent swatch with this name.
+function accentSwatch(container: HTMLElement, name: string) {
+  const buttons = container.querySelectorAll<HTMLButtonElement>('section[aria-label="Editor"] button[aria-pressed]');
+  const button = [...buttons].find((b) => textOf(b) === name);
+  assert.ok(button, `the Style card has no ${name} swatch`);
+  return button;
+}
+
+test("choosing the Navy swatch turns the preview's name, headings and rules navy and keeps body text black", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const swatch = (name: string) => accentSwatch(container, name);
+  // The example resume starts navy, so another preset goes first.
+  await act(async () => swatch("Burgundy").click());
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#800020", "Burgundy didn't reach the store");
+  await act(async () => swatch("Navy").click());
+  await settle();
+
+  assert.equal(resume()?.settings.accentColor, "#1F3A5F", "Navy didn't reach the store");
+  for (const name of accentSwatchNames) {
+    assert.equal(swatch(name).getAttribute("aria-pressed"), String(name === "Navy"), `${name}'s pressed state is wrong`);
+  }
+  const { preview, sheets } = previewSheets(container);
+  assert.ok(sheets.length > 0, "the preview shows no resume");
+  for (const sheet of sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), "#1F3A5F");
+  const name = preview.querySelector("header h1");
+  assert.ok(name, "the preview has no name");
+  assert.match(name.className, /\btext-resume-accent\b/, "the name is not in the accent colour");
+  const heading = preview.querySelector("section h2");
+  assert.ok(heading, "the preview has no section heading");
+  assert.match(heading.className, /\btext-resume-accent\b/, "the heading is not in the accent colour");
+  assert.match(heading.className, /\bborder-resume-accent\b/, "the heading's rule is not in the accent colour");
+  const body = heading.nextElementSibling;
+  assert.ok(body, "the section has no body");
+  // Body text takes its colour from the nearest coloured ancestor: the resume's black ink.
+  const coloured = body.closest('[class*="text-ink"], [class*="text-resume-accent"]');
+  assert.ok(coloured, "the body text has no colour");
+  assert.match(coloured.className, /\btext-ink\b/, "the body text is not black");
+  await unmount();
+});
+
+test("after a reload, the accent swatch chosen before it is still selected", async () => {
+  const first = await renderFrame();
+  // The example resume starts navy, so Forest shows the choice was saved.
+  await act(async () => accentSwatch(first.container, "Forest").click());
+  await wait(AUTOSAVE_DELAY_MS);
+  await first.unmount();
+
+  const { container, resume, unmount } = await renderFrame();
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#1E5631", "the saved accent wasn't restored");
+  for (const name of accentSwatchNames) {
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), String(name === "Forest"), `${name}'s pressed state is wrong after a reload`);
+  }
+  await unmount();
+});
+
+test("each accent preset swatch takes keyboard focus and chooses its colour when activated", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  for (const { name, hex } of ACCENT_PRESETS) {
+    const swatch = accentSwatch(container, name);
+    assert.equal(swatch.type, "button", `${name} isn't a native button`);
+    assert.equal(swatch.disabled, false, `${name} is disabled`);
+    assert.notEqual(swatch.getAttribute("tabindex"), "-1", `${name} is skipped by Tab`);
+    swatch.focus();
+    assert.ok(document.activeElement === swatch, `${name} can't take focus`);
+    // A browser fires click for Enter and Space on a focused native button; jsdom doesn't.
+    await act(async () => swatch.click());
+    await settle();
+    assert.equal(resume()?.settings.accentColor, hex, `activating ${name} didn't choose its colour`);
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), "true", `${name} isn't pressed after activation`);
+  }
+  await unmount();
+});
+
+test("the Editor pane's accent colour card has the same markup as the card drawn from its Navy dummy data", async () => {
+  const AccentColorEditorCard = modules["editor-accent-color-card"].AccentColorEditorCard as FunctionComponent<{
+    presets: typeof ACCENT_PRESETS;
+    selected: string;
+    hexText: string;
+    onSelectPreset: () => void;
+    onCustom: () => void;
+    onHexChange: () => void;
+  }>;
+  // useId hands each root its own ids, so the ids and the attributes pointing at them are left out.
+  const withoutIds = (html: string) => html.replace(/ (id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, "");
+  // The example resume is navy, as the dummy data the card was built against before it was wired.
+  const { container, unmount } = await renderFrame();
+  const wired = editorCard(container, "Style · Accent colour");
+  const noop = () => {};
+  const alone = await render(createElement(AccentColorEditorCard, { ...accentColorEditorFixtures.navy, onSelectPreset: noop, onCustom: noop, onHexChange: noop }));
+  assert.equal(withoutIds(wired.outerHTML), withoutIds(aloneCard(alone.container)));
+  await alone.unmount();
+  await unmount();
+});
+
+test("choosing the accent swatch that is already selected leaves the stored resume as it was", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const before = resume();
+  assert.equal(before?.settings.accentColor, "#1F3A5F", "the example resume isn't navy");
+  await act(async () => accentSwatch(container, "Navy").click());
+  await settle();
+  assert.ok(resume() === before, "re-choosing Navy replaced the resume, so the preview splits again");
+  await unmount();
+});
+
+test("a stored lowercase preset hex shows that preset's swatch as selected, and choosing it again changes nothing", async () => {
+  const { container, resume, setSettings, unmount } = await renderFrame();
+  await setSettings({ accentColor: "#1e5631" });
+  await settle();
+  for (const name of accentSwatchNames) {
+    assert.equal(accentSwatch(container, name).getAttribute("aria-pressed"), String(name === "Forest"), `${name}'s pressed state is wrong`);
+  }
+  const before = resume();
+  await act(async () => accentSwatch(container, "Forest").click());
+  await settle();
+  assert.ok(resume() === before, "re-choosing Forest rewrote the stored colour");
+  await unmount();
+});
+
+test("choosing a preset after a custom accent replaces the custom accent", async () => {
+  const { container, resume, setSettings, unmount } = await renderFrame();
+  await setSettings({ accentColor: "#0E7490" });
+  await settle();
+  assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "true", "Custom isn't selected for a non-preset colour");
+  await act(async () => accentSwatch(container, "Slate").click());
+  await settle();
+  assert.equal(resume()?.settings.accentColor, "#475569");
+  assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "false", "Custom is still selected");
   await unmount();
 });

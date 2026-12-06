@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
+import { BuilderAccentColorEditor } from "@/components/builder/builder-accent-color-editor";
 import { BuilderDeleteDialog } from "@/components/builder/builder-delete-dialog";
 import { BuilderHeader } from "@/components/builder/builder-header";
 import { BuilderHeaderEditor } from "@/components/builder/builder-header-editor";
@@ -17,7 +18,6 @@ import { BuilderUndoToast } from "@/components/builder/builder-undo-toast";
 import { SectionRail } from "@/components/builder/section-rail";
 import { useBuilderPreviewZoom } from "@/components/builder/use-builder-preview-zoom";
 import { useBuilderPrintTitle } from "@/components/builder/use-builder-print-title";
-import { AccentColorEditorCard } from "@/components/editor/editor-accent-color-card";
 import {
   useResumeStorage,
   useResumeStore,
@@ -29,7 +29,6 @@ import { useResumeFilePicker } from "@/components/use-resume-file-picker";
 import { builderFrameFixture, previewToolbarFixture } from "@/lib/builder-fixture";
 import { markResumeDeleted } from "@/lib/deleted-notice";
 import { downloadValidResume, exportThen } from "@/lib/export-then";
-import { accentColorEditorFixtures } from "@/lib/editor-fixture";
 import { noop } from "@/lib/noop";
 import { downloadResume } from "@/lib/resume-export";
 import { takeImport } from "@/lib/resume-handoff";
@@ -451,7 +450,7 @@ export function BuilderFrame() {
               <BuilderSectionList />
               {/* Remounted when the whole resume is replaced, so no entry from the old one stays open. */}
               <BuilderReferencesEditor key={`references-${replacements}`} />
-              <AccentColorEditorCard {...accentColorEditorFixtures.navy} onSelectPreset={noop} onCustom={noop} onHexChange={noop} />
+              <BuilderAccentColorEditor />
             </section>
             <section
               id={builderPanelIds.preview}
