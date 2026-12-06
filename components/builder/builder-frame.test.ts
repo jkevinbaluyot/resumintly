@@ -3514,6 +3514,35 @@ test("clicking a section in the rail scrolls its card into view, focuses it and 
   await unmount();
 });
 
+test("clicking Experience in the rail with a later entry open focuses the first entry, not the open one's field", async () => {
+  const { container, unmount } = await renderFrame();
+  const expanders = [...editorCard(container, "Experience").querySelectorAll<HTMLButtonElement>('button[aria-label^="Expand "]')];
+  assert.ok(expanders.length > 1, "the Experience card needs two entries or more");
+  const last = expanders.at(-1);
+  assert.ok(last);
+  await act(async () => last.click());
+  await settle();
+
+  assertJumpedTo(container, await clickRail(container, "Experience"), "Experience", "Experience");
+  const focusedName = document.activeElement?.getAttribute("aria-label");
+  assert.equal(focusedName, "Expand Northwind Labs · Senior Frontend Engineer", "the rail didn't focus the first entry");
+  await unmount();
+});
+
+test("clicking References in the rail in on-request mode focuses the checked mode radio", async () => {
+  const { container, unmount } = await renderFrame();
+  const onRequest = [...editorCard(container, "References").querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => textOf(radio) === '"Available upon request"',
+  );
+  assert.ok(onRequest, 'the References card has no "Available upon request" option');
+  await act(async () => onRequest.click());
+  await settle();
+
+  assertJumpedTo(container, await clickRail(container, "References"), "References", "References");
+  assert.ok(document.activeElement === onRequest, "the rail didn't focus the checked radio");
+  await unmount();
+});
+
 test("the rail jumps to a section card after the sections are reordered", async () => {
   const { container, setSettings, unmount } = await renderFrame();
   await setSettings({ sectionOrder: ["skills", "experience", "summary", "education"] });

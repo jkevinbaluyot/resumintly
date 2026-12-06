@@ -134,22 +134,25 @@ export function BuilderFrame() {
 
   /** Shows the section's editor card from the rail: the Edit tab, the card scrolled into view, focus on its first field. */
   function jumpToSection(section: SectionId) {
-    setActiveSection(section);
     // The pane must be visible before the card can scroll into view or take focus.
     flushSync(() => setTab("edit"));
     // Looked up at click time: cards remount and move, and the section list renders nothing until hydrated.
     const wrapper = frameRef.current?.querySelector(`[data-section="${section}"]`);
     // The wrapper may be a `contents` box with no layout of its own, so scroll its card.
     const card = wrapper?.querySelector("section");
+    // No card yet (before hydration): leave the rail on the section the editor really shows.
     if (!card) return;
+    setActiveSection(section);
     card.scrollIntoView({ block: "start" });
-    // Its content, after the title row, and never a drag handle (the card's or a row's): Space would pick it up.
+    // Its content, after the title row: the controls in tab order (so a roving radio group's checked radio),
+    // never a drag handle (the card's or a row's), which Space would pick up.
     const body = card.lastElementChild ?? card;
-    // A field when the card shows one, else a collapsed entry's Expand button, else its first other button.
-    const control =
-      body.querySelector<HTMLElement>("input, textarea, select") ??
-      body.querySelector<HTMLElement>("button[aria-expanded]") ??
-      body.querySelector<HTMLElement>('button:not([aria-roledescription="sortable"]):not(:disabled)');
+    const controls = [...body.querySelectorAll<HTMLElement>("input, textarea, select, button")].filter(
+      (control) => control.tabIndex >= 0 && !control.matches(':disabled, [aria-roledescription="sortable"]'),
+    );
+    // The first field or collapsed entry, in document order, so focus stays near the card's top instead of
+    // jumping into a later open entry below the fold; else the card's first control.
+    const control = controls.find((candidate) => candidate.matches('input, textarea, select, [aria-expanded="false"]')) ?? controls[0];
     control?.focus({ preventScroll: true });
   }
 
