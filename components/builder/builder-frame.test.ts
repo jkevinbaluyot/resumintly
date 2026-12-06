@@ -5926,6 +5926,18 @@ test("a full 7-character invalid hex shows its error without leaving the field",
   await unmount();
 });
 
+test("typing the stored colour in lower case doesn't update the store", async () => {
+  const { container, resume, unmount } = await renderFrame();
+  const input = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+  const before = resume();
+  await typeInto(input, "#1f3a5f");
+  await settle();
+  assert.equal(resume(), before, "re-typing the stored colour replaced the resume");
+  assert.equal(input.value, "#1F3A5F");
+  await unmount();
+});
+
 test("Custom opens the colour picker with a click when showPicker is missing or refused", async () => {
   const { container, unmount } = await renderFrame();
   const picker = container.querySelector('section[aria-label="Editor"] input[type="color"][aria-label="Custom accent colour"]');

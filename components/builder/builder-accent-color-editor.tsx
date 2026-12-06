@@ -33,7 +33,8 @@ export function BuilderAccentColorEditor() {
     if (isHexColor(text)) {
       setDraft(undefined);
       setLeft(false);
-      updateSettings({ accentColor: text.toUpperCase() });
+      // Re-storing the same colour would still re-split the whole preview and autosave.
+      if (text.toLowerCase() !== accentColor.toLowerCase()) updateSettings({ accentColor: text.toUpperCase() });
     } else {
       setDraft(text);
     }
