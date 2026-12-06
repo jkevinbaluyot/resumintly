@@ -261,7 +261,7 @@ test("/builder header shows its items left to right with their icons", () => {
   assert.doesNotMatch(text, /Resumate\b/);
 
   const divider = header.search(/<hr\b|role="separator"/);
-  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf("Import JSON"), "no divider between Delete and Import JSON");
+  assert.ok(divider > header.indexOf("Delete") && divider < header.indexOf(controlLabelled(header, "Import JSON")), "no divider between Delete and Import JSON");
 
   // The prerendered HTML can't know whether this browser can save, so it claims nothing.
   assert.doesNotMatch(text, /Saved|Saving|Not saved|Couldn't open|copy is kept/);
@@ -276,13 +276,8 @@ test("/builder header shows its items left to right with their icons", () => {
   assert.match(controlWith(header, 'aria-label="Delete resume"'), /lucide-trash-2\b/, "Delete has no trash icon");
 });
 
-test("/builder header notes next to Export PDF, below the lg breakpoint only, that it works best on desktop", () => {
-  const header = builderHeader();
-  const exportPdf = controlLabelled(header, "Export PDF");
-  const note = header.match(/<p\b[^>]*>Works best on desktop<\/p>/);
-  assert.ok(note, "the header has no Works best on desktop note");
-  assert.match(note[0], /\blg:hidden\b/, "the note shows on large screens");
-  assert.equal(header.indexOf(exportPdf), header.indexOf(note[0]) + note[0].length, "the note is not right before Export PDF");
+test("/builder header has no Works best on desktop note, which the mobile design drops", () => {
+  assert.doesNotMatch(textOf(builderHeader()), /Works best on desktop/);
 });
 
 test("/builder header and section rail are hidden in print", () => {
@@ -359,7 +354,9 @@ test("/builder header controls are named by their labels, Delete as Delete resum
   for (const label of ["Import JSON", "Export JSON", "Export PDF", "Start blank"]) {
     const control = controlLabelled(header, label);
     assert.match(control, /^<button\b[^>]*\btype="button"/, `${label} is not a button`);
-    assert.doesNotMatch(control.match(/^<[^>]*>/)?.[0] ?? "", /aria-label=/, `${label} overrides its visible name`);
+    // Shortened below lg, the label is restated whole in aria-label; any other aria-label would override it.
+    const ariaLabel = control.match(/^<[^>]*\baria-label="([^"]*)"/)?.[1];
+    assert.ok(ariaLabel === undefined || ariaLabel === label, `${label} overrides its visible name with "${ariaLabel}"`);
   }
 });
 
@@ -612,7 +609,8 @@ const previewToolbar = () => {
 test("/builder preview toolbar shows the chip, then Page 1 of 1 until the pages are split, −, 76%, +", () => {
   const toolbar = previewToolbar();
   // "Zoom" is screen-reader only, so the live region is announced as "Zoom 76%".
-  assert.equal(textOf(toolbar), "Read-only preview · A4 Page 1 of 1 Zoom 76%");
+  // The chip holds both labels: "Read-only preview" from lg, "Preview" below it.
+  assert.equal(textOf(toolbar), "Read-only preview Preview · A4 Page 1 of 1 Zoom 76%");
   assert.match(toolbar, /lucide-eye\b/, "the chip has no eye icon");
   const buttons = [...toolbar.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => html);
   assert.equal(buttons.length, 2, "the toolbar should have two buttons");

@@ -53,3 +53,13 @@ test("clicking a section selects it", async () => {
   assert.deepEqual(calls, ["skills"]);
   await unmount();
 });
+
+test("below the lg breakpoint the rail is hidden, and it never prints", async () => {
+  const { container, unmount } = await renderRail("header");
+  const nav = container.querySelector("nav");
+  assert.ok(nav, "no nav");
+  assert.ok(nav.classList.contains("max-lg:hidden"), "the rail shows below lg");
+  assert.ok(nav.classList.contains("print:hidden"), "the rail prints");
+  assert.ok(nav.classList.contains("flex"), "the rail is hidden at desktop widths");
+  await unmount();
+});

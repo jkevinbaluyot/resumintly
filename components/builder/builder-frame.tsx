@@ -501,7 +501,7 @@ export function BuilderFrame() {
               {/* Safe centring: a sheet wider than the pane overflows to the right, where it can be scrolled to. */}
               <div
                 ref={previewPaneRef}
-                className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 print:block print:p-0"
+                className="flex flex-col items-center-safe gap-3 px-6 pt-4 pb-10 max-lg:px-4 print:block print:p-0"
                 style={{ "--preview-zoom": zoom / 100 } as CSSProperties}
               >
                 {/* As wide as the zoomed sheet, so it lines up with the sheet's edges, but never wider

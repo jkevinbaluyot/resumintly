@@ -114,3 +114,22 @@ test("each tab shows a focus ring when focused from the keyboard", async () => {
   }
   await unmount();
 });
+
+test("the tabs sit in a bordered, rounded pill on the dot grid, the selected one filled dark teal", async () => {
+  const { container, unmount } = await renderTabs("preview");
+  const list = container.querySelector<HTMLElement>('[role="tablist"]');
+  assert.ok(list, "no tablist");
+  assert.ok(list.classList.contains("bg-dot-grid"), "the tabs aren't on the dot grid");
+  const [edit, preview] = tabs(container);
+  const pill = preview.parentElement;
+  assert.ok(pill && pill !== list && pill.contains(edit), "the tabs share no pill inside the tablist");
+  for (const name of ["border", "border-border", "rounded-2xl"]) {
+    assert.ok(pill.classList.contains(name), `the pill has no ${name}`);
+  }
+  for (const name of ["bg-accent-foreground", "text-accent"]) {
+    assert.ok(preview.classList.contains(name), `the selected tab has no ${name}`);
+  }
+  assert.ok(edit.classList.contains("text-muted"), "the unselected tab text isn't muted");
+  assert.ok(!edit.classList.contains("bg-accent-foreground"), "the unselected tab is filled");
+  await unmount();
+});
