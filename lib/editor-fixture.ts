@@ -427,6 +427,8 @@ export type AccentColorEditorEvents = {
   onSelectPreset: (hex: string) => void;
   onCustom: () => void;
   onHexChange: (text: string) => void;
+  /** Called when the hex field loses focus. */
+  onHexBlur?: () => void;
 };
 
 /**

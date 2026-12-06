@@ -9,9 +9,10 @@ import { ACCENT_PRESETS } from "@/lib/accent-presets";
 /**
  * The Style · Accent colour card, drawn from the store's accent colour. Choosing a preset swatch
  * updates the store, so the preview and the autosave follow. A valid hex typed in the hex field is
- * stored in upper case; any other text stays in the field, as a draft, with an error, and is not
- * stored. The Custom swatch opens the browser's colour picker, whose choice is stored as a typed
- * hex is. A stored colour hard to read on white keeps a warning under the field but is still
+ * stored in upper case; any other text stays in the field, as a draft, and is not stored. Its
+ * error shows once the field is left or holds a full 7 characters, so typing a hex doesn't flash
+ * it. The Custom swatch opens the browser's colour picker, whose choice is stored as a typed hex
+ * is. A stored colour hard to read on white keeps a warning under the field but is still
  * stored. Until the saved resume is read back it renders nothing: the Header card above shows the
  * Editor pane's one loading status.
  */
@@ -21,6 +22,8 @@ export function BuilderAccentColorEditor() {
   const hydrated = useResumeStoreHydrated();
   // The text typed into the hex field that isn't a colour the store can keep.
   const [draft, setDraft] = useState<string>();
+  // Whether the hex field was left holding the draft, so its error shows before 7 characters.
+  const [left, setLeft] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   if (!hydrated) {
@@ -29,6 +32,7 @@ export function BuilderAccentColorEditor() {
   const chooseHex = (text: string) => {
     if (isHexColor(text)) {
       setDraft(undefined);
+      setLeft(false);
       updateSettings({ accentColor: text.toUpperCase() });
     } else {
       setDraft(text);
@@ -40,10 +44,11 @@ export function BuilderAccentColorEditor() {
         presets={ACCENT_PRESETS}
         selected={accentColor}
         hexText={draft ?? accentColor}
-        hexError={draft === undefined ? undefined : HEX_INVALID}
+        hexError={draft !== undefined && (left || draft.length >= 7) ? HEX_INVALID : undefined}
         hexWarning={accentContrastWarning(accentColor)}
         onSelectPreset={(hex) => {
           setDraft(undefined);
+          setLeft(false);
           // Re-choosing the stored colour would still re-split the whole preview and autosave.
           if (hex.toLowerCase() !== accentColor.toLowerCase()) updateSettings({ accentColor: hex });
         }}
@@ -59,6 +64,7 @@ export function BuilderAccentColorEditor() {
           input.click();
         }}
         onHexChange={chooseHex}
+        onHexBlur={() => setLeft(draft !== undefined)}
       />
       {/* Outside the card, which keeps its markup; opened by the Custom swatch, so kept off the Tab order. */}
       <input

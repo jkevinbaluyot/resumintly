@@ -5853,6 +5853,11 @@ test("typing an invalid hex keeps it in the field with an error, leaving the sto
   assert.equal(input.value, "#12ab", "the field snapped back to the stored colour");
   assert.equal(resume()?.settings.accentColor, before, "the store took an invalid hex");
   for (const sheet of previewSheets(container).sheets) assert.equal(sheet.style.getPropertyValue("--resume-accent"), before);
+  assert.equal(input.getAttribute("aria-describedby"), null, "a half-typed hex shows its error before the field is left");
+  await act(async () => {
+    input.focus();
+    input.blur();
+  });
   const error = document.getElementById(input.getAttribute("aria-describedby") ?? "");
   assert.ok(error, "the hex field isn't described by an error");
   assert.match(textOf(error), /hex colour/);
@@ -5905,6 +5910,18 @@ test("Custom opens the colour picker, and a colour chosen there updates the prev
   assert.ok(hex instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
   assert.equal(hex.value, "#336699".toUpperCase(), "the hex field doesn't show the picked colour");
   assert.equal(accentSwatch(container, "Custom").getAttribute("aria-pressed"), "true", "Custom isn't pressed for a picked colour");
+  await unmount();
+});
+
+test("a full 7-character invalid hex shows its error without leaving the field", async () => {
+  const { container, unmount } = await renderFrame();
+  const input = container.querySelector('section[aria-label="Editor"] input[aria-label="Accent colour hex"]');
+  assert.ok(input instanceof window.HTMLInputElement, "the Editor pane has no accent hex field");
+  await typeInto(input, "#1F3A5G");
+  await settle();
+  const error = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+  assert.ok(error, "the hex field isn't described by an error");
+  assert.equal(input.getAttribute("aria-invalid"), "true");
   await unmount();
 });
 

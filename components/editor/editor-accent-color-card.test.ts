@@ -52,6 +52,16 @@ test("clicking a preset swatch calls onSelectPreset with its hex, and Custom cal
   await unmount();
 });
 
+test("leaving the hex field calls onHexBlur", async () => {
+  let blurs = 0;
+  const { container, unmount } = await renderCard(accentColorEditorFixtures.navy, { onHexBlur: () => blurs++ });
+  const field = hexField(container);
+  await act(async () => field.focus());
+  await act(async () => field.blur());
+  assert.equal(blurs, 1);
+  await unmount();
+});
+
 test("typing in the hex field calls onHexChange with the text", async () => {
   const calls: string[] = [];
   const { container, unmount } = await renderCard(accentColorEditorFixtures.navy, { onHexChange: (text) => calls.push(text) });
