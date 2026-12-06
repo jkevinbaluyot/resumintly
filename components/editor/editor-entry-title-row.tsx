@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { ChevronUp, X } from "lucide-react";
+import { ChevronUp } from "lucide-react";
 import { DragHandle } from "@/components/editor/editor-drag-handle";
 import { MoveButtons } from "@/components/editor/editor-move-buttons";
 import type { MoveDirection, SortableRowBinding } from "@/lib/editor-fixture";
@@ -23,13 +23,12 @@ export type EntryTitleRowProps = {
   /** Disables the down button, as on the last entry. */
   moveDownDisabled?: boolean;
   onCollapse: () => void;
-  onRemove: () => void;
 };
 
 const iconButton = "inline-flex size-6 items-center justify-center rounded-lg text-subtle hover:text-foreground";
 
-/** An expanded entry's title row: drag handle, heading, then up, down, the collapse chevron and remove. */
-export function EntryTitleRow({ heading, name, onMove, moveUpDisabled, moveDownDisabled, onCollapse, onRemove }: EntryTitleRowProps) {
+/** An expanded entry's title row: drag handle, heading, then up, down and the collapse chevron. */
+export function EntryTitleRow({ heading, name, onMove, moveUpDisabled, moveDownDisabled, onCollapse }: EntryTitleRowProps) {
   const text = heading.trim();
   const buttonName = name.trim() || "untitled entry";
   const sortable = useContext(EntryTitleRowSortable);
@@ -54,9 +53,6 @@ export function EntryTitleRow({ heading, name, onMove, moveUpDisabled, moveDownD
           className={`ml-1 ${iconButton}`}
         >
           <ChevronUp aria-hidden="true" className="size-4" />
-        </button>
-        <button type="button" aria-label={`Remove ${buttonName}`} onClick={onRemove} className={iconButton}>
-          <X aria-hidden="true" className="size-4" />
         </button>
       </div>
     </div>

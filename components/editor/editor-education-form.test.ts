@@ -121,21 +121,28 @@ const click = async (container: HTMLElement, label: string) => {
   await act(async () => button.click());
 };
 
-test("the title row's up, down, collapse and remove buttons are named after the school and degree", async () => {
+test("the title row's up, down and collapse buttons and the bottom Remove button are named after the school and degree", async () => {
   const { container, unmount } = await renderForm();
   const row = container.querySelector("h3")?.parentElement;
   assert.ok(row, "the entry has no title row");
   const buttons = [...row.querySelectorAll("button")];
   assert.deepEqual(
     buttons.map((button) => button.getAttribute("aria-label")),
-    [`Move ${name} up`, `Move ${name} down`, `Collapse ${name}`, `Remove ${name}`],
+    [`Move ${name} up`, `Move ${name} down`, `Collapse ${name}`],
   );
-  const [, , collapse, remove] = buttons;
+  const [, , collapse] = buttons;
   assert.equal(collapse.getAttribute("aria-expanded"), "true");
   assert.ok(collapse.querySelector("svg.lucide-chevron-up"), "Collapse has no up chevron");
-  assert.ok(remove.querySelector("svg.lucide-x"), "Remove has no ×");
   for (const button of buttons) assert.equal(button.type, "button");
-  assert.equal(container.querySelectorAll("button").length, 4, "the form has buttons outside its title row");
+  const all = [...container.querySelectorAll("button")];
+  assert.equal(all.length, 4, "the form has buttons besides its title row and Remove");
+  const remove = all[3];
+  assert.equal(remove.getAttribute("aria-label"), `Remove ${name}`);
+  assert.equal(textOf(remove), "Remove");
+  assert.equal(remove.type, "button");
+  assert.ok(remove.querySelector("svg.lucide-trash-2"), "Remove has no trash icon");
+  const lastField = fieldInput(container, "Dates");
+  assert.ok(lastField.compareDocumentPosition(remove) & window.Node.DOCUMENT_POSITION_FOLLOWING, "Remove isn't after the fields");
   await unmount();
 });
 

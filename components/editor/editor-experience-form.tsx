@@ -5,6 +5,7 @@ import { fieldLabelClass } from "@/components/editor/editor-field";
 import { EditorInput } from "@/components/editor/editor-input";
 import { EntryTitleRow } from "@/components/editor/editor-entry-title-row";
 import { ListRow } from "@/components/editor/editor-list-row";
+import { RemoveEntryButton } from "@/components/editor/editor-remove-entry-button";
 import { useFocusAfterChange } from "@/components/editor/editor-skill-category";
 import { TextField } from "@/components/editor/editor-text-field";
 import type { ExperienceEntryProps, SortableRowBinding } from "@/lib/editor-fixture";
@@ -80,7 +81,6 @@ export function ExperienceEntryForm({
         moveUpDisabled={moveUpDisabled}
         moveDownDisabled={moveDownDisabled}
         onCollapse={onCollapse}
-        onRemove={onRemove}
       />
       <TextField label="Company" value={item.company} onChange={(value) => onFieldChange("company", value)} />
       <TextField label="Job title" value={item.title} onChange={(value) => onFieldChange("title", value)} />
@@ -111,6 +111,7 @@ export function ExperienceEntryForm({
           />
         </div>
       </div>
+      <RemoveEntryButton name={title} onRemove={onRemove} />
     </div>
   );
 }
