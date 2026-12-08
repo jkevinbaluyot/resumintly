@@ -1,8 +1,28 @@
 # Resumintly
 
-Resumintly is a resume builder. The app is a fully static [Next.js](https://nextjs.org)
-export: `next build` writes plain HTML, CSS and JS to `out/`, and Netlify serves those
-files. There is no server and there are no Netlify functions.
+**Live:** [resumintly.kevzz.dev](https://resumintly.kevzz.dev)
+
+Resumintly is a free resume builder that runs in your browser. Fill in a form, watch the
+resume update on an A4 page, then save it as a PDF.
+
+- Form editor for the header, summary, experience, education, skills and references
+- Live A4 preview in a Harvard-style template
+- Reorder sections and entries, and hide sections you don't need
+- Accent colour from presets or a custom colour, with a contrast warning
+- Export to PDF through the browser's print dialog
+- Import and export the resume as JSON
+- Autosaves in the browser's localStorage
+
+Your resume data never leaves your browser: no account, no server, no tracking. See the
+[privacy page](https://resumintly.kevzz.dev/privacy).
+
+Inspired by [Resumake](https://resumake.io).
+
+## How it's built
+
+The app is a fully static [Next.js](https://nextjs.org) export: `next build` writes plain
+HTML, CSS and JS to `out/`, and Netlify serves those files. There is no server and there
+are no Netlify functions.
 
 ## Static-only rules
 
@@ -12,7 +32,7 @@ server. When adding pages or features, don't use:
 - request-time APIs such as `cookies()` and `headers()`
 - server actions
 - dynamic routes without `generateStaticParams`
-- the default `next/image` loader (use a plain `<img>` or a custom loader)
+- the default `next/image` loader (pass `unoptimized` or use a custom loader)
 
 Everything must be renderable at build time; anything dynamic happens in the browser.
 
@@ -35,9 +55,9 @@ npm run dev   # http://localhost:3000
 | `npm start`         | Serve the built `out/` folder locally (build first)  |
 | `npm run lint`      | Run ESLint                                           |
 | `npm run typecheck` | Generate Next.js route types, then run `tsc --noEmit` |
-| `npm test`          | Run the tests in `tests/` with `node --test`          |
+| `npm test`          | Run every `*.test.ts` in `tests/`, `lib/`, `components/` and `scripts/` with `node --test` |
 
-The tests check the build output in `out/`, so build first:
+The tests in `tests/` check the build output in `out/`, so build first:
 
 ```bash
 npm run build && npm test
@@ -49,7 +69,11 @@ with `npx serve`, since `next start` does not work with a static export.
 ## Project layout
 
 - `app/` – pages (`/`, `/builder` and `/privacy`) and the root layout
+- `components/` – UI, grouped by area (`builder/`, `editor/`, `harvard-template/`, `landing/`, `site/`)
+- `lib/` – non-UI logic: resume schema, store, storage, import/export, helpers
+- `scripts/` – test helpers, such as the memory limit for `npm test`
 - `tests/` – `node:test` tests for the config, CI, Netlify setup and build output
+- `docs/` – one note per finished ticket branch
 - `netlify.toml` – Netlify build settings
 - `.github/workflows/ci.yml` – CI workflow
 
