@@ -1,4 +1,4 @@
-# Resumaker Clone
+# Resumintly
 
 Resumintly is a resume builder. The app is a fully static [Next.js](https://nextjs.org)
 export: `next build` writes plain HTML, CSS and JS to `out/`, and Netlify serves those
